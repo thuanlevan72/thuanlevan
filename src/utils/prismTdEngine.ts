@@ -35,6 +35,7 @@ export type TargetPriority = 'first' | 'strongest' | 'weakest';
 
 export type EnemyKind =
   | 'scout'
+  | 'rusher'
   | 'armored'
   | 'splitter'
   | 'stealth'
@@ -558,6 +559,16 @@ export interface MapDifficultyScaling {
   readonly rewardMult: number;
 }
 
+export type PowerPadKind = 'dmg' | 'range';
+
+export interface PowerPadDef {
+  readonly col: number;
+  readonly row: number;
+  readonly kind: PowerPadKind;
+  readonly dmgBonus: number;
+  readonly rangeBonusTiles: number;
+}
+
 export interface TdMapDef {
   readonly id: string;
   readonly name: string;
@@ -573,6 +584,7 @@ export interface TdMapDef {
   readonly path: readonly GridPoint[];
   readonly walls: readonly GridPoint[];
   readonly wetZones: readonly GridPoint[];
+  readonly powerPads: readonly PowerPadDef[];
   readonly totalWaves: number;
   readonly bossSpec: MapBossSpec;
 }
@@ -720,11 +732,18 @@ export interface TdEnemy {
   armorShred: number; // 0..0.55 permanent armor stripped
   stunTimer: number;
   silencedTimer: number; // suppresses enemy & boss special abilities
+  spawnProtectTimer: number; // 60% damage reduction during initial entry out of CỔNG
+  distanceTraveledPx: number; // total distance traversed from CỔNG
+  ccHistoryCount: number; // consecutive CC hits for 42% diminishing returns
+  ccImmuneTimer: number; // 3.5s immunity window after Boss exits CC
+  wasCcActive?: boolean;
+  shortCircuitIcdTimer: number; // 2.0s internal cooldown after Ngắn Mạch Thiên Lôi triggers
+  cleansedZoneKeys?: string[]; // wetZones checkpoint nodes already cleansed by this unit
   quantumLinkTimer?: number; // links enemy to Quantum Prism Damage Echo web
   quantumEchoRatio?: number; // fraction of damage echoed to linked targets
   polarityTag?: '+' | '-'; // Thiên Lôi magnetic polarity tag
   polarityTimer?: number; // countdown for active magnetic polarity tag
-  electroCharge?: number; // 0..5 Static Charge stacks triggering Short-Circuit detonation at 5
+  electroCharge?: number; // 0..10 Static Charge stacks triggering Short-Circuit detonation at 10
   abilityCooldown: number;
   windupKind?: BossWindupKind | null;
   windupTimer: number;
@@ -1027,7 +1046,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 55,
     baseDamage: 13,
     baseCooldown: 0.24,
-    rangeTiles: 2.75,
+    rangeTiles: 2.25,
     milestones: [
       { level: 3, name: 'Đạn Xuyên Giáp & Nòng Kép', summary: 'Bắn 2 luồng đạn liên hoàn + xuyên 45% giáp Thiết Giáp' },
       { level: 5, name: '3 Nòng Đạn Nổ Mảnh', summary: 'Bắn 3 luồng đạn + nổ lan vùng 24px & phá khiên +15%' },
@@ -1084,7 +1103,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 70,
     baseDamage: 14,
     baseCooldown: 0.85,
-    rangeTiles: 2.35,
+    rangeTiles: 2.05,
     milestones: [
       { level: 3, name: 'Chùm 6 Viên Nhiệt Lửa', summary: 'Mở rộng chùm 6 viên + gây bỏng nhiệt 45% DMG/giây' },
       { level: 5, name: 'Quạt Thép 7 Viên Xuyên', summary: 'Tăng góc quét + 7 viên xuyên giáp nhẹ qua 2 mục tiêu' },
@@ -1141,7 +1160,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 75,
     baseDamage: 18,
     baseCooldown: 0.42,
-    rangeTiles: 2.4,
+    rangeTiles: 2.1,
     milestones: [
       { level: 3, name: 'Nhiệt Lưu Huỳnh Bào Giáp', summary: 'Bào mòn 28% giáp Thiết Giáp, xuyên 72% giáp & tăng cháy DoT' },
       { level: 5, name: 'Ngọn Lửa Lam Ngưng Tụ', summary: 'Lửa plasma xanh làm chậm 18% & phá khiên +15%' },
@@ -1198,7 +1217,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 85,
     baseDamage: 30,
     baseCooldown: 0.78,
-    rangeTiles: 3.1,
+    rangeTiles: 2.65,
     milestones: [
       { level: 3, name: 'Lưỡi Titan 4 Nảy Chảy Máu', summary: 'Đĩa cưa nảy 4 mục tiêu + gây chảy máu DoT xuyên giáp' },
       { level: 5, name: 'Cặp Đĩa Song Sinh', summary: 'Phóng đồng thời 2 đĩa cưa xoắn nảy 5 mục tiêu' },
@@ -1255,7 +1274,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 115,
     baseDamage: 60,
     baseCooldown: 1.55,
-    rangeTiles: 4.5,
+    rangeTiles: 3.55,
     milestones: [
       { level: 3, name: 'Xoáy Trọng Trường & Cháy', summary: 'Kéo gom quái vào tâm nổ, làm chậm 30% & đốt hố cháy' },
       { level: 5, name: 'Đầu Đạn Phá Hủy', summary: 'Bán kính nổ lớn + xuyên 68% giáp' },
@@ -1312,7 +1331,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 100,
     baseDamage: 46,
     baseCooldown: 1.05,
-    rangeTiles: 4.3,
+    rangeTiles: 2.85,
     milestones: [
       { level: 3, name: 'Tầm Nhiệt & Bệ Phóng Kép', summary: 'Phóng 2 tên lửa dẫn đường, tự khóa Tàng Hình / Y Tá / Boss' },
       { level: 5, name: 'Bom Chùm Thứ Cấp', summary: 'Tách 3 bom con công phá quanh điểm rơi' },
@@ -1369,7 +1388,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 125,
     baseDamage: 124,
     baseCooldown: 1.72,
-    rangeTiles: 5.0,
+    rangeTiles: 2.5,
     milestones: [
       { level: 3, name: 'Tia Siêu Thanh Phá Khiên', summary: 'Xuyên 85% giáp mọi quái trên đường, 175% lên Khiên & 165% chí mạng Boss' },
       { level: 5, name: 'Nổ Quỹ Đạo Cộng Hưởng', summary: 'Phát nổ sóng từ trường 40px dọc thân mục tiêu & bắn 2 tia' },
@@ -1426,7 +1445,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 300,
     baseDamage: 168,
     baseCooldown: 0.72,
-    rangeTiles: 4.5,
+    rangeTiles: 3.25,
     milestones: [
       { level: 3, name: 'Khúc Xạ 3 Tia & Phản Ứng Giòn', summary: 'Tia chính tách 3 nhánh khúc xạ + gắn dấu Khúc Xạ (+20% DMG nhận vào)' },
       { level: 5, name: 'Quang Phổ Tứ Nhánh Xuyên Khiên', summary: 'Tách 4 tia khúc xạ, xuyên 85% giáp, 185% phá khiên & đánh dấu +26%' },
@@ -1486,7 +1505,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     rangeTiles: 28,
     milestones: [
       { level: 3, name: 'Song Trụ Dung Nham Bào Giáp', summary: 'Gọi 2 cột Thiên Phạt, vùng dung nham đốt 48% DMG/s, chậm 24% & nung chảy 30% giáp' },
-      { level: 5, name: 'Lưới Ion Thái Dương Phá Boss', summary: 'Xuyên 95% giáp + thiêu thêm 8% Máu tối đa Boss & sóng xung kích diện rộng' },
+      { level: 5, name: 'Lưới Ion Thái Dương Phá Boss', summary: 'Xuyên 95% giáp + cộng hưởng +45% sát thương chuẩn lên Boss & sóng xung kích diện rộng' },
       { level: 7, name: 'Thiên Phạt Vĩnh Hằng · Tứ Trụ', summary: '4 cột Thiên Phạt đồng loạt + vụ nổ tâm 1.45× DMG, bào 45% giáp & ngắt chiêu Boss!' },
     ],
     variants: {
@@ -1540,7 +1559,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 500,
     baseDamage: 395,
     baseCooldown: 1.55,
-    rangeTiles: 5.0,
+    rangeTiles: 2.5,
     milestones: [
       { level: 3, name: 'Đầu Đạn Plasma Phá Giáp', summary: 'Đạn công thành nổ 66px, gây 2.0× Khiên & bào 28% giáp vĩnh viễn' },
       { level: 5, name: 'Ấn Ký Hành Quyết <22% HP', summary: 'Kết liễu tức thì quái thường dưới 22% HP (+45% DMG hành quyết lên Boss)' },
@@ -1555,7 +1574,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
         accentColor: '#FB7185',
         damageMult: 0.92,
         rofMult: 1.2,
-        rangeBonus: 0.35,
+        rangeBonus: 0.2,
         splashBonus: 10,
         armorPierceBonus: 0.1,
         shieldMultBonus: 0.25,
@@ -1711,11 +1730,11 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 500,
     baseDamage: 380,
     baseCooldown: 1.65,
-    rangeTiles: 4.6,
+    rangeTiles: 3.35,
     milestones: [
       { level: 3, name: 'Ấn Tích & Tia Phán Quyết', summary: 'Gắn ấn +35% DMG toàn đội, nổ dây chuyền 115px & phóng Tia Phán Quyết ngắt chiêu Boss' },
       { level: 5, name: 'Xuyên Giáp Tuyệt Đối', summary: 'Cầu sao xuyên 4 mục tiêu, xuyên 100% giáp & nhân 2.0× sát thương Khiên' },
-      { level: 7, name: 'Thiên Hà Khởi Nguyên', summary: 'Nổ dây chuyền 140px (+12% HP tối đa), Tia Phán Quyết mỗi 3 phát & ấn +42%' },
+      { level: 7, name: 'Thiên Hà Khởi Nguyên', summary: 'Nổ dây chuyền 140px theo sát thương chuẩn kích hoạt, Tia Phán Quyết mỗi 3 phát & ấn +42%' },
     ],
     variants: {
       alpha: {
@@ -1768,7 +1787,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 700,
     baseDamage: 620,
     baseCooldown: 1.45,
-    rangeTiles: 5.8,
+    rangeTiles: 3.55,
     milestones: [
       { level: 3, name: 'Nghịch Lý & Tua Ngược', summary: 'Vòng Thời Không ghi 46% DMG toàn đội, tua ngược quái về cổng & ngắt chiêu Boss' },
       { level: 5, name: 'Song Trường & Nhát Chém Thực Tại', summary: 'Duy trì 2–3 Vòng Thời Không & tung Nhát Chém Thực Tại lên Boss xa nhất' },
@@ -1825,7 +1844,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 800,
     baseDamage: 340,
     baseCooldown: 0.95,
-    rangeTiles: 4.5,
+    rangeTiles: 3.3,
     milestones: [
       {
         level: 3,
@@ -1889,16 +1908,16 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     hotkey: 'n',
     name: 'Pháo Tối Thượng Hư Không',
     shortName: 'Tối Thượng',
-    roleClue: 'Tia lăng kính + Vết Nứt %HP Boss',
+    roleClue: 'Tia lăng kính + Vết Nứt cộng hưởng sát thương chuẩn Boss',
     accentColor: '#E879F9',
     cost: 1200,
     baseDamage: 1040,
     baseCooldown: 1.5,
-    rangeTiles: 6.4,
+    rangeTiles: 3.65,
     milestones: [
-      { level: 3, name: 'Chùm Tia & Vết Nứt Hư Không', summary: 'Bắn 3 tia Lăng Kính + mở Vết Nứt đốt chuẩn xé 2.5% Máu tối đa Boss/giây' },
+      { level: 3, name: 'Chùm Tia & Vết Nứt Hư Không', summary: 'Bắn 3 tia Lăng Kính + mở Vết Nứt đốt chuẩn cộng hưởng theo sát thương đòn đánh' },
       { level: 5, name: 'Song Vết Nứt Cộng Hưởng', summary: 'Duy trì 2–3 Vết Nứt song song, xuyên 100% giáp & 2.65× phá khiên' },
-      { level: 7, name: 'Thánh Khí Tận Thế', summary: '4–5 tia Lăng Kính + Vết Nứt xé 4% Máu tối đa Boss/s & nổ sụp đổ cực đại' },
+      { level: 7, name: 'Thánh Khí Tận Thế', summary: '4–5 tia Lăng Kính + Vết Nứt đốt chuẩn cực đại & nổ sụp đổ cộng hưởng Boss!' },
     ],
     variants: {
       alpha: {
@@ -1909,7 +1928,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
         accentColor: '#F0ABFC',
         damageMult: 0.96,
         rofMult: 1.14,
-        rangeBonus: 0.4,
+        rangeBonus: 0.3,
         splashBonus: 24,
         armorPierceBonus: 0,
         shieldMultBonus: 0.25,
@@ -1919,12 +1938,12 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       omega: {
         id: 'omega',
         name: 'Omega · Vực Thẳm Hủy Diệt',
-        shortTag: 'ω Xé Boss 4%',
+        shortTag: 'ω Cộng Hưởng Boss',
         summary: '+44% sát thương chuẩn, xuyên 100% giáp & +65% phá khiên Siêu Boss',
         accentColor: '#F43F5E',
         damageMult: 1.44,
         rofMult: 0.95,
-        rangeBonus: 0.2,
+        rangeBonus: 0.15,
         splashBonus: 14,
         armorPierceBonus: 0.08,
         shieldMultBonus: 0.65,
@@ -1954,7 +1973,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 450,
     baseDamage: 325,
     baseCooldown: 1.15,
-    rangeTiles: 4.8,
+    rangeTiles: 2.5,
     milestones: [
       { level: 3, name: 'Thương Nhật Quang + Thưởng Vàng', summary: 'Thương Hoàng Kim xuyên 3 mục tiêu & thu +3⚡ mỗi phát trúng Tinh Anh/Boss' },
       { level: 5, name: 'Bùng Nổ Mặt Trời 4 Tia', summary: 'Xuyên 5 mục tiêu, đốt cháy 45% DMG/s & nổ hào quang 68px khi chạm Boss' },
@@ -2012,7 +2031,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 600,
     baseDamage: 460,
     baseCooldown: 1.25,
-    rangeTiles: 5.2,
+    rangeTiles: 3.4,
     milestones: [
       { level: 3, name: 'Lưỡi Hái Boomerang Hai Chiều', summary: 'Chém xuyên cả lượt đi lẫn lượt quay về + đẩy lùi nhẹ quái thường' },
       { level: 5, name: 'Song Liềm Cắt Không Gian', summary: 'Phóng 2 Lưỡi Hái Nghịch Lý xuyên 100% giáp & tạo Vết Chém Thực Tại 62px' },
@@ -2065,16 +2084,16 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     hotkey: 'h',
     name: 'Lõi Tinh Vân Hủy Diệt ✦',
     shortName: 'Tinh Vân ✦',
-    roleClue: 'Độc quyền Màn 19 · Mưa Sao Băng & Xé %HP Siêu Boss',
+    roleClue: 'Độc quyền Màn 19 · Mưa Sao Băng & Cộng Hưởng Hủy Diệt',
     accentColor: '#F0ABFC',
     cost: 850,
     baseDamage: 720,
     baseCooldown: 1.5,
-    rangeTiles: 6.2,
+    rangeTiles: 3.6,
     milestones: [
-      { level: 3, name: 'Tam Tinh Thiên Thạch Hư Không', summary: 'Gọi 3 Sao Băng Tinh Vân nổ 105px & xé thêm 3% Máu tối đa Boss/Siêu Boss' },
+      { level: 3, name: 'Tam Tinh Thiên Thạch Hư Không', summary: 'Gọi 3 Sao Băng Tinh Vân nổ 105px & cộng hưởng +35% sát thương gốc lên Boss' },
       { level: 5, name: 'Mảnh Sao Tự Dẫn Cộng Hưởng', summary: 'Mỗi Sao Băng tách 2 mảnh sao tự dẫn + xuyên 100% giáp & 2.5× Khiên' },
-      { level: 7, name: 'Tinh Vân Tận Thế · Ngũ Tinh', summary: '5 Sao Băng khổng lồ đồng loạt + xé 6% Máu tối đa Siêu Boss & nổ Hư Không!' },
+      { level: 7, name: 'Tinh Vân Tận Thế · Ngũ Tinh', summary: '5 Sao Băng khổng lồ đồng loạt + cộng hưởng +55% sát thương gốc lên Siêu Boss!' },
     ],
     variants: {
       alpha: {
@@ -2095,7 +2114,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       omega: {
         id: 'omega',
         name: 'Omega · Sụp Đổ Siêu Boss',
-        shortTag: 'ω +45% Xé Boss',
+        shortTag: 'ω +45% DMG Boss',
         summary: '+45% sát thương trực tiếp & +60% phá khiên Siêu Boss Hư Vô',
         accentColor: '#FB7185',
         damageMult: 1.45,
@@ -2129,7 +2148,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 85,
     baseDamage: 24,
     baseCooldown: 0.56,
-    rangeTiles: 3.1,
+    rangeTiles: 2.85,
     milestones: [
       { level: 3, name: 'Hồ Quang 4 Nhánh & Ngắt Chiêu', summary: 'Tia sét giật lan 4 mục tiêu, gây 165% Khiên & cắt chiêu Boss đang tụ' },
       { level: 5, name: 'Bão Ướt Cộng Hưởng', summary: '5 nhánh sét; đánh mục tiêu ướt/băng gây +40% DMG & +2 lần giật lan' },
@@ -2186,7 +2205,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 105,
     baseDamage: 40,
     baseCooldown: 0.94,
-    rangeTiles: 3.5,
+    rangeTiles: 3.1,
     milestones: [
       { level: 3, name: 'Song Cầu EMP & Cắt Chiêu', summary: 'Phóng 2 cầu EMP, gây 175% Khiên, tê liệt 26% & ngắt chiêu Boss' },
       { level: 5, name: 'Cộng Hưởng Bão Ướt', summary: 'Trên mục tiêu ướt: nổ rộng +24px & phóng thêm sét lan' },
@@ -2243,7 +2262,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 500,
     baseDamage: 245,
     baseCooldown: 1.05,
-    rangeTiles: 4.4,
+    rangeTiles: 3.4,
     milestones: [
       { level: 3, name: 'Song Trụ Bão Từ Cực Quang', summary: 'Duy trì 2 Cột Bão Từ trên đường đi giật sét 96px/0.42s, 2.2× Khiên & cắt chiêu Boss' },
       { level: 5, name: 'Cộng Hưởng Điện Từ Xuyên Giáp', summary: 'Xuyên 85% giáp, kích Cộng Hưởng Ướt +50% DMG & làm choáng 0.3s khi nổ xung' },
@@ -2258,7 +2277,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
         accentColor: '#2DD4BF',
         damageMult: 0.94,
         rofMult: 1.12,
-        rangeBonus: 0.35,
+        rangeBonus: 0.25,
         splashBonus: 20,
         armorPierceBonus: 0.08,
         shieldMultBonus: 0.25,
@@ -2273,7 +2292,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
         accentColor: '#38BDF8',
         damageMult: 1.38,
         rofMult: 0.92,
-        rangeBonus: 0.15,
+        rangeBonus: 0.1,
         splashBonus: 12,
         armorPierceBonus: 0.2,
         shieldMultBonus: 0.55,
@@ -2295,12 +2314,12 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     hotkey: 'l',
     name: 'Pháo Lưới Điện Thiên Lôi ⚡',
     shortName: 'Thiên Lôi ⚡',
-    roleClue: '1000⚡ Dây Sét Âm-Dương kéo va chạm & Tụ Sét nổ %HP',
+    roleClue: '1000⚡ Dây Sét Âm-Dương & Tụ 10 Tĩnh Điện nổ Ngắn Mạch (ICD 2s)',
     accentColor: '#60A5FA',
     cost: 1000,
     baseDamage: 480,
     baseCooldown: 1.05,
-    rangeTiles: 5.4,
+    rangeTiles: 3.6,
     milestones: [
       {
         level: 3,
@@ -2309,8 +2328,8 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       },
       {
         level: 5,
-        name: 'Tụ Sét Quá Áp · Nổ Ngắn Mạch',
-        summary: 'Đủ 5 tầng Tĩnh Điện kích nổ Ngắn Mạch xé 5.5% Máu tối đa Boss, bào 18% giáp & +25% cho Hệ Điện',
+        name: 'Tụ 10 Tĩnh Điện · Ngắn Mạch (ICD 2s)',
+        summary: 'Đủ 10 điểm Tích Điện kích nổ Ngắn Mạch theo 225% sát thương đòn đánh (hồi chiêu nội tại 2s) & +25% Hệ Điện',
       },
       {
         level: 7,
@@ -2323,11 +2342,11 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
         id: 'alpha',
         name: 'Alpha · Thiên Võng Đa Cực',
         shortTag: 'α +2 Dây & Kéo',
-        summary: '+2 Dây Sét tối đa, +0.45ô tầm bắn, nổ lan +24px & nhịp phóng +15%',
+        summary: '+2 Dây Sét tối đa, +0.3ô tầm bắn, nổ lan +24px & nhịp phóng +15%',
         accentColor: '#60A5FA',
         damageMult: 0.96,
         rofMult: 1.15,
-        rangeBonus: 0.45,
+        rangeBonus: 0.3,
         splashBonus: 24,
         armorPierceBonus: 0.05,
         shieldMultBonus: 0.25,
@@ -2336,13 +2355,13 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       },
       omega: {
         id: 'omega',
-        name: 'Omega · Tụ Điện Xé Boss',
+        name: 'Omega · Tụ Điện Ngắn Mạch',
         shortTag: 'ω +44% Ngắn Mạch',
         summary: '+44% sát thương tia, tích 2 tầng Tĩnh Điện/nhịp, xuyên 100% giáp & +65% phá Khiên Boss',
         accentColor: '#FDE047',
         damageMult: 1.44,
         rofMult: 0.94,
-        rangeBonus: 0.2,
+        rangeBonus: 0.15,
         splashBonus: 14,
         armorPierceBonus: 0.14,
         shieldMultBonus: 0.65,
@@ -2354,7 +2373,7 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       key: 'thunder_loom_heaven_judgement',
       name: 'Thiên La Địa Võng 1000⚡',
       color: '#60A5FA',
-      summary: 'Đan Lưới Sét Bát Quái trói toàn tuyến quái, kéo dồn cực từ & giáng 5 tầng Ngắn Mạch hủy diệt Boss!',
+      summary: 'Đan Lưới Sét Bát Quái trói toàn tuyến quái, kéo dồn cực từ & dồn 10 điểm kích nổ Ngắn Mạch!',
       heatPerShot: 18,
     },
   },
@@ -2485,22 +2504,22 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
     cost: 85,
     baseDamage: 0,
     baseCooldown: 0.95,
-    rangeTiles: 3.6,
+    rangeTiles: 3.05,
     milestones: [
-      { level: 3, name: 'Chỉ Thị & Quét Tàng Hình', summary: '+0.95ô Tầm, +24% Xuyên Giáp, +34% Phá Khiên, lộ Tàng Hình & khóa yếu +26%' },
-      { level: 5, name: 'Chỉ Thị Bão Hòa', summary: '+1.25ô Tầm, +32% Xuyên Giáp, +42% Phá Khiên & bào mòn 24% giáp' },
-      { level: 7, name: 'Mắt Thần Chỉ Huy', summary: '+1.60ô Tầm, +40% Xuyên Giáp, +55% Phá Khiên & khóa yếu +36% (0 DMG)' },
+      { level: 3, name: 'Chỉ Thị & Quét Tàng Hình', summary: '+0.65ô Tầm, +24% Xuyên Giáp, +34% Phá Khiên, lộ Tàng Hình & khóa yếu +26%' },
+      { level: 5, name: 'Chỉ Thị Bão Hòa', summary: '+0.85ô Tầm, +32% Xuyên Giáp, +42% Phá Khiên & bào mòn 24% giáp' },
+      { level: 7, name: 'Mắt Thần Chỉ Huy', summary: '+1.05ô Tầm, +40% Xuyên Giáp, +55% Phá Khiên & khóa yếu +36% (0 DMG)' },
     ],
     variants: {
       alpha: {
         id: 'alpha',
         name: 'Alpha · Viễn Thám Toàn Dải',
         shortTag: 'α +Tầm & Khiên',
-        summary: '+0.35ô tầm bắn thêm & +18% Phá Khiên cho đồng minh',
+        summary: '+0.20ô tầm bắn thêm & +18% Phá Khiên cho đồng minh',
         accentColor: '#22D3EE',
         damageMult: 1,
         rofMult: 1.06,
-        rangeBonus: 0.45,
+        rangeBonus: 0.25,
         splashBonus: 0,
         armorPierceBonus: 0,
         shieldMultBonus: 0.18,
@@ -2658,6 +2677,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 4, row: 5 },
       { col: 10, row: 1 },
     ],
+    powerPads: [
+      { col: 6, row: 5, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 10, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 10, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-01',
       name: 'Vanguard Prime',
@@ -2699,6 +2723,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
     wetZones: [
       { col: 4, row: 4 },
       { col: 8, row: 8 },
+    ],
+    powerPads: [
+      { col: 6, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 9, row: 5, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-02',
@@ -2742,6 +2771,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 3, row: 4 },
       { col: 8, row: 1 },
     ],
+    powerPads: [
+      { col: 5, row: 3, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 10, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 10, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-03',
       name: 'Ignis Vulcan',
@@ -2783,6 +2817,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 8, row: 1 },
       { col: 8, row: 5 },
       { col: 8, row: 8 },
+    ],
+    powerPads: [
+      { col: 9, row: 3, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 6, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 12, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-04',
@@ -2828,6 +2867,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 4 },
       { col: 11, row: 5 },
     ],
+    powerPads: [
+      { col: 5, row: 5, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 9, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-05',
       name: 'Dune Goliath',
@@ -2869,6 +2913,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 8 },
       { col: 8, row: 1 },
       { col: 6, row: 5 },
+    ],
+    powerPads: [
+      { col: 8, row: 3, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 4, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 9, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-06',
@@ -2916,6 +2965,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 9, row: 4 },
       { col: 10, row: 8 },
     ],
+    powerPads: [
+      { col: 9, row: 2, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 8, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 12, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-07',
       name: 'Tempest Vex',
@@ -2962,6 +3016,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 5, row: 8 },
       { col: 12, row: 3 },
     ],
+    powerPads: [
+      { col: 7, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 10, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-08',
       name: 'Titan Bastion',
@@ -3005,6 +3064,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 4, row: 5 },
       { col: 8, row: 5 },
       { col: 12, row: 4 },
+    ],
+    powerPads: [
+      { col: 6, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 10, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 3, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-09',
@@ -3052,6 +3116,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 4 },
       { col: 11, row: 5 },
     ],
+    powerPads: [
+      { col: 5, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 9, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 12, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-10',
       name: 'Meteor Crusher',
@@ -3094,6 +3163,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 0 },
       { col: 7, row: 4 },
       { col: 8, row: 9 },
+    ],
+    powerPads: [
+      { col: 8, row: 2, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 4, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 9, row: 7, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-11',
@@ -3138,6 +3212,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 3, row: 5 },
       { col: 7, row: 5 },
       { col: 11, row: 4 },
+    ],
+    powerPads: [
+      { col: 5, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 9, row: 5, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 3, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-12',
@@ -3184,6 +3263,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 5, row: 4 },
       { col: 9, row: 5 },
     ],
+    powerPads: [
+      { col: 7, row: 5, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 11, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 11, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-13',
       name: 'Shadow Monarch',
@@ -3226,6 +3310,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 4, row: 3 },
       { col: 7, row: 1 },
       { col: 10, row: 5 },
+    ],
+    powerPads: [
+      { col: 6, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 8, row: 5, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 12, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-14',
@@ -3270,6 +3359,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 1 },
       { col: 6, row: 3 },
       { col: 9, row: 8 },
+    ],
+    powerPads: [
+      { col: 8, row: 5, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 5, row: 5, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 12, row: 7, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-15',
@@ -3317,6 +3411,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 1, row: 3 },
       { col: 5, row: 1 },
       { col: 12, row: 6 },
+    ],
+    powerPads: [
+      { col: 7, row: 4, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 10, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 13, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-16',
@@ -3369,6 +3468,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 6, row: 3 },
       { col: 2, row: 6 },
       { col: 11, row: 8 },
+    ],
+    powerPads: [
+      { col: 4, row: 5, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 7, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 11, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
     ],
     bossSpec: {
       id: 'boss-17',
@@ -3423,6 +3527,11 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 7, row: 5 },
       { col: 10, row: 8 },
     ],
+    powerPads: [
+      { col: 4, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 6, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 10, row: 6, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+    ],
     bossSpec: {
       id: 'boss-18',
       name: 'Aeon Chronos',
@@ -3473,6 +3582,12 @@ export const PRISM_MAPS: readonly TdMapDef[] = [
       { col: 20, row: 7 },
       { col: 12, row: 1 },
       { col: 17, row: 12 },
+    ],
+    powerPads: [
+      { col: 12, row: 7, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 17, row: 6, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
+      { col: 18, row: 9, kind: 'dmg', dmgBonus: 0.25, rangeBonusTiles: 0 },
+      { col: 13, row: 3, kind: 'range', dmgBonus: 0.15, rangeBonusTiles: 0.45 },
     ],
     bossSpec: {
       id: 'boss-19',
@@ -3564,11 +3679,25 @@ export function validateMapPathNonIntersecting(map: TdMapDef): boolean {
     if (!visited.has(key) || key === startKey || key === endKey) return false;
   }
 
+  const wallSet = new Set(map.walls.map((w) => `${w.col},${w.row}`));
+  const spawnPt = map.path[0];
+  for (const pad of map.powerPads) {
+    if (pad.col < 0 || pad.col >= map.cols || pad.row < 0 || pad.row >= map.rows) return false;
+    const key = `${pad.col},${pad.row}`;
+    if (visited.has(key) || wallSet.has(key)) return false;
+    // Keep buff pads strictly away from the spawn entrance so entrance spawn-camping isn't rewarded
+    if (Math.hypot(pad.col - spawnPt.col, pad.row - spawnPt.row) < 3.0) return false;
+  }
+
   return true;
 }
 
 export function isWetZoneTile(map: TdMapDef, col: number, row: number): boolean {
   return map.wetZones.some((z) => z.col === col && z.row === row);
+}
+
+export function getPowerPadBuffAtTile(map: TdMapDef, col: number, row: number): PowerPadDef | null {
+  return map.powerPads.find((p) => p.col === col && p.row === row) ?? null;
 }
 
 export function getTileKind(map: TdMapDef, col: number, row: number): TileKind {
@@ -3587,7 +3716,7 @@ export function getGunCatalogItem(type: GunType): GunCatalogItem {
   return GUN_CATALOG.find((g) => g.type === type) ?? GUN_CATALOG[0];
 }
 
-export const GUN_POWER_MULT_PER_LEVEL = 1.9;
+export const GUN_POWER_MULT_PER_LEVEL = 1.8;
 
 export function formatGunPowerMultiplier(level: number): string {
   const safeLv = Math.max(1, Math.min(MAX_GUN_LEVEL, Math.round(level)));
@@ -3596,13 +3725,19 @@ export function formatGunPowerMultiplier(level: number): string {
 
 /**
  * Upgrade cost from `level` to `level + 1` (supports levels 1..6 -> MAX Lv7, null at MAX Lv7).
- * First upgrade (Lv1 -> Lv2) equals the gun's purchase cost (1x), then doubles each subsequent tier:
- * 1x -> 2x -> 4x -> 8x -> 16x -> 32x base cost.
+ * Lv1 -> Lv2 = 1.0× base cost; Lv2 -> Lv3 = 2.0× base cost;
+ * Lv3+ scales by ×2.2 per tier while DPS scales by ~×1.8, keeping Lv1 highest in DPS/Gold.
  */
 export function getGunUpgradeCost(type: GunType, level: number): number | null {
   if (level >= MAX_GUN_LEVEL || level < 1) return null;
   const item = getGunCatalogItem(type);
-  return Math.round(item.cost * Math.pow(2, level - 1));
+  if (level === 1) return Math.round(item.cost);
+  if (level === 2) return Math.round(item.cost * 2);
+  let cost = item.cost * 2;
+  for (let step = 3; step <= level; step++) {
+    cost = Math.round(cost * 2.2);
+  }
+  return cost;
 }
 
 export function getGunTotalInvested(type: GunType, level: number): number {
@@ -3623,7 +3758,7 @@ const GUN_PROFILE_CACHE = new Map<string, GunCombatProfile>();
 
 /**
  * Computes deterministic combat stats, visual tier, and unlocked milestone skills for Lv1..7.
- * Each upgrade multiplies base damage by `1.9^(level-1)`: 1x -> 1.9x -> 3.61x -> 6.86x -> 13.03x -> 24.76x -> 47.05x.
+ * Each upgrade multiplies base damage by `1.8^(level-1)` (~1.8× DPS/tier vs 2.2× cost at Lv3+).
  * Pure support towers (`beacon`, `cryo`, `radar`, `quantum_prism`) ALWAYS output 0 damage, 0 dpsEstimate, 0 burnDps.
  */
 export function getGunCombatProfile(
@@ -3640,11 +3775,11 @@ export function getGunCombatProfile(
   const vSpec = item.variants[variant] ?? item.variants.alpha;
   const isSupport = item.category === 'support';
 
-  const lvOffset = (level - 1) * 1.5;
+  const lvOffset = (level - 1) * 1.2;
   const dmgMult = Math.pow(GUN_POWER_MULT_PER_LEVEL, level - 1) * vSpec.damageMult;
-  const rofMult = (1 + lvOffset * 0.055 + (level >= MAX_GUN_LEVEL ? 0.08 : 0)) * vSpec.rofMult;
+  const rofMult = (1 + (level - 1) * 0.025 + (level >= MAX_GUN_LEVEL ? 0.04 : 0)) * vSpec.rofMult;
   const rangeBonusTiles =
-    lvOffset * 0.075 + (level >= 5 ? 0.1 : 0) + (level >= MAX_GUN_LEVEL ? 0.15 : 0) + vSpec.rangeBonus;
+    (level - 1) * 0.035 + (level >= MAX_GUN_LEVEL ? 0.06 : 0) + vSpec.rangeBonus * 0.65;
 
   const damage = isSupport ? 0 : Math.round(item.baseDamage * dmgMult);
   const cooldownSec = Number((item.baseCooldown / rofMult).toFixed(3));
@@ -3983,7 +4118,7 @@ function formatSupportPowerAtLevel(type: GunType, profile: GunCombatProfile, var
   }
   if (type === 'radar') {
     const lv = profile.level;
-    const auraRange = Number((0.4 + Math.floor(lv / 2) * 0.18 + (variant === 'alpha' ? 0.2 : 0)).toFixed(2));
+    const auraRange = Number(Math.min(0.95, 0.35 + Math.floor(lv / 2) * 0.15 + (variant === 'alpha' ? 0.15 : 0)).toFixed(2));
     const auraPierce = Math.round((0.08 + lv * 0.025 + (variant === 'omega' ? 0.07 : 0)) * 100);
     return `Khóa +${Math.round(profile.brittleBonus * 100)}% DMG · Đồng đội +${auraRange}ô Tầm & +${auraPierce}% Xuyên`;
   }
@@ -3998,7 +4133,7 @@ function formatSupportPowerAtLevel(type: GunType, profile: GunCombatProfile, var
 
 /**
  * Computes a complete, cached Lv1..Lv7 skill & power roadmap for any gun + variant.
- * Clearly shows exact DMG ×1.9 scaling, stat deltas, and Lv3/Lv5/Lv7 milestone skills.
+ * Shows ~×1.8 DMG scaling, ×2.2 Lv3+ upgrade cost scaling, stat deltas, and Lv3/Lv5/Lv7 milestones.
  */
 export function getGunProgressionRoadmap(
   type: GunType,
@@ -4121,7 +4256,8 @@ export function computeTeamSupportBuffAtTile(
   guns: readonly PlacedGun[],
   col: number,
   row: number,
-  overdriveSupportMult = 1
+  overdriveSupportMult = 1,
+  map?: TdMapDef
 ): TeamSupportBuff {
   const odMult = Math.max(1, overdriveSupportMult);
   let dmgBonus = 0;
@@ -4134,6 +4270,13 @@ export function computeTeamSupportBuffAtTile(
   let energyHarvestBonus = 0;
   const linkColors: string[] = [];
   const targetPt = gridToWorldCenter(col, row);
+
+  const powerPad = map ? getPowerPadBuffAtTile(map, col, row) : null;
+  if (powerPad) {
+    dmgBonus += powerPad.dmgBonus;
+    rangeBonusTiles += powerPad.rangeBonusTiles;
+    linkColors.push('#EC4899');
+  }
 
   for (const g of guns) {
     if (!isSupportGunType(g.type)) continue;
@@ -4165,9 +4308,9 @@ export function computeTeamSupportBuffAtTile(
       if (!linkColors.includes('#FACC15')) linkColors.push('#FACC15');
     } else if (g.type === 'radar') {
       const rb =
-        ((g.level >= 7 ? 1.6 : g.level >= 5 ? 1.25 : g.level >= 3 ? 0.95 : 0.7) +
-          (variant === 'alpha' ? 0.35 : 0)) *
-        (1 + (odMult - 1) * 0.55);
+        ((g.level >= 7 ? 1.05 : g.level >= 5 ? 0.85 : g.level >= 3 ? 0.65 : 0.45) +
+          (variant === 'alpha' ? 0.2 : 0)) *
+        (1 + (odMult - 1) * 0.35);
       const ap =
         ((g.level >= 7 ? 0.4 : g.level >= 5 ? 0.32 : g.level >= 3 ? 0.24 : 0.18) +
           (variant === 'omega' ? 0.12 : 0)) *
@@ -4191,11 +4334,13 @@ export function computeTeamSupportBuffAtTile(
     }
   }
 
+  const maxDmgCap = (odMult > 1 ? 2.15 : 1.65) + (powerPad ? powerPad.dmgBonus : 0);
+  const maxRangeCap = (odMult > 1 ? 1.35 : 0.95) + (powerPad ? powerPad.rangeBonusTiles : 0);
   return {
-    damageMult: Number(Math.min(odMult > 1 ? 2.15 : 1.65, 1 + dmgBonus).toFixed(2)),
+    damageMult: Number(Math.min(maxDmgCap, 1 + dmgBonus).toFixed(2)),
     critChance: Number(Math.min(odMult > 1 ? 0.95 : 0.85, critChanceBonus).toFixed(2)),
     critMult: critChanceBonus > 0 ? Number(Math.min(odMult > 1 ? 2.9 : 2.5, critMultMax).toFixed(2)) : 1.0,
-    rangeBonusTiles: Number(Math.min(odMult > 1 ? 2.8 : 2.1, rangeBonusTiles).toFixed(2)),
+    rangeBonusTiles: Number(Math.min(maxRangeCap, rangeBonusTiles).toFixed(2)),
     armorPierceBonus: Number(Math.min(odMult > 1 ? 0.72 : 0.58, armorPierceBonus).toFixed(3)),
     shieldMultBonus: Number(Math.min(odMult > 1 ? 1.35 : 1.0, shieldMultBonus).toFixed(2)),
     bonusMultishot: Math.min(2, bonusMultishot),
@@ -4305,15 +4450,62 @@ export function computeElectricWetSynergy(
   };
 }
 
+export const STATIC_CHARGE_TRIGGER_STACKS = 10;
+export const STATIC_CHARGE_ICD_SEC = 2.0;
+export const BOSS_CC_DIMINISHING_FACTOR = 0.58; // 42% shorter duration on each consecutive CC
+export const BOSS_CC_IMMUNITY_SEC = 3.5;
+
+/**
+ * Applies Stun / Silence / Interrupt with Diminishing Returns (35-50% decay) and post-CC Immunity (3.5s)
+ * on Bosses & Super Bosses so entrance CC cannot permanently lock them down.
+ */
+export function applyEnemyCrowdControl(
+  enemy: Pick<
+    TdEnemy,
+    'kind' | 'stunTimer' | 'silencedTimer' | 'ccHistoryCount' | 'ccImmuneTimer' | 'wasCcActive'
+  >,
+  kind: 'stun' | 'silence' | 'interrupt',
+  baseDurationSec: number
+): { applied: boolean; durationApplied: number; immune: boolean } {
+  if (baseDurationSec <= 0) {
+    return { applied: false, durationApplied: 0, immune: false };
+  }
+  const isBossTier = enemy.kind === 'boss' || enemy.kind === 'super_boss';
+  if (isBossTier && (enemy.ccImmuneTimer ?? 0) > 0) {
+    return { applied: false, durationApplied: 0, immune: true };
+  }
+
+  const history = Math.max(0, enemy.ccHistoryCount ?? 0);
+  const drMult = isBossTier
+    ? Math.max(0.18, Math.pow(BOSS_CC_DIMINISHING_FACTOR, history))
+    : Math.max(0.45, Math.pow(0.85, history));
+  const durationApplied = Number((baseDurationSec * drMult).toFixed(3));
+
+  if (kind === 'silence') {
+    enemy.silencedTimer = Math.max(enemy.silencedTimer ?? 0, durationApplied);
+  } else {
+    enemy.stunTimer = Math.max(enemy.stunTimer ?? 0, durationApplied);
+  }
+
+  if (isBossTier) {
+    enemy.ccHistoryCount = Math.min(6, history + 1);
+    enemy.wasCcActive = true;
+  }
+  return { applied: true, durationApplied, immune: false };
+}
+
 /**
  * Interrupts an active Boss / Super Boss telegraphed skill windup (triggered by Electric strikes or Radar Overheat).
+ * Respects CC immunity window after prior Boss CC cycles.
  */
 export function interruptEnemyWindup(enemy: TdEnemy): boolean {
   if ((enemy.windupTimer ?? 0) <= 0) return false;
+  const isBossTier = enemy.kind === 'boss' || enemy.kind === 'super_boss';
+  if (isBossTier && (enemy.ccImmuneTimer ?? 0) > 0) return false;
   enemy.windupTimer = 0;
   enemy.windupKind = null;
   enemy.abilityCooldown = Math.max(enemy.abilityCooldown, enemy.kind === 'super_boss' ? 4.8 : 4.0);
-  enemy.stunTimer = Math.max(enemy.stunTimer, 0.38);
+  applyEnemyCrowdControl(enemy, 'interrupt', 0.38);
   return true;
 }
 
@@ -4338,19 +4530,29 @@ export function computePointToSegmentDistance(
 }
 
 /**
- * Adds Static Charge stacks (0..5) onto an enemy; hitting 5 triggers Short-Circuit detonation and resets to 0.
+ * Adds Static Charge stacks (0..10) onto an enemy; hitting 10 triggers Short-Circuit detonation,
+ * resets stacks to 0, and activates a 2.0s internal cooldown (`shortCircuitIcdTimer`) so high-AS
+ * towers cannot chain-detonate infinitely.
  */
 export function applyStaticChargeStack(
-  enemy: Pick<TdEnemy, 'electroCharge'>,
+  enemy: Pick<TdEnemy, 'electroCharge' | 'shortCircuitIcdTimer'>,
   stacksToAdd = 1
-): { currentStacks: number; triggeredShortCircuit: boolean } {
+): { currentStacks: number; triggeredShortCircuit: boolean; onCooldown?: boolean } {
+  if ((enemy.shortCircuitIcdTimer ?? 0) > 0) {
+    return {
+      currentStacks: Math.max(0, enemy.electroCharge ?? 0),
+      triggeredShortCircuit: false,
+      onCooldown: true,
+    };
+  }
   const next = Math.max(0, (enemy.electroCharge ?? 0) + Math.max(1, Math.round(stacksToAdd)));
-  if (next >= 5) {
+  if (next >= STATIC_CHARGE_TRIGGER_STACKS) {
     enemy.electroCharge = 0;
-    return { currentStacks: 0, triggeredShortCircuit: true };
+    enemy.shortCircuitIcdTimer = STATIC_CHARGE_ICD_SEC;
+    return { currentStacks: 0, triggeredShortCircuit: true, onCooldown: false };
   }
   enemy.electroCharge = next;
-  return { currentStacks: next, triggeredShortCircuit: false };
+  return { currentStacks: next, triggeredShortCircuit: false, onCooldown: false };
 }
 
 /**
@@ -4368,6 +4570,48 @@ export function getThunderLoomMaxWires(level: number, variant: GunVariant = 'alp
   return base + (variant === 'alpha' ? 2 : 0);
 }
 
+export const SPAWN_PROTECTION_DURATION_SEC = 1.85;
+export const SPAWN_PROTECTION_DISTANCE_PX = TILE_SIZE * 2;
+export const SPAWN_PROTECTION_DAMAGE_MULT = 0.4; // 60% damage reduction right out of CỔNG
+
+/**
+ * Returns 0.4 (60% DR) while the unit is within its initial 1.85s / 2-tile Spawn Protection window.
+ */
+export function getSpawnProtectionMult(
+  enemy: Pick<TdEnemy, 'spawnProtectTimer' | 'distanceTraveledPx'>
+): number {
+  if ((enemy.spawnProtectTimer ?? 0) > 0 && (enemy.distanceTraveledPx ?? 0) < SPAWN_PROTECTION_DISTANCE_PX) {
+    return SPAWN_PROTECTION_DAMAGE_MULT;
+  }
+  return 1;
+}
+
+/**
+ * Balanced wave HP curve: HP(w) = HP_0 * (1 + 0.15 * w) * 1.35^floor(w / 10).
+ * Linear ramp within each 10-wave bracket with milestone step jumps after every Boss tier.
+ */
+export function computeRegularHpCurveMultiplier(waveNumber: number): number {
+  const w = Math.max(1, Math.round(waveNumber));
+  return (1 + 0.15 * w) * Math.pow(1.35, Math.floor(w / 10));
+}
+
+/**
+ * Wave-clear energy bonus designed to scale ~10–15% slower per 10 waves than Lv3+ (×2.2) upgrade costs,
+ * forcing selective carry-tower investment instead of maxing every tile.
+ */
+export function computeWaveClearBonus(
+  waveNumber: number,
+  difficulty: DifficultyId = 'normal',
+  mode: GameModeId = 'campaign'
+): number {
+  const w = Math.max(1, Math.round(waveNumber));
+  const diffCfg = DIFFICULTY_CONFIGS[difficulty];
+  const modeCfg = GAME_MODE_CONFIGS[mode];
+  const bracketTier = Math.floor((w - 1) / 10);
+  const raw = (38 + w * 8.8) * Math.pow(1.24, bracketTier);
+  return Math.max(25, Math.round(raw * diffCfg.rewardMult * (mode === 'boss_apocalypse' ? 1.35 : modeCfg.rewardMult)));
+}
+
 export interface WaveSpawnItem {
   readonly kind: EnemyKind;
   readonly delaySec: number;
@@ -4375,7 +4619,7 @@ export interface WaveSpawnItem {
 }
 
 /**
- * Extended tactical waves with clear counterplay pacing and late-game Super Boss encounters.
+ * Extended tactical waves with Rushers/Splitters countering long laser corridors and balanced swarm counts.
  */
 export function buildWaveSpawns(
   waveNumber: number,
@@ -4387,26 +4631,17 @@ export function buildWaveSpawns(
   const modeCfg = GAME_MODE_CONFIGS[mode];
   const items: WaveSpawnItem[] = [];
   const rampedBonus = Math.round(diffCfg.waveCountBonus * Math.min(1, Math.max(0, waveNumber - 1) / 2.5));
-  const lateSwarmBonus =
-    waveNumber >= 2
-      ? Math.round((waveNumber - 1) * 4.2 + Math.pow(Math.max(0, waveNumber - 3), 1.5) * 3.8)
-      : 0;
-  const baseRaw =
-    20 +
-    Math.round(waveNumber * 4.0) +
-    (waveNumber >= 5 ? (waveNumber - 4) * 2 : 0) +
-    rampedBonus +
-    lateSwarmBonus;
-  const rawCount = Math.round(baseRaw * 2.65);
+  const bracketBonus = Math.floor(waveNumber / 10) * 2;
+  const baseCount = 9 + Math.floor(waveNumber * 0.42) + bracketBonus + rampedBonus;
   const count =
     mode === 'boss_apocalypse'
-      ? Math.max(8, Math.round(6 + waveNumber * 1.45))
+      ? Math.max(3, Math.round(3 + waveNumber * 0.75))
       : mode === 'boss_rush'
-        ? Math.max(22, Math.round(rawCount * 0.54))
-        : Math.max(28, Math.round(rawCount * (modeCfg.swarmCountMult ?? 1)));
+        ? Math.max(8, Math.round(baseCount * 0.72))
+        : Math.max(9, Math.min(40, Math.round(baseCount * (modeCfg.swarmCountMult ?? 1))));
   let elapsed = 0.25;
 
-  const swarmCompression = waveNumber >= 2 ? 1 / (1 + (waveNumber - 1) * 0.145) : 1;
+  const swarmCompression = waveNumber >= 2 ? 1 / (1 + Math.min(20, waveNumber - 1) * 0.048) : 1;
   const superBossStartWave = Math.max(8, totalWaves - 2);
 
   for (let i = 0; i < count; i++) {
@@ -4418,9 +4653,10 @@ export function buildWaveSpawns(
           ? 'super_boss'
           : 'boss';
     } else {
-      if (waveNumber === 1 && i >= count - 6 && difficulty !== 'easy') kind = 'armored';
-      if (waveNumber >= 2 && i % 4 === 2) kind = 'armored';
+      if (waveNumber === 1 && i >= count - 3 && difficulty !== 'easy') kind = 'armored';
+      if (waveNumber >= 2 && i % 5 === 3) kind = 'rusher';
       if (waveNumber >= 2 && i % 5 === 1) kind = 'splitter';
+      if (waveNumber >= 2 && i % 4 === 2) kind = 'armored';
       if (waveNumber >= 2 && i % 6 === 3) kind = 'stealth';
       if (waveNumber >= 3 && i % 6 === 4) kind = 'healer';
       if (waveNumber >= 3 && i % 6 === 5) kind = 'teleporter';
@@ -4440,34 +4676,25 @@ export function buildWaveSpawns(
         } else if (i % 4 === 0) {
           kind = 'juggernaut';
         } else if (i % 4 === 1) {
-          kind = 'summoner';
+          kind = 'rusher';
         } else {
-          kind = 'berserker';
+          kind = 'splitter';
         }
       } else {
-        const isVanguardBoss = waveNumber >= 6 && i === Math.floor(count * 0.32);
-        const isSecondBoss = waveNumber >= 9 && i === Math.floor(count * 0.66);
-        const isMidBossWave = waveNumber >= 3 && i === Math.floor(count * 0.55);
-        const isMajorBossWave = waveNumber === totalWaves || waveNumber % 3 === 0 || waveNumber >= 8;
+        const isMajorBossWave = waveNumber === totalWaves || waveNumber % 3 === 0 || waveNumber % 5 === 0;
+        const isSecondBoss = isMajorBossWave && waveNumber >= 45 && i === Math.floor(count * 0.58);
 
-        if ((isMajorBossWave && i === count - 1) || isMidBossWave || isVanguardBoss || isSecondBoss) {
-          kind = 'boss';
-        }
-        if (waveNumber >= 6 && isMajorBossWave && i >= count - 2) {
-          kind = 'boss';
-        }
-        if (
-          waveNumber >= 9 &&
-          i >= count - (difficulty === 'nightmare' ? 7 : difficulty === 'hell' || difficulty === 'super_hell' ? 5 : 3)
-        ) {
+        if ((isMajorBossWave && i === count - 1) || isSecondBoss) {
           kind = 'boss';
         }
 
-        const isEndlessSuperWave = mode === 'endless' && waveNumber >= 5 && waveNumber % 5 === 0;
-        const isCampaignSuperWave = mode !== 'endless' && waveNumber >= superBossStartWave;
+        const isEndlessSuperWave = mode === 'endless' && waveNumber >= 10 && waveNumber % 10 === 0;
+        const isCampaignSuperWave =
+          mode !== 'endless' &&
+          (waveNumber >= superBossStartWave || (totalWaves >= 30 && waveNumber >= 10 && waveNumber % 10 === 0));
         if ((isEndlessSuperWave || isCampaignSuperWave) && i === count - 1) {
           kind = 'super_boss';
-        } else if (mode !== 'endless' && waveNumber === totalWaves && i === Math.floor(count * 0.72)) {
+        } else if (mode !== 'endless' && waveNumber === totalWaves && totalWaves < 35 && i === Math.floor(count * 0.72)) {
           kind = 'super_boss';
         }
       }
@@ -4491,31 +4718,31 @@ export function buildWaveSpawns(
     items.push({ kind, delaySec: Number(elapsed.toFixed(3)), isElite });
 
     const baseGapRaw = Math.max(
-      0.42,
-      1.56 -
-        waveNumber * 0.032 -
+      0.46,
+      1.32 -
+        Math.min(0.65, waveNumber * 0.022) -
         (difficulty === 'nightmare'
-          ? 0.135
+          ? 0.12
           : difficulty === 'super_hell'
-            ? 0.095
+            ? 0.085
             : difficulty === 'hell'
-              ? 0.065
+              ? 0.055
               : difficulty === 'hard'
-                ? 0.032
+                ? 0.025
                 : 0)
     );
     const latePhaseGapMult = isLateSurgeRound ? 0.94 : 1;
-    const baseGap = Math.max(0.24, (baseGapRaw * swarmCompression * latePhaseGapMult) / modeCfg.spawnRateMult);
-    const squadRhythm = mode === 'boss_apocalypse' ? 1.55 : i % 6 === 5 ? 1.48 : 0.92;
+    const baseGap = Math.max(0.28, (baseGapRaw * swarmCompression * latePhaseGapMult) / modeCfg.spawnRateMult);
+    const squadRhythm = mode === 'boss_apocalypse' ? 1.55 : i % 6 === 5 ? 1.42 : 0.92;
     const roleSpacing =
-      kind === 'splitter' || kind === 'berserker'
-        ? baseGap * 0.8
+      kind === 'rusher' || kind === 'splitter' || kind === 'berserker'
+        ? baseGap * 0.78
         : kind === 'stealth' || kind === 'teleporter'
           ? baseGap * 0.86
           : kind === 'super_boss'
-            ? baseGap * (mode === 'boss_apocalypse' ? 2.15 : 1.45)
+            ? baseGap * (mode === 'boss_apocalypse' ? 2.15 : 1.55)
             : kind === 'boss' || kind === 'juggernaut'
-              ? baseGap * (mode === 'boss_apocalypse' ? 1.75 : 1.24)
+              ? baseGap * (mode === 'boss_apocalypse' ? 1.75 : 1.32)
               : baseGap;
     elapsed += roleSpacing * squadRhythm;
   }
@@ -4569,6 +4796,28 @@ export function getWavePhaseDifficultyBoost(
   };
 }
 
+/**
+ * Computes total regular-enemy HP of `waveNumber` (excluding Boss/Super Boss units) so Boss HP
+ * can be anchored strictly at 15×–25× the preceding regular wave.
+ */
+export function computeWaveRegularHpTotal(
+  waveNumber: number,
+  totalWaves: number,
+  map: TdMapDef,
+  difficulty: DifficultyId = 'normal',
+  mode: GameModeId = 'campaign'
+): number {
+  const effectiveMode: GameModeId = mode === 'boss_apocalypse' ? 'campaign' : mode;
+  const spawns = buildWaveSpawns(waveNumber, totalWaves, difficulty, effectiveMode);
+  let total = 0;
+  for (let i = 0; i < spawns.length; i++) {
+    const sp = spawns[i];
+    if (sp.kind === 'boss' || sp.kind === 'super_boss') continue;
+    total += createEnemyForWave(i + 1, sp.kind, waveNumber, map, sp.isElite, difficulty, effectiveMode, totalWaves).maxHp;
+  }
+  return Math.max(1200, total);
+}
+
 export function createEnemyForWave(
   id: number,
   kind: EnemyKind,
@@ -4588,45 +4837,37 @@ export function createEnemyForWave(
   const nextPt = gridToWorldCenter(map.path[1].col, map.path[1].row);
   const initialHeading = Math.atan2(nextPt.y - spawnPt.y, nextPt.x - spawnPt.x);
 
-  const effectiveWave =
-    waveNumber <= 12 ? 1 + (waveNumber - 1) * 1.95 : 1 + 11 * 1.95 + (waveNumber - 12) * 0.85;
-  const baseScale =
-    1.15 + (effectiveWave - 1) * 0.44 + Math.pow(Math.max(0, effectiveWave - 2), 1.46) * 0.28;
-  const latePowerSurge =
-    waveNumber <= 12
-      ? waveNumber >= 2
-        ? 1 + Math.pow(waveNumber - 1, 1.32) * 0.16
-        : 1
-      : 1 + Math.pow(11, 1.32) * 0.16 + (waveNumber - 12) * 0.38;
+  const hpCurve = computeRegularHpCurveMultiplier(waveNumber);
   const openingGrace =
     difficulty === 'nightmare' && waveNumber <= 2
       ? waveNumber === 1
-        ? 0.22
-        : 0.52
+        ? 0.42
+        : 0.68
       : difficulty === 'super_hell' && waveNumber <= 2
         ? waveNumber === 1
-          ? 0.25
-          : 0.56
+          ? 0.46
+          : 0.72
         : difficulty === 'hell' && waveNumber <= 2
           ? waveNumber === 1
-            ? 0.29
-            : 0.62
+            ? 0.52
+            : 0.76
           : difficulty === 'hard' && waveNumber === 1
-            ? 0.56
-            : 1.0;
+            ? 0.72
+            : waveNumber === 1
+              ? 0.82
+              : 1.0;
   const bossRushEarlyDamper =
     mode === 'boss_apocalypse' && waveNumber <= 2
       ? waveNumber === 1
-        ? 0.42
-        : 0.65
+        ? 0.28
+        : 0.52
       : mode === 'boss_rush' && waveNumber <= 2
-        ? 0.52
+        ? 0.48
         : 1.0;
   const mapScale = getMapScalingCurve(map.id);
-  const eliteMult = isElite ? 1.65 : 1;
+  const eliteMult = isElite ? 1.55 : 1;
   const hpScale =
-    baseScale *
-    latePowerSurge *
+    hpCurve *
     eliteMult *
     diffCfg.hpMult *
     (modeCfg.hpMult ?? 1) *
@@ -4634,11 +4875,9 @@ export function createEnemyForWave(
     openingGrace *
     bossRushEarlyDamper *
     phaseBoost.hpMult;
-  const shieldWaveSurge = 1 + Math.max(0, waveNumber - 2) * 0.08;
   const shieldScale =
-    baseScale *
-    latePowerSurge *
-    shieldWaveSurge *
+    hpCurve *
+    (1 + Math.floor(waveNumber / 10) * 0.12) *
     eliteMult *
     diffCfg.shieldMult *
     (modeCfg.shieldMult ?? 1) *
@@ -4646,14 +4885,15 @@ export function createEnemyForWave(
     openingGrace *
     bossRushEarlyDamper *
     phaseBoost.shieldMult;
-  const speedBonus = Math.min(78, effectiveWave * 2.2 + Math.max(0, waveNumber - 3) * 2.4);
+  const speedBonus = Math.min(44, waveNumber * 1.25);
   const totalSpeedMult =
     diffCfg.speedMult * modeCfg.speedMult * mapScale.speedMult * phaseBoost.speedMult;
-  const swarmEconomyDamp = 1 / (1 + Math.max(0, waveNumber - 3) * 0.055);
+  // Energy economy grows ~10-15% slower per 10 waves than Lv3+ (×2.2) upgrade costs
+  const bracketEconomyGrowth = Math.pow(1.14, Math.floor(Math.max(0, waveNumber - 1) / 10));
   const rewardScale =
-    diffCfg.rewardMult * modeCfg.rewardMult * mapScale.rewardMult * (isElite ? 1.35 : 1) * 0.56 * swarmEconomyDamp;
+    diffCfg.rewardMult * modeCfg.rewardMult * mapScale.rewardMult * (isElite ? 1.25 : 1) * 1.15 * bracketEconomyGrowth;
   const scoreMultTotal = diffCfg.scoreMult * modeCfg.scoreMult;
-  const lateArmorBoost = Math.min(0.14, Math.max(0, waveNumber - 4) * 0.015);
+  const lateArmorBoost = Math.min(0.12, Math.max(0, waveNumber - 4) * 0.01);
   const armorAdd =
     (waveNumber === 1 ? (diffCfg.armorBonus + mapScale.armorBonus) * 0.3 : diffCfg.armorBonus + mapScale.armorBonus) +
     lateArmorBoost;
@@ -4681,6 +4921,13 @@ export function createEnemyForWave(
     armorShred: 0,
     stunTimer: 0,
     silencedTimer: 0,
+    spawnProtectTimer: SPAWN_PROTECTION_DURATION_SEC,
+    distanceTraveledPx: 0,
+    ccHistoryCount: 0,
+    ccImmuneTimer: 0,
+    wasCcActive: false,
+    shortCircuitIcdTimer: 0,
+    cleansedZoneKeys: [] as string[],
     quantumLinkTimer: 0,
     quantumEchoRatio: 0,
     abilityCooldown: 2.3,
@@ -4704,247 +4951,266 @@ export function createEnemyForWave(
       : {}),
   };
 
+  if (kind === 'rusher') {
+    const hp = Math.round(88 * hpScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield: 0,
+      maxShield: 0,
+      speed: (122 + speedBonus * 0.92) * totalSpeedMult,
+      radius: 12,
+      reward: boostEnemyKillReward(Math.max(6, Math.round((11 + Math.floor(waveNumber * 0.36)) * rewardScale))),
+      scoreValue: Math.round(42 * scoreMultTotal),
+      armorRatio: Math.min(0.22, 0.04 + armorAdd * 0.5),
+    };
+  }
+
   if (kind === 'armored') {
-    const hp = Math.round(280 * hpScale);
-    const shield = Math.round(75 * shieldScale);
+    const hp = Math.round(238 * hpScale);
+    const shield = Math.round(48 * shieldScale);
     return {
       ...base,
       hp,
       maxHp: hp,
       shield,
       maxShield: shield,
-      speed: (49 + speedBonus * 0.7) * totalSpeedMult,
+      speed: (52 + speedBonus * 0.58) * totalSpeedMult,
       radius: 17,
-      reward: boostEnemyKillReward(Math.max(8, Math.round((15 + Math.floor(effectiveWave * 0.55)) * rewardScale))),
+      reward: boostEnemyKillReward(Math.max(10, Math.round((16 + Math.floor(waveNumber * 0.5)) * rewardScale))),
       scoreValue: Math.round(65 * scoreMultTotal),
-      armorRatio: Math.min(0.76, 0.54 + armorAdd),
+      armorRatio: Math.min(0.65, 0.36 + armorAdd),
     };
   }
 
   if (kind === 'splitter') {
-    const hp = Math.round(115 * hpScale);
+    const hp = Math.round(118 * hpScale);
     return {
       ...base,
       hp,
       maxHp: hp,
-    shield:
-      (difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 4
-        ? Math.round(25 * shieldScale)
-        : 0,
-    maxShield:
-      (difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 4
-        ? Math.round(25 * shieldScale)
-        : 0,
-    speed: (84 + speedBonus) * totalSpeedMult,
+      shield:
+        (difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 4
+          ? Math.round(22 * shieldScale)
+          : 0,
+      maxShield:
+        (difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 4
+          ? Math.round(22 * shieldScale)
+          : 0,
+      speed: (88 + speedBonus * 0.82) * totalSpeedMult,
+      radius: 14,
+      reward: boostEnemyKillReward(Math.max(7, Math.round((12 + Math.floor(waveNumber * 0.38)) * rewardScale))),
+      scoreValue: Math.round(45 * scoreMultTotal),
+      armorRatio: Math.min(0.35, 0.08 + armorAdd),
+    };
+  }
+
+  if (kind === 'stealth') {
+    const hp = Math.round(142 * hpScale);
+    const shield = Math.round(48 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (100 + speedBonus * 0.84) * totalSpeedMult,
+      radius: 14,
+      reward: boostEnemyKillReward(Math.max(8, Math.round((14 + Math.floor(waveNumber * 0.44)) * rewardScale))),
+      scoreValue: Math.round(58 * scoreMultTotal),
+      armorRatio: Math.min(0.45, 0.16 + armorAdd),
+    };
+  }
+
+  if (kind === 'healer') {
+    const hp = Math.round(186 * hpScale);
+    const shield = Math.round(56 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (60 + speedBonus * 0.65) * totalSpeedMult,
+      radius: 16,
+      reward: boostEnemyKillReward(Math.max(10, Math.round((19 + Math.floor(waveNumber * 0.56)) * rewardScale))),
+      scoreValue: Math.round(78 * scoreMultTotal),
+      armorRatio: Math.min(0.44, 0.14 + armorAdd),
+      abilityCooldown: 2.1,
+    };
+  }
+
+  if (kind === 'teleporter') {
+    const hp = Math.round(156 * hpScale);
+    const shield = Math.round(54 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (82 + speedBonus * 0.78) * totalSpeedMult,
+      radius: 15,
+      reward: boostEnemyKillReward(Math.max(9, Math.round((17 + Math.floor(waveNumber * 0.48)) * rewardScale))),
+      scoreValue: Math.round(72 * scoreMultTotal),
+      armorRatio: Math.min(0.42, 0.14 + armorAdd),
+      abilityCooldown:
+        difficulty === 'nightmare'
+          ? 2.2
+          : difficulty === 'hell' || difficulty === 'super_hell'
+            ? 2.5
+            : 3.0,
+    };
+  }
+
+  if (kind === 'shieldbearer') {
+    const hp = Math.round(232 * hpScale);
+    const shield = Math.round(125 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (50 + speedBonus * 0.55) * totalSpeedMult,
+      radius: 18,
+      reward: boostEnemyKillReward(Math.max(12, Math.round((22 + Math.floor(waveNumber * 0.62)) * rewardScale))),
+      scoreValue: Math.round(90 * scoreMultTotal),
+      armorRatio: Math.min(0.6, 0.34 + armorAdd),
+      abilityCooldown: 3.1,
+    };
+  }
+
+  if (kind === 'berserker') {
+    const hp = Math.round(180 * hpScale);
+    const shield = Math.round(28 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (80 + speedBonus * 0.78) * totalSpeedMult,
+      radius: 15,
+      reward: boostEnemyKillReward(Math.max(9, Math.round((16 + Math.floor(waveNumber * 0.48)) * rewardScale))),
+      scoreValue: Math.round(68 * scoreMultTotal),
+      armorRatio: Math.min(0.42, 0.16 + armorAdd),
+    };
+  }
+
+  if (kind === 'juggernaut') {
+    const hp = Math.round(348 * hpScale);
+    const shield = Math.round(80 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (40 + speedBonus * 0.42) * totalSpeedMult,
+      radius: 21,
+      reward: boostEnemyKillReward(Math.max(16, Math.round((28 + Math.floor(waveNumber * 0.8)) * rewardScale))),
+      scoreValue: Math.round(125 * scoreMultTotal),
+      armorRatio: Math.min(0.64, 0.42 + armorAdd),
+    };
+  }
+
+  if (kind === 'summoner') {
+    const hp = Math.round(205 * hpScale);
+    const shield = Math.round(74 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (56 + speedBonus * 0.58) * totalSpeedMult,
+      radius: 18,
+      reward: boostEnemyKillReward(Math.max(14, Math.round((24 + Math.floor(waveNumber * 0.68)) * rewardScale))),
+      scoreValue: Math.round(108 * scoreMultTotal),
+      armorRatio: Math.min(0.45, 0.2 + armorAdd),
+      abilityCooldown: 3.3,
+    };
+  }
+
+  if (kind === 'leech') {
+    const hp = Math.round(176 * hpScale);
+    const shield = Math.round(86 * shieldScale);
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (78 + speedBonus * 0.76) * totalSpeedMult,
+      radius: 16,
+      reward: boostEnemyKillReward(Math.max(11, Math.round((20 + Math.floor(waveNumber * 0.58)) * rewardScale))),
+      scoreValue: Math.round(92 * scoreMultTotal),
+      armorRatio: Math.min(0.45, 0.2 + armorAdd),
+      abilityCooldown: 2.8,
+    };
+  }
+
+  if (kind === 'boss') {
+    const prevWaveTotal = computeWaveRegularHpTotal(Math.max(1, waveNumber - 1), 1000, map, difficulty, mode);
+    const phaseRatio = phaseBoost.hpMult / 1.1;
+    const hp = Math.round(prevWaveTotal * 15.0 * phaseRatio * bossRushEarlyDamper);
+    const shield = Math.round(hp * 0.08 * (diffCfg.shieldMult / Math.max(1, diffCfg.hpMult)) * (phaseBoost.shieldMult / phaseBoost.hpMult));
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (7.8 + speedBonus * 0.058) * totalSpeedMult,
+      radius: 25,
+      reward: boostEnemyKillReward(Math.max(48, Math.round((125 + waveNumber * 7.0) * rewardScale))),
+      scoreValue: Math.round(360 * scoreMultTotal),
+      armorRatio: Math.min(0.34, 0.14 + armorAdd * 0.38),
+      abilityCooldown: 4.3,
+    };
+  }
+
+  if (kind === 'super_boss') {
+    const isFinalAbyssBoss = map.id === 'sector-19';
+    const prevWaveTotal = computeWaveRegularHpTotal(Math.max(1, waveNumber - 1), 1000, map, difficulty, mode);
+    const phaseRatio = phaseBoost.hpMult / 1.1;
+    const bossWaveMult = isFinalAbyssBoss ? 21.0 : 17.5;
+    const hp = Math.round(prevWaveTotal * bossWaveMult * phaseRatio * bossRushEarlyDamper);
+    const shield = Math.round(hp * 0.11 * (diffCfg.shieldMult / Math.max(1, diffCfg.hpMult)) * (phaseBoost.shieldMult / phaseBoost.hpMult));
+    return {
+      ...base,
+      hp,
+      maxHp: hp,
+      shield,
+      maxShield: shield,
+      speed: (6.6 + speedBonus * 0.05) * totalSpeedMult,
+      radius: isFinalAbyssBoss ? 31 : 29,
+      reward: boostEnemyKillReward(Math.max(100, Math.round((225 + waveNumber * 10.5) * rewardScale))),
+      scoreValue: Math.round((isFinalAbyssBoss ? 1400 : 920) * scoreMultTotal),
+      armorRatio: Math.min(0.38, 0.18 + armorAdd * 0.38),
+      abilityCooldown: 4.7,
+    };
+  }
+
+  // 'scout'
+  const hp = Math.round(118 * hpScale);
+  const hasScoutShield =
+    waveNumber >= 3 ||
+    (difficulty === 'hard' && waveNumber >= 2) ||
+    ((difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 2);
+  return {
+    ...base,
+    hp,
+    maxHp: hp,
+    shield: hasScoutShield ? Math.round(20 * shieldScale) : 0,
+    maxShield: hasScoutShield ? Math.round(20 * shieldScale) : 0,
+    speed: (78 + speedBonus * 0.78) * totalSpeedMult,
     radius: 14,
-    reward: boostEnemyKillReward(Math.max(6, Math.round((11 + Math.floor(effectiveWave * 0.4)) * rewardScale))),
-    scoreValue: Math.round(45 * scoreMultTotal),
-    armorRatio: Math.min(0.45, 0.12 + armorAdd),
-  };
-}
-
-if (kind === 'stealth') {
-  const hp = Math.round(152 * hpScale);
-  const shield = Math.round(72 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (100 + speedBonus) * totalSpeedMult,
-    radius: 14,
-    reward: boostEnemyKillReward(Math.max(7, Math.round((14 + Math.floor(effectiveWave * 0.5)) * rewardScale))),
-    scoreValue: Math.round(58 * scoreMultTotal),
-    armorRatio: Math.min(0.55, 0.24 + armorAdd),
-  };
-}
-
-if (kind === 'healer') {
-  const hp = Math.round(215 * hpScale);
-  const shield = Math.round(95 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (56 + speedBonus * 0.75) * totalSpeedMult,
-    radius: 16,
-    reward: boostEnemyKillReward(Math.max(9, Math.round((19 + Math.floor(effectiveWave * 0.65)) * rewardScale))),
-    scoreValue: Math.round(78 * scoreMultTotal),
-    armorRatio: Math.min(0.55, 0.22 + armorAdd),
-    abilityCooldown: 1.85,
-  };
-}
-
-if (kind === 'teleporter') {
-  const hp = Math.round(175 * hpScale);
-  const shield = Math.round(90 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (80 + speedBonus * 0.9) * totalSpeedMult,
-    radius: 15,
-    reward: boostEnemyKillReward(Math.max(8, Math.round((17 + Math.floor(effectiveWave * 0.55)) * rewardScale))),
-    scoreValue: Math.round(72 * scoreMultTotal),
-    armorRatio: Math.min(0.5, 0.2 + armorAdd),
-    abilityCooldown:
-      difficulty === 'nightmare'
-        ? 2.1
-        : difficulty === 'hell' || difficulty === 'super_hell'
-          ? 2.4
-          : 2.9,
-  };
-}
-
-if (kind === 'shieldbearer') {
-  const hp = Math.round(300 * hpScale);
-  const shield = Math.round(265 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (46 + speedBonus * 0.65) * totalSpeedMult,
-    radius: 18,
-    reward: boostEnemyKillReward(Math.max(10, Math.round((21 + Math.floor(effectiveWave * 0.75)) * rewardScale))),
-    scoreValue: Math.round(90 * scoreMultTotal),
-    armorRatio: Math.min(0.75, 0.48 + armorAdd),
-    abilityCooldown: 2.9,
-  };
-}
-
-if (kind === 'berserker') {
-  const hp = Math.round(210 * hpScale);
-  const shield = Math.round(35 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (78 + speedBonus * 0.85) * totalSpeedMult,
-    radius: 15,
-    reward: boostEnemyKillReward(Math.max(8, Math.round((16 + Math.floor(effectiveWave * 0.52)) * rewardScale))),
-    scoreValue: Math.round(68 * scoreMultTotal),
-    armorRatio: Math.min(0.5, 0.24 + armorAdd),
-  };
-}
-
-if (kind === 'juggernaut') {
-  const hp = Math.round(520 * hpScale);
-  const shield = Math.round(150 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (36 + speedBonus * 0.45) * totalSpeedMult,
-    radius: 21,
-    reward: boostEnemyKillReward(Math.max(14, Math.round((28 + Math.floor(effectiveWave * 0.95)) * rewardScale))),
-    scoreValue: Math.round(125 * scoreMultTotal),
-    armorRatio: Math.min(0.78, 0.62 + armorAdd),
-  };
-}
-
-if (kind === 'summoner') {
-  const hp = Math.round(265 * hpScale);
-  const shield = Math.round(135 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (52 + speedBonus * 0.65) * totalSpeedMult,
-    radius: 18,
-    reward: boostEnemyKillReward(Math.max(12, Math.round((25 + Math.floor(effectiveWave * 0.85)) * rewardScale))),
-    scoreValue: Math.round(108 * scoreMultTotal),
-    armorRatio: Math.min(0.55, 0.3 + armorAdd),
-    abilityCooldown: 3.1,
-  };
-}
-
-if (kind === 'leech') {
-  const hp = Math.round(195 * hpScale);
-  const shield = Math.round(165 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (74 + speedBonus * 0.85) * totalSpeedMult,
-    radius: 16,
-    reward: boostEnemyKillReward(Math.max(10, Math.round((20 + Math.floor(effectiveWave * 0.7)) * rewardScale))),
-    scoreValue: Math.round(92 * scoreMultTotal),
-    armorRatio: Math.min(0.55, 0.28 + armorAdd),
-    abilityCooldown: 2.6,
-  };
-}
-
-if (kind === 'boss') {
-  const hp = Math.round(1150 * hpScale);
-  const shield = Math.round(410 * shieldScale);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (39 + speedBonus * 0.55) * totalSpeedMult,
-    radius: 25,
-    reward: boostEnemyKillReward(Math.max(30, Math.round((78 + effectiveWave * 3.2) * rewardScale))),
-    scoreValue: Math.round(360 * scoreMultTotal),
-    armorRatio: Math.min(0.74, 0.46 + armorAdd),
-    abilityCooldown: 3.4,
-  };
-}
-
-if (kind === 'super_boss') {
-  const isFinalAbyssBoss = map.id === 'sector-19';
-  const finalHpBoost = isFinalAbyssBoss ? 1.28 : 1;
-  const finalShieldBoost = isFinalAbyssBoss ? 1.24 : 1;
-  const hp = Math.round(2350 * hpScale * finalHpBoost);
-  const shield = Math.round(860 * shieldScale * finalShieldBoost);
-  return {
-    ...base,
-    hp,
-    maxHp: hp,
-    shield,
-    maxShield: shield,
-    speed: (33 + speedBonus * 0.4) * totalSpeedMult,
-    radius: isFinalAbyssBoss ? 31 : 29,
-    reward: boostEnemyKillReward(Math.max(70, Math.round((165 + effectiveWave * 5.2) * rewardScale))),
-    scoreValue: Math.round((isFinalAbyssBoss ? 1400 : 920) * scoreMultTotal),
-    armorRatio: Math.min(0.76, 0.54 + armorAdd),
-    abilityCooldown: 4.2,
-  };
-}
-
-// 'scout'
-const hp = Math.round(126 * hpScale);
-const hasScoutShield =
-  waveNumber >= 3 ||
-  (difficulty === 'hard' && waveNumber >= 2) ||
-  ((difficulty === 'hell' || difficulty === 'super_hell' || difficulty === 'nightmare') && waveNumber >= 2);
-return {
-  ...base,
-  hp,
-  maxHp: hp,
-  shield: hasScoutShield ? Math.round(28 * shieldScale) : 0,
-  maxShield: hasScoutShield ? Math.round(28 * shieldScale) : 0,
-    speed: (70 + speedBonus * 0.9) * totalSpeedMult,
-    radius: 14,
-    reward: boostEnemyKillReward(Math.max(7, Math.round((13 + Math.floor(effectiveWave * 0.42)) * rewardScale))),
+    reward: boostEnemyKillReward(Math.max(8, Math.round((13 + Math.floor(waveNumber * 0.38)) * rewardScale))),
     scoreValue: Math.round(44 * scoreMultTotal),
-    armorRatio: Math.min(0.45, (waveNumber >= 3 ? 0.16 : 0) + armorAdd),
+    armorRatio: Math.min(0.32, (waveNumber >= 3 ? 0.08 : 0) + armorAdd),
   };
 }
 
@@ -5031,6 +5297,7 @@ export function advanceEnemyAlongPath(
   distancePx: number
 ): boolean {
   let remainingMove = distancePx;
+  let movedPx = 0;
   while (remainingMove > 0 && enemy.waypointIndex < map.path.length) {
     const basis = getSegmentBasis(map, enemy.waypointIndex);
     if (!basis) {
@@ -5050,6 +5317,7 @@ export function advanceEnemyAlongPath(
     if (remSeg <= remainingMove) {
       enemy.x = b.x;
       enemy.y = b.y;
+      movedPx += remSeg;
       remainingMove -= remSeg;
       enemy.waypointIndex += 1;
     } else {
@@ -5057,9 +5325,11 @@ export function advanceEnemyAlongPath(
       const nextLat = curLat * Math.max(0, 1 - remainingMove / 22);
       enemy.x = a.x + tx * nextProj + nx * nextLat;
       enemy.y = a.y + ty * nextProj + ny * nextLat;
+      movedPx += remainingMove;
       remainingMove = 0;
     }
   }
+  enemy.distanceTraveledPx = (enemy.distanceTraveledPx ?? 0) + movedPx;
   return enemy.waypointIndex >= map.path.length;
 }
 
@@ -5080,6 +5350,7 @@ export function applyDamageToEnemy(
   const brittleMult = enemy.slowTimer > 0 ? 1 + enemy.brittleBonus : 1;
   const markedMult = enemy.markedTimer > 0 ? 1 + enemy.markedBonus : 1;
   const fortifyMult = enemy.fortifyTimer > 0 ? 0.72 : 1;
+  const spawnProtectMult = getSpawnProtectionMult(enemy);
 
   // Stealth evasion damper unless slowed, wet, marked, burning, or stunned
   const stealthDamp =
@@ -5092,7 +5363,7 @@ export function applyDamageToEnemy(
       ? 0.8
       : 1;
 
-  let dmg = rawDamage * brittleMult * markedMult * fortifyMult * stealthDamp;
+  let dmg = rawDamage * brittleMult * markedMult * fortifyMult * stealthDamp * spawnProtectMult;
   let totalDealt = 0;
 
   if (enemy.shield > 0) {
@@ -5130,6 +5401,7 @@ export interface StepEnemiesOutcome {
   shieldRegenEvents: { x: number; y: number }[];
   windupEvents: { x: number; y: number; kind: BossWindupKind }[];
   fortifyEvents: { x: number; y: number }[];
+  cleanseEvents: { x: number; y: number; enemyId: number; clearedStatus: string }[];
   spawnRequests: {
     kind: EnemyKind;
     x: number;
@@ -5158,6 +5430,7 @@ export function stepEnemies(
   const shieldRegenEvents: { x: number; y: number }[] = [];
   const windupEvents: { x: number; y: number; kind: BossWindupKind }[] = [];
   const fortifyEvents: { x: number; y: number }[] = [];
+  const cleanseEvents: { x: number; y: number; enemyId: number; clearedStatus: string }[] = [];
   const spawnRequests: {
     kind: EnemyKind;
     x: number;
@@ -5178,6 +5451,15 @@ export function stepEnemies(
     if (enemy.hp <= 0) continue;
 
     enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 3.5);
+    if ((enemy.spawnProtectTimer ?? 0) > 0) {
+      enemy.spawnProtectTimer = Math.max(0, (enemy.spawnProtectTimer ?? 0) - dt);
+    }
+    if ((enemy.ccImmuneTimer ?? 0) > 0) {
+      enemy.ccImmuneTimer = Math.max(0, (enemy.ccImmuneTimer ?? 0) - dt);
+    }
+    if ((enemy.shortCircuitIcdTimer ?? 0) > 0) {
+      enemy.shortCircuitIcdTimer = Math.max(0, (enemy.shortCircuitIcdTimer ?? 0) - dt);
+    }
     if (enemy.wetTimer > 0) enemy.wetTimer = Math.max(0, enemy.wetTimer - dt);
     if (enemy.shockTimer > 0) enemy.shockTimer = Math.max(0, enemy.shockTimer - dt);
     if (enemy.markedTimer > 0) {
@@ -5198,11 +5480,43 @@ export function stepEnemies(
       }
     }
 
-    // Environmental puddle soak when traversing map wetZones
+    // Environmental puddle soak & Checkpoint Debuff Cleanse on map wetZones
     const tileCol = Math.floor(enemy.x / TILE_SIZE);
     const tileRow = Math.floor(enemy.y / TILE_SIZE);
     if (isWetZoneTile(map, tileCol, tileRow)) {
       enemy.wetTimer = Math.max(enemy.wetTimer, 1.8);
+      const zoneKey = `${tileCol},${tileRow}`;
+      if (!enemy.cleansedZoneKeys) enemy.cleansedZoneKeys = [];
+      if (!enemy.cleansedZoneKeys.includes(zoneKey)) {
+        enemy.cleansedZoneKeys.push(zoneKey);
+        let clearedStatus = '';
+        if (enemy.burnTimer > 0) {
+          enemy.burnTimer = 0;
+          enemy.burnDps = 0;
+          clearedStatus = 'Cháy';
+        } else if (enemy.slowTimer > 0) {
+          enemy.slowTimer = 0;
+          enemy.slowFactor = 1;
+          enemy.brittleBonus = 0;
+          clearedStatus = 'Làm chậm';
+        } else if (enemy.armorShred > 0) {
+          enemy.armorShred = 0;
+          clearedStatus = 'Vỡ giáp';
+        } else if (enemy.markedTimer > 0) {
+          enemy.markedTimer = 0;
+          enemy.markedBonus = 0;
+          clearedStatus = 'Đánh dấu';
+        } else if ((enemy.electroCharge ?? 0) > 0) {
+          enemy.electroCharge = 0;
+          clearedStatus = 'Tích điện';
+        } else if ((enemy.silencedTimer ?? 0) > 0) {
+          enemy.silencedTimer = 0;
+          clearedStatus = 'Câm lặng';
+        }
+        if (clearedStatus) {
+          cleanseEvents.push({ x: enemy.x, y: enemy.y, enemyId: enemy.id, clearedStatus });
+        }
+      }
     }
 
     // Fire Burn DoT (bypasses armor!)
@@ -5215,6 +5529,19 @@ export function stepEnemies(
         killedCount += 1;
         energyGained += enemy.reward;
         scoreGained += enemy.scoreValue;
+        if (enemy.kind === 'splitter') {
+          for (let s = 0; s < 2; s++) {
+            spawnRequests.push({
+              kind: 'scout',
+              x: enemy.x + (s === 0 ? -7 : 7),
+              y: enemy.y + (s === 0 ? -4 : 4),
+              heading: enemy.heading,
+              waypointIndex: enemy.waypointIndex,
+              baseHp: Math.max(24, Math.round(enemy.maxHp * 0.36)),
+              speed: Math.round(enemy.speed * 1.18),
+            });
+          }
+        }
         continue;
       }
     }
@@ -5400,6 +5727,16 @@ export function stepEnemies(
               : 0.62;
     }
 
+    if (
+      (enemy.kind === 'boss' || enemy.kind === 'super_boss') &&
+      enemy.wasCcActive &&
+      enemy.stunTimer <= 0 &&
+      (enemy.silencedTimer ?? 0) <= 0
+    ) {
+      enemy.wasCcActive = false;
+      enemy.ccImmuneTimer = BOSS_CC_IMMUNITY_SEC;
+    }
+
     if (enemy.slowTimer > 0) {
       enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
       if (enemy.slowTimer <= 0) {
@@ -5457,6 +5794,7 @@ export function stepEnemies(
       shieldRegenEvents,
       windupEvents,
       fortifyEvents,
+      cleanseEvents,
       spawnRequests,
       leechEvents,
       phase2Events,

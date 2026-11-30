@@ -296,14 +296,14 @@ export function bakePrismTdStaticTerrain(
     }
   }
 
-  // 3. Crystalline Conductive Water Basins (Pre-Baked Depth + Caustic Rim)
+  // 3. Crystalline Conductive + Checkpoint Cleanse Nodes (Pre-Baked Depth + Caustic Rim)
   for (const wz of map.wetZones) {
     const wPt = gridToWorldCenter(wz.col, wz.row);
     const basinR = TILE_SIZE * 0.43;
 
     // Recessed containment bezel
     ctx.fillStyle = 'rgba(2, 16, 30, 0.85)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(wPt.x, wPt.y, basinR + 2, 0, Math.PI * 2);
@@ -321,8 +321,8 @@ export function bakePrismTdStaticTerrain(
     ctx.arc(wPt.x, wPt.y, basinR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Submerged conductive circuit rune lines
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)';
+    // Submerged conductive & cleanse rune arcs
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.38)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.arc(wPt.x, wPt.y, basinR * 0.56, 0.4, 2.3);
@@ -330,6 +330,45 @@ export function bakePrismTdStaticTerrain(
     ctx.beginPath();
     ctx.arc(wPt.x, wPt.y, basinR * 0.56, 3.5, 5.4);
     ctx.stroke();
+  }
+
+  // 3b. Pink Tactical Buff Pads ("Ô Buff Hồng" placed mid/back-map)
+  for (const pad of map.powerPads) {
+    const x = pad.col * TILE_SIZE;
+    const y = pad.row * TILE_SIZE;
+    const pcx = x + TILE_SIZE / 2;
+    const pcy = y + TILE_SIZE / 2;
+    const isRangePad = pad.kind === 'range';
+
+    // Subtle glowing pink aura bed
+    const pGrad = ctx.createRadialGradient(pcx, pcy, 2, pcx, pcy, TILE_SIZE * 0.48);
+    pGrad.addColorStop(0, isRangePad ? 'rgba(244, 114, 182, 0.28)' : 'rgba(236, 72, 153, 0.34)');
+    pGrad.addColorStop(0.65, 'rgba(219, 39, 119, 0.14)');
+    pGrad.addColorStop(1, 'rgba(219, 39, 119, 0)');
+    ctx.fillStyle = pGrad;
+    ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+    // Crisp pink outer frame bevel
+    ctx.strokeStyle = isRangePad ? '#F472B6' : '#EC4899';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, 6);
+    ctx.stroke();
+
+    // Inner rotated diamond rune
+    ctx.strokeStyle = 'rgba(251, 207, 232, 0.72)';
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.22)';
+    ctx.lineWidth = 1.3;
+    drawPolygon(ctx, pcx, pcy - 2, 4, 10, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp compact bonus tag
+    ctx.fillStyle = '#FCE7F3';
+    ctx.font = 'bold 7.5px "JetBrains Mono", "Plus Jakarta Sans", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isRangePad ? '+15%·TẦM' : '+25% DMG', pcx, y + TILE_SIZE - 10);
   }
 
   // 4. Outer Citadel Perimeter Vignette & Beveled Frame
@@ -414,17 +453,30 @@ export function drawPrismTdDynamicPathAndLandmarks(
   }
   ctx.restore();
 
-  // 2. Dynamic Conductive Pool Ripples + Specular Ion Shimmers
+  // 2. Dynamic Conductive + Checkpoint Cleanse Node Ripples
   ctx.save();
-  ctx.strokeStyle = '#67E8F9';
-  ctx.lineWidth = 1.4;
   for (const wz of map.wetZones) {
     const wPt = gridToWorldCenter(wz.col, wz.row);
     const ripple = (((visualTime * 0.68 + (wz.col + wz.row) * 0.23) % 1) + 1) % 1;
+    ctx.strokeStyle = '#67E8F9';
+    ctx.lineWidth = 1.4;
     ctx.globalAlpha = Math.max(0, (1 - ripple) * 0.5);
     ctx.beginPath();
     ctx.arc(wPt.x, wPt.y, Math.max(2, 5 + ripple * (TILE_SIZE * 0.35)), 0, Math.PI * 2);
     ctx.stroke();
+
+    // Subtle rotating Checkpoint Cleanse dashed ring
+    ctx.save();
+    ctx.translate(wPt.x, wPt.y);
+    ctx.rotate(visualTime * 1.1);
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([4, 6]);
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(0, 0, TILE_SIZE * 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     const spAngle = visualTime * 2.1 + wz.col;
     ctx.fillStyle = '#E0F2FE';

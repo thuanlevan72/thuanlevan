@@ -4,10 +4,13 @@ import {
   advanceEnemyAlongPath,
   applyCoreDamageWithShield,
   applyDamageToEnemy,
+  applyEnemyCrowdControl,
   applyStaticChargeStack,
   areOppositePolarities,
   BIOME_PALETTES,
   boostEnemyKillReward,
+  BOSS_CC_DIMINISHING_FACTOR,
+  BOSS_CC_IMMUNITY_SEC,
   buildWaveSpawns,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -20,8 +23,11 @@ import {
   computeOverdriveTimeChargeGain,
   computePointToSegmentDistance,
   computeQuantumEchoTargets,
+  computeRegularHpCurveMultiplier,
   computeSingularitySwallowGrowth,
   computeTeamSupportBuffAtTile,
+  computeWaveClearBonus,
+  computeWaveRegularHpTotal,
   createEnemyForWave,
   DIFFICULTY_CONFIGS,
   DIFFICULTY_ORDER,
@@ -44,6 +50,8 @@ import {
   getMapPathTileSet,
   getMapScalingCurve,
   getMothershipMaxDrones,
+  getPowerPadBuffAtTile,
+  getSpawnProtectionMult,
   getThunderLoomMaxWires,
   getTileKind,
   getWavePhaseDifficultyBoost,
@@ -63,10 +71,16 @@ import {
   PRISM_MAPS,
   pullEnemyAlongTrack,
   shouldDroneEvadeBossPulse,
+  SPAWN_PROTECTION_DAMAGE_MULT,
+  SPAWN_PROTECTION_DISTANCE_PX,
+  SPAWN_PROTECTION_DURATION_SEC,
+  STATIC_CHARGE_ICD_SEC,
+  STATIC_CHARGE_TRIGGER_STACKS,
   stepEnemies,
   TILE_SIZE,
   validateMapPathNonIntersecting,
 } from './prismTdEngine.ts';
+import { runHeadlessBalanceSimulation } from './prismTdBalanceSim.ts';
 import { playOverheatSkillSfx, playPrismSfx } from './prismTdSound.ts';
 
 test('PRISM_MAPS define 19 valid maps with unique bosses, 27 guns (19 Attack, 4 Electric, 4 Support), 6 difficulties, and 9 modes', () => {
@@ -225,14 +239,14 @@ test('Super Hell & Nightmare (2x Super Hell), Boss Apocalypse, and 24x14 Sector-
   const lateApoc = buildWaveSpawns(setupApoc.totalWaves, setupApoc.totalWaves, 'super_hell', 'boss_apocalypse');
   assert.ok(lateApoc.some((i) => i.kind === 'super_boss'));
 
-  // Hell W1 boosted +15-20% over baseline while staying balanced
+  // Hell W1 stays balanced under linear opening grace + +10% early phase scaling
   const w1Hell = buildWaveSpawns(1, setupHell.totalWaves, 'hell', 'campaign');
   const w1TotalHp = w1Hell.reduce(
     (sum, item, idx) =>
       sum + createEnemyForWave(idx + 1, item.kind, 1, map, item.isElite, 'hell', 'campaign').maxHp,
     0
   );
-  assert.ok(w1TotalHp > 9000 && w1TotalHp < 19000, `Hell W1 total HP=${w1TotalHp} should reflect +10% early buff`);
+  assert.ok(w1TotalHp > 3000 && w1TotalHp < 8000, `Hell W1 total HP=${w1TotalHp} should stay balanced with +10% early buff`);
 
   // Wave phase difficulty scaling: +10% early rounds (first 70%) & +30% last 30% rounds
   const boostEarly = getWavePhaseDifficultyBoost(14, 20);
@@ -284,7 +298,7 @@ test('Super Hell & Nightmare (2x Super Hell), Boss Apocalypse, and 24x14 Sector-
   assert.equal(p2Step2.outcome.phase2Events.length, 0);
 });
 
-test('27-gun Lv1..Lv7 progression, 1x-first-then-2x upgrade cost, ×1.9 power scaling, pure 0-damage support, and Quantum Prism mechanics', () => {
+test('27-gun Lv1..Lv7 progression, 1x/2x/2.2x+ upgrade cost, ×1.8 power scaling, pure 0-damage support, and Quantum Prism mechanics', () => {
   const overheatKeys = new Set<string>();
   const hotkeys = new Set<string>();
 
@@ -326,7 +340,7 @@ test('27-gun Lv1..Lv7 progression, 1x-first-then-2x upgrade cost, ×1.9 power sc
         const expectedAlphaDmg = Math.round(
           gun.baseDamage * Math.pow(GUN_POWER_MULT_PER_LEVEL, lv - 1) * gun.variants.alpha.damageMult
         );
-        assert.equal(profile.damage, expectedAlphaDmg, `${gun.type} lv${lv} damage must follow 1.9^(lv-1) scaling`);
+        assert.equal(profile.damage, expectedAlphaDmg, `${gun.type} lv${lv} damage must follow 1.8^(lv-1) scaling`);
         assert.ok(profile.damage > prevDmg, `${gun.type} lv${lv} damage should increase`);
         assert.ok(profile.dpsEstimate > prevDps, `${gun.type} lv${lv} dps should increase`);
         assert.notEqual(
@@ -340,10 +354,17 @@ test('27-gun Lv1..Lv7 progression, 1x-first-then-2x upgrade cost, ×1.9 power sc
 
       if (lv < MAX_GUN_LEVEL) {
         const upCost = getGunUpgradeCost(gun.type, lv);
+        let expectedCost = Math.round(gun.cost);
+        if (lv >= 2) {
+          expectedCost = gun.cost * 2;
+          for (let step = 3; step <= lv; step++) {
+            expectedCost = Math.round(expectedCost * 2.2);
+          }
+        }
         assert.equal(
           upCost,
-          Math.round(gun.cost * Math.pow(2, lv - 1)),
-          `${gun.type} lv${lv}->${lv + 1} cost must be 1x on Lv1->2 and double thereafter`
+          expectedCost,
+          `${gun.type} lv${lv}->${lv + 1} cost must follow 1x, 2x, then ×2.2/tier`
         );
       } else {
         assert.equal(getGunUpgradeCost(gun.type, lv), null);
@@ -374,14 +395,17 @@ test('27-gun Lv1..Lv7 progression, 1x-first-then-2x upgrade cost, ×1.9 power sc
   assert.equal(overheatKeys.size, 27);
   assert.equal(hotkeys.size, 27);
 
-  // Explicit check for a 500-energy gun (orbital): Lv1->Lv2 = 500, Lv2->Lv3 = 1000, Lv3->Lv4 = 2000, ×1.9 power
+  // Explicit check for a 500-energy gun (orbital): Lv1->2 = 500, Lv2->3 = 1000, Lv3->4 = 2200, Lv4->5 = 4840, ×1.8 power
   const orbitalMeta = getGunCatalogItem('orbital');
   assert.equal(orbitalMeta.cost, 500);
   assert.equal(getGunUpgradeCost('orbital', 1), 500);
   assert.equal(getGunUpgradeCost('orbital', 2), 1000);
-  assert.equal(getGunUpgradeCost('orbital', 3), 2000);
-  assert.equal(getGunUpgradeCost('orbital', 4), 4000);
-  assert.equal(getGunCombatProfile('orbital', 2, 'alpha').damage, Math.round(orbitalMeta.baseDamage * 1.9 * orbitalMeta.variants.alpha.damageMult));
+  assert.equal(getGunUpgradeCost('orbital', 3), 2200);
+  assert.equal(getGunUpgradeCost('orbital', 4), 4840);
+  assert.equal(
+    getGunCombatProfile('orbital', 2, 'alpha').damage,
+    Math.round(orbitalMeta.baseDamage * GUN_POWER_MULT_PER_LEVEL * orbitalMeta.variants.alpha.damageMult)
+  );
 
   // Beacon + Radar + Quantum Prism (500⚡) Pure Support Auras (NO attack-speed buff)
   const beaconGun: PlacedGun = {
@@ -414,7 +438,7 @@ test('27-gun Lv1..Lv7 progression, 1x-first-then-2x upgrade cost, ×1.9 power sc
   assert.ok(teamBuff.damageMult >= 1.34);
   assert.ok(teamBuff.critChance >= 0.55);
   assert.ok(teamBuff.critMult >= 2.4);
-  assert.ok(teamBuff.rangeBonusTiles >= 1.6);
+  assert.ok(teamBuff.rangeBonusTiles >= 0.85 && teamBuff.rangeBonusTiles <= 0.95);
   assert.ok(teamBuff.armorPierceBonus >= 0.5);
   assert.ok(teamBuff.shieldMultBonus >= 0.55);
   assert.equal(teamBuff.bonusMultishot, 1);
@@ -662,7 +686,7 @@ test('1200-energy Astral Ark, Chronos 700, Orbital 300, Singularity 330, Mothers
   assert.equal(ENEMY_KILL_COIN_BOOST, 1.1);
   assert.equal(boostEnemyKillReward(10), 11);
 
-  // Verify thunder_loom (1000⚡ Electric) unique polarity, wire distance, short-circuit 5-stack & wire cap
+  // Verify thunder_loom (1000⚡ Electric) unique polarity, wire distance, deterministic 10-stack Short-Circuit + 2.0s ICD & wire cap
   const thunderMeta = getGunCatalogItem('thunder_loom');
   assert.equal(thunderMeta.overheatSkill.key, 'thunder_loom_heaven_judgement');
   const thunderLv1 = getGunCombatProfile('thunder_loom', 1, 'alpha');
@@ -678,16 +702,167 @@ test('1200-energy Astral Ark, Chronos 700, Orbital 300, Singularity 330, Mothers
   assert.equal(getThunderLoomMaxWires(1, 'alpha'), 4);
   assert.equal(getThunderLoomMaxWires(7, 'alpha'), 10);
   assert.equal(getThunderLoomMaxWires(7, 'omega'), 8);
-  const chargeTarget: { electroCharge?: number } = { electroCharge: 2 };
-  assert.deepEqual(applyStaticChargeStack(chargeTarget, 2), { currentStacks: 4, triggeredShortCircuit: false });
-  assert.equal(chargeTarget.electroCharge, 4);
-  assert.deepEqual(applyStaticChargeStack(chargeTarget, 1), { currentStacks: 0, triggeredShortCircuit: true });
+  assert.equal(STATIC_CHARGE_TRIGGER_STACKS, 10);
+  assert.equal(STATIC_CHARGE_ICD_SEC, 2.0);
+  const chargeTarget: { electroCharge?: number; shortCircuitIcdTimer: number } = {
+    electroCharge: 7,
+    shortCircuitIcdTimer: 0,
+  };
+  assert.deepEqual(applyStaticChargeStack(chargeTarget, 2), {
+    currentStacks: 9,
+    triggeredShortCircuit: false,
+    onCooldown: false,
+  });
+  assert.equal(chargeTarget.electroCharge, 9);
+  assert.deepEqual(applyStaticChargeStack(chargeTarget, 1), {
+    currentStacks: 0,
+    triggeredShortCircuit: true,
+    onCooldown: false,
+  });
   assert.equal(chargeTarget.electroCharge, 0);
+  assert.equal(chargeTarget.shortCircuitIcdTimer, STATIC_CHARGE_ICD_SEC);
+  assert.deepEqual(applyStaticChargeStack(chargeTarget, 3), {
+    currentStacks: 0,
+    triggeredShortCircuit: false,
+    onCooldown: true,
+  });
 
-  // Verify applyDamageToEnemy armor pierce + shield
+  // Verify applyDamageToEnemy armor pierce + shield (once outside Spawn Protection)
   const boss = createEnemyForWave(2, 'boss', 4, map, false, 'hard', 'campaign');
+  boss.spawnProtectTimer = 0;
+  boss.distanceTraveledPx = SPAWN_PROTECTION_DISTANCE_PX + 20;
   const hit = applyDamageToEnemy(boss, 500, { armorPierce: 1, shieldMult: 2 });
   assert.ok(hit.actualDamage >= 500);
+});
+
+test('Anti spawn-camping: Spawn Protection, Boss CC Diminishing Returns + Immunity, & Single-Target Range Caps', () => {
+  const map = PRISM_MAPS[0];
+  const boss = createEnemyForWave(1, 'boss', 6, map, false, 'normal', 'campaign');
+  assert.equal(boss.spawnProtectTimer, SPAWN_PROTECTION_DURATION_SEC);
+  assert.equal(getSpawnProtectionMult(boss), SPAWN_PROTECTION_DAMAGE_MULT);
+
+  const hpBeforeProtected = boss.hp + boss.shield;
+  const protectedHit = applyDamageToEnemy(boss, 1000, { armorPierce: 1, shieldMult: 1 });
+  assert.equal(Math.round(protectedHit.actualDamage), 400);
+  assert.equal(Math.round(hpBeforeProtected - (boss.hp + boss.shield)), 400);
+
+  // Moving past 2 tiles disables Spawn Protection immediately
+  boss.distanceTraveledPx = SPAWN_PROTECTION_DISTANCE_PX;
+  assert.equal(getSpawnProtectionMult(boss), 1);
+  const fullHit = applyDamageToEnemy(boss, 1000, { armorPierce: 1, shieldMult: 1 });
+  assert.equal(Math.round(fullHit.actualDamage), 1000);
+
+  // Boss CC Diminishing Returns (~42% decay per consecutive CC) & 3.5s immunity after CC exits
+  const cc1 = applyEnemyCrowdControl(boss, 'stun', 1.0);
+  assert.equal(cc1.applied, true);
+  assert.equal(cc1.durationApplied, 1.0);
+  const cc2 = applyEnemyCrowdControl(boss, 'silence', 1.0);
+  assert.equal(cc2.applied, true);
+  assert.equal(cc2.durationApplied, Number(BOSS_CC_DIMINISHING_FACTOR.toFixed(3)));
+
+  // Step through remaining CC so Boss transitions into 3.5s CC immunity
+  boss.stunTimer = 0.05;
+  boss.silencedTimer = 0;
+  stepEnemies([boss], map, 0.1);
+  assert.ok((boss.ccImmuneTimer ?? 0) >= BOSS_CC_IMMUNITY_SEC - 0.15);
+
+  const blocked = applyEnemyCrowdControl(boss, 'stun', 1.0);
+  assert.equal(blocked.applied, false);
+  assert.equal(blocked.immune, true);
+  boss.windupTimer = 0.8;
+  assert.equal(interruptEnemyWindup(boss), false);
+
+  // High-DPS single-target towers stay within tactical mid-range caps (Lv1 <= 2.85, Lv7 <= 3.15)
+  for (const singleTargetType of ['gatling', 'shotgun', 'railgun', 'hyperion'] as const) {
+    assert.ok(
+      getGunCombatProfile(singleTargetType, 1, 'alpha').rangeTiles <= 2.85 &&
+        getGunCombatProfile(singleTargetType, MAX_GUN_LEVEL, 'alpha').rangeTiles <= 3.15,
+      `${singleTargetType} range should stay capped to prevent cross-lane spawn sniping`
+    );
+  }
+});
+
+test('Progression curves (HP 15x-21x Boss anchor & economy slope), Power Pads, Rusher/WetZone Cleanse, and 50-wave headless simulation', () => {
+  // Regular HP curve: (1 + 0.15w) * 1.35^floor(w/10)
+  assert.ok(Math.abs(computeRegularHpCurveMultiplier(5) - 1.75) < 0.001);
+  assert.ok(Math.abs(computeRegularHpCurveMultiplier(10) - 2.5 * 1.35) < 0.001);
+  assert.ok(Math.abs(computeRegularHpCurveMultiplier(20) - 4.0 * 1.35 * 1.35) < 0.001);
+
+  const map = PRISM_MAPS[0];
+  const prevTotalW8 = computeWaveRegularHpTotal(8, 1000, map, 'normal', 'campaign');
+  const bossW9 = createEnemyForWave(1, 'boss', 9, map, false, 'normal', 'campaign', 18);
+  assert.equal(bossW9.maxHp, Math.round(prevTotalW8 * 15));
+
+  const map19 = PRISM_MAPS[18];
+  const prevTotalW8M19 = computeWaveRegularHpTotal(8, 1000, map19, 'normal', 'campaign');
+  const superM19 = createEnemyForWave(2, 'super_boss', 9, map19, false, 'normal', 'campaign', 18);
+  assert.equal(superM19.maxHp, Math.round(prevTotalW8M19 * 21));
+
+  // Wave-clear bonus grows ~10–15% slower per 10 waves (< 2.0x) than Lv3+ upgrade cost jumps (2.2x)
+  const w15Bonus = computeWaveClearBonus(15, 'normal', 'campaign');
+  const w25Bonus = computeWaveClearBonus(25, 'normal', 'campaign');
+  const w35Bonus = computeWaveClearBonus(35, 'normal', 'campaign');
+  assert.ok(w25Bonus / w15Bonus < 2.0);
+  assert.ok(w35Bonus / w25Bonus < 1.9);
+
+  // Every map places Glowing Pink Power Pads >= 3.0 tiles away from spawn (CỔNG)
+  for (const m of PRISM_MAPS) {
+    assert.ok(m.powerPads.length >= 2, `${m.id} must define >= 2 mid/back-map powerPads`);
+    const spawn = m.path[0];
+    for (const pad of m.powerPads) {
+      assert.equal(getTileKind(m, pad.col, pad.row), 'empty', `${m.id} powerPad must sit on empty buildable tile`);
+      const distFromSpawn = Math.hypot(pad.col - spawn.col, pad.row - spawn.row);
+      assert.ok(distFromSpawn >= 3.0, `${m.id} powerPad (${pad.col},${pad.row}) too close to spawn (${distFromSpawn})`);
+    }
+  }
+  const firstPad = map.powerPads[0];
+  assert.ok(getPowerPadBuffAtTile(map, firstPad.col, firstPad.row) !== null);
+  const padBuff = computeTeamSupportBuffAtTile([], firstPad.col, firstPad.row, 1, map);
+  assert.equal(padBuff.hasSupportLink, true);
+  assert.ok(padBuff.damageMult >= 1.15);
+
+  // Rusher speed/HP & WetZone Checkpoint Cleanse removes 1 debuff once per node
+  const rusher = createEnemyForWave(10, 'rusher', 4, map, false, 'normal', 'campaign');
+  const armored = createEnemyForWave(11, 'armored', 4, map, false, 'normal', 'campaign');
+  assert.ok(rusher.speed > armored.speed * 1.8);
+  assert.ok(rusher.maxHp < armored.maxHp);
+
+  const wz = map.wetZones[0];
+  const wzPt = gridToWorldCenter(wz.col, wz.row);
+  rusher.x = wzPt.x;
+  rusher.y = wzPt.y;
+  rusher.burnTimer = 3.0;
+  rusher.burnDps = 20;
+  rusher.slowTimer = 3.0;
+  const cleanse1 = stepEnemies([rusher], map, 0.05);
+  assert.equal(cleanse1.outcome.cleanseEvents.length, 1);
+  assert.equal(cleanse1.outcome.cleanseEvents[0].clearedStatus, 'Cháy');
+  assert.equal(rusher.burnTimer, 0);
+  assert.ok(rusher.slowTimer > 0, 'Checkpoint cleanse removes 1 debuff at a time');
+  // Staying on the same wetZone node must NOT cleanse a second time
+  rusher.x = wzPt.x;
+  rusher.y = wzPt.y;
+  const cleanse2 = stepEnemies([rusher], map, 0.05);
+  assert.equal(cleanse2.outcome.cleanseEvents.length, 0);
+
+  // 50-wave headless simulation with 8-tower baseline formation
+  const sim = runHeadlessBalanceSimulation({
+    mapId: 'sector-01',
+    waves: 50,
+    difficulty: 'normal',
+    mode: 'campaign',
+  });
+  assert.equal(sim.survivedAllWaves, true, '8-tower baseline formation must survive 50 waves');
+  assert.ok(
+    sim.avgRegularTrackPctAcrossRun >= 0.3 && sim.avgRegularTrackPctAcrossRun <= 0.85,
+    `Regular kill track (${sim.avgRegularTrackPctAcrossRun}) must stay in [0.30, 0.85]`
+  );
+  assert.ok(
+    sim.avgBossTrackPctAcrossRun !== null &&
+      sim.avgBossTrackPctAcrossRun >= 0.55 &&
+      sim.avgBossTrackPctAcrossRun <= 0.78,
+    `Boss kill track (${sim.avgBossTrackPctAcrossRun}) must stay in [0.55, 0.78]`
+  );
 });
 
 test('prismTdSound synthesizes compressor+shaper bus, guards suspended state, and covers all 27 guns + Overheat + interrupt', () => {

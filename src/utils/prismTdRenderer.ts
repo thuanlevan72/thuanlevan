@@ -14,6 +14,7 @@ import {
   QuantumEchoArcFx,
   RailBeamFx,
   SingularityHole,
+  SPAWN_PROTECTION_DISTANCE_PX,
   TdEnemy,
   VoidRiftFx,
 } from './prismTdEngine.ts';
@@ -2122,6 +2123,33 @@ export function drawEnemySprite(
     ctx.restore();
   }
 
+  // Spawn Protection Gate Shimmer Dome (-60% dmg for first 1.85s or 2 tiles)
+  if ((en.spawnProtectTimer ?? 0) > 0 && (en.distanceTraveledPx ?? 0) < SPAWN_PROTECTION_DISTANCE_PX && !isKo) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(165, 180, 252, 0.88)';
+    ctx.fillStyle = 'rgba(99, 102, 241, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, en.radius + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Boss CC Immunity Halo (post-CC 3.5s immunity window)
+  if ((en.ccImmuneTimer ?? 0) > 0 && !isKo) {
+    ctx.save();
+    ctx.rotate(-animTime * 2.2);
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, en.radius + 10.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   // Quantum Silence Lock Ring (when suppressed by Quantum Prism)
   if ((en.silencedTimer ?? 0) > 0 && !isKo) {
     ctx.save();
@@ -2169,19 +2197,19 @@ export function drawEnemySprite(
     ctx.restore();
   }
 
-  // Thiên Lôi Polarity Tag (+/-) & Static Charge stack dots (1..4)
+  // Thiên Lôi Polarity Tag (+/-) & Static Charge stack dots (1..9 before 10-stack detonation)
   if (!isKo && ((en.polarityTimer ?? 0) > 0 || (en.electroCharge ?? 0) > 0)) {
-    const stacks = Math.max(0, Math.min(4, en.electroCharge ?? 0));
+    const stacks = Math.max(0, Math.min(10, en.electroCharge ?? 0));
     if (stacks > 0) {
       for (let st = 0; st < stacks; st++) {
         const sa = animTime * 4.5 + (st * Math.PI * 2) / Math.max(1, stacks);
-        const sx = Math.cos(sa) * (en.radius + 6.5);
-        const sy = Math.sin(sa) * (en.radius + 6.5);
-        ctx.fillStyle = '#FDE047';
+        const sx = Math.cos(sa) * (en.radius + 7);
+        const sy = Math.sin(sa) * (en.radius + 7);
+        ctx.fillStyle = stacks >= 8 ? '#FB923C' : '#FDE047';
         ctx.strokeStyle = '#070B14';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+        ctx.arc(sx, sy, stacks >= 7 ? 2.1 : 2.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -2563,6 +2591,34 @@ export function drawEnemySprite(
     ctx.fillStyle = '#A855F7';
     ctx.beginPath();
     ctx.arc(2, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (en.kind === 'rusher') {
+    // Sleek crimson-amber sprint dart built to outrun stationary beams
+    ctx.fillStyle = '#FB923C';
+    ctx.beginPath();
+    ctx.moveTo(-10, -4);
+    ctx.lineTo(-22 * pulse, 0);
+    ctx.lineTo(-10, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = flash ? '#FFFFFF' : '#7F1D1D';
+    ctx.strokeStyle = '#F97316';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-4, -9.5);
+    ctx.lineTo(-12, -13);
+    ctx.lineTo(-8, 0);
+    ctx.lineTo(-12, 13);
+    ctx.lineTo(-4, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FDBA74';
+    ctx.beginPath();
+    ctx.arc(4, 0, 2.8, 0, Math.PI * 2);
     ctx.fill();
   } else if (en.kind === 'splitter') {
     ctx.strokeStyle = '#E879F9';

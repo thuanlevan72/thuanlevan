@@ -27,6 +27,7 @@ import {
 import {
   applyCoreDamageWithShield,
   applyDamageToEnemy,
+  applyEnemyCrowdControl,
   applyStaticChargeStack,
   areOppositePolarities,
   AuroraPylonFx,
@@ -44,6 +45,7 @@ import {
   computeQuantumEchoTargets,
   computeSingularitySwallowGrowth,
   computeTeamSupportBuffAtTile,
+  computeWaveClearBonus,
   createEnemyForWave,
   DIFFICULTY_CONFIGS,
   DIFFICULTY_ORDER,
@@ -627,7 +629,7 @@ export function PrismTdGameSection({
     let total = 0;
     for (const g of s.guns) {
       if (isSupportGunType(g.type)) continue;
-      const buff = computeTeamSupportBuffAtTile(s.guns, g.col, g.row, overdriveSupportMult);
+      const buff = computeTeamSupportBuffAtTile(s.guns, g.col, g.row, overdriveSupportMult, s.map);
       const critAvgMult =
         buff.critChance > 0 ? 1 - buff.critChance + buff.critChance * buff.critMult : 1;
       const multishotAvgMult = 1 + buff.bonusMultishot * 0.28;
@@ -1010,7 +1012,7 @@ export function PrismTdGameSection({
     for (const en of liveTargets) {
       interruptEnemyWindup(en);
       if (en.kind !== 'boss' && en.kind !== 'super_boss' && en.kind !== 'juggernaut') {
-        en.stunTimer = Math.max(en.stunTimer, 1.8);
+        applyEnemyCrowdControl(en, 'stun', 1.8);
       }
       en.slowTimer = Math.max(en.slowTimer, 3.5);
       en.slowFactor = Math.min(en.slowFactor || 1, 0.48);
@@ -1133,7 +1135,7 @@ export function PrismTdGameSection({
       pushCombatText(pt.x, pt.y - 10, `★ ${unlocked.name}!`, '#FDE047', 1.15);
       setStatusNotice(`ĐỘT PHÁ LV${target.level}: Mở khóa "${unlocked.name}" — ${unlocked.summary}!`);
     } else {
-      setStatusNotice(`Đã nâng ${spec.shortName} lên Lv${target.level}/${MAX_GUN_LEVEL} (×1.9 DMG)!`);
+      setStatusNotice(`Đã nâng ${spec.shortName} lên Lv${target.level}/${MAX_GUN_LEVEL} (×1.8 DMG)!`);
     }
   }, [selectedGunId, gameState, recomputeFirepower, syncHudFromSim, requestCanvasRedraw, emitParticles, pushCombatText, soundEnabled, triggerTactilePulse]);
 
@@ -1739,6 +1741,13 @@ export function PrismTdGameSection({
             armorShred: 0,
             stunTimer: 0,
             silencedTimer: 0,
+            spawnProtectTimer: 0,
+            distanceTraveledPx: 0,
+            ccHistoryCount: 0,
+            ccImmuneTimer: 0,
+            wasCcActive: false,
+            shortCircuitIcdTimer: 0,
+            cleansedZoneKeys: [],
             abilityCooldown: 2,
             windupKind: 'shield_surge',
             windupTimer: (t * 0.45) % 1.4,
@@ -1941,6 +1950,13 @@ export function PrismTdGameSection({
             burnTimer: 0,
             slowTimer: 0,
             stunTimer: 0,
+            silencedTimer: 0,
+            spawnProtectTimer: 0,
+            ccHistoryCount: 0,
+            ccImmuneTimer: 0,
+            wasCcActive: false,
+            shortCircuitIcdTimer: 0,
+            cleansedZoneKeys: [],
             windupKind: null,
             windupTimer: 0,
             isElite: false,
@@ -1980,8 +1996,8 @@ export function PrismTdGameSection({
           if (other.id === en.id || other.hp <= 0 || other.koTimer > 0) continue;
           const dist = Math.hypot(other.x - en.x, other.y - en.y);
           if (dist <= echoRadius + other.radius) {
-            const pctHpBonus = Math.min(Math.round(echoBase * 0.95), Math.round(other.maxHp * 0.1));
-            const cascadeDmg = Math.round(echoBase + pctHpBonus);
+            const resonanceBonus = Math.round(echoBase * 0.65);
+            const cascadeDmg = Math.round(echoBase + resonanceBonus);
             if (!other.supernovaBrandDmg) {
               other.markedTimer = Math.max(other.markedTimer, 3.2);
               other.markedBonus = Math.max(other.markedBonus, 0.25);
@@ -2223,15 +2239,15 @@ export function PrismTdGameSection({
             if (aoeEn.hp <= 0 || aoeEn.koTimer > 0) continue;
             if (Math.hypot(aoeEn.x - centerEn.x, aoeEn.y - centerEn.y) <= burstRadius + aoeEn.radius) {
               if (interruptEnemyWindup(aoeEn)) interruptedBoss = true;
-              aoeEn.stunTimer = Math.max(aoeEn.stunTimer, 0.45);
+              applyEnemyCrowdControl(aoeEn, 'stun', 0.45);
               aoeEn.shockTimer = Math.max(aoeEn.shockTimer, 1.0);
               aoeEn.armorShred = Math.max(aoeEn.armorShred, 0.18);
               const isBossTier = aoeEn.kind === 'boss' || aoeEn.kind === 'super_boss';
-              const bossPctDmg = isBossTier
-                ? Math.min(Math.round(baseDmg * 2.2), Math.round(aoeEn.maxHp * bossPct))
+              const bossResonanceDmg = isBossTier
+                ? Math.round(baseDmg * (0.45 + Math.min(0.65, bossPct * 4)))
                 : 0;
               const distMult = aoeEn.id === centerEn.id ? 1.25 : 0.78;
-              const burstDmg = Math.round(baseDmg * distMult) + bossPctDmg;
+              const burstDmg = Math.round(baseDmg * distMult) + bossResonanceDmg;
               const scRes = applyDamageToEnemy(aoeEn, burstDmg, {
                 armorPierce: Math.max(0.92, armorPierce),
                 shieldMult: Math.max(2.2, shieldMult),
@@ -2407,7 +2423,11 @@ export function PrismTdGameSection({
                   },
                 ],
               });
-              en.stunTimer = Math.max(en.stunTimer, (syn.isWetSynergy ? 0.55 : 0.3) * Math.min(1.4, odSkillDur));
+              applyEnemyCrowdControl(
+                en,
+                'stun',
+                (syn.isWetSynergy ? 0.55 : 0.3) * Math.min(1.4, odSkillDur)
+              );
               en.shockTimer = Math.max(en.shockTimer, Math.max(0.8, syn.shockSec) * odSkillDur);
               en.slowTimer = Math.max(en.slowTimer, 2.1 * odSkillDur);
               en.slowFactor = Math.min(en.slowFactor || 1, 0.65);
@@ -2621,7 +2641,7 @@ export function PrismTdGameSection({
             for (const en of liveEnemies) {
               if (Math.hypot(en.x - origin.x, en.y - origin.y) <= qScanR + en.radius) {
                 linkedCount += 1;
-                en.silencedTimer = Math.max(en.silencedTimer ?? 0, 4.6 * odSkillDur);
+                applyEnemyCrowdControl(en, 'silence', 4.6 * odSkillDur);
                 en.quantumLinkTimer = Math.max(en.quantumLinkTimer ?? 0, 5.5 * odSkillDur);
                 en.quantumEchoRatio = Math.max(
                   en.quantumEchoRatio ?? 0,
@@ -2695,11 +2715,8 @@ export function PrismTdGameSection({
                 const dist = Math.hypot(en.x - ptStrike.x, en.y - ptStrike.y);
                 if (dist <= strikeR + en.radius) {
                   const bossBonus = gun.level >= 5 && (en.kind === 'boss' || en.kind === 'super_boss') ? 1.4 : 1;
-                  const hpShredBonus = Math.min(
-                    Math.round(shotDmg * 1.35 * odSkillDmg),
-                    Math.round(en.maxHp * (dist < 30 ? 0.06 : 0.03))
-                  );
-                  const strikeDmg = Math.round(shotDmg * (dist < 28 ? 1.45 : 0.82) * bossBonus * odSkillDmg) + hpShredBonus;
+                  const thermalSpikeBonus = Math.round(shotDmg * (dist < 30 ? 0.45 : 0.22) * odSkillDmg);
+                  const strikeDmg = Math.round(shotDmg * (dist < 28 ? 1.45 : 0.82) * bossBonus * odSkillDmg) + thermalSpikeBonus;
                   en.armorShred = Math.max(en.armorShred, 0.32);
                   en.burnTimer = Math.max(en.burnTimer, 3.2 * odSkillDur);
                   en.burnDps = Math.max(en.burnDps, profile.burnDps * odSkillDmg);
@@ -2748,7 +2765,7 @@ export function PrismTdGameSection({
             });
             emitParticles(holePos.x, holePos.y, '#C084FC', 22, 165, 1.3);
           } else if (gun.type === 'mothership') {
-            const teamBuffOh = computeTeamSupportBuffAtTile(s.guns, gun.col, gun.row, overdriveSupportMult);
+            const teamBuffOh = computeTeamSupportBuffAtTile(s.guns, gun.col, gun.row, overdriveSupportMult, s.map);
             const droneDmg = Math.round(profile.damage * overdriveDmgMult * teamBuffOh.damageMult * 1.65 * odSkillDmg);
             for (const d of s.carrierDrones) {
               if (d.sourceGunId === gun.id) {
@@ -2920,7 +2937,7 @@ export function PrismTdGameSection({
             for (const en of liveEnemies) {
               const isHeavy =
                 en.kind === 'boss' || en.kind === 'super_boss' || en.kind === 'juggernaut';
-              en.stunTimer = Math.max(en.stunTimer, isHeavy ? 0.9 : 2.4);
+              applyEnemyCrowdControl(en, 'stun', isHeavy ? 0.9 : 2.4);
               en.slowTimer = Math.max(en.slowTimer, 4.0 * odSkillDur);
               en.slowFactor = Math.min(en.slowFactor || 1, 0.52);
               en.armorShred = Math.max(en.armorShred, 0.35);
@@ -3007,12 +3024,12 @@ export function PrismTdGameSection({
             for (const en of liveEnemies) {
               if (Math.hypot(en.x - centerPt.x, en.y - centerPt.y) <= cataclysmR + en.radius) {
                 const isBoss = en.kind === 'boss' || en.kind === 'super_boss';
-                const maxHpSlice = isBoss ? Math.round(en.maxHp * 0.055) : 0;
+                const ruptureBonus = isBoss ? Math.round(shotDmg * 0.65 * odSkillDmg) : 0;
                 en.armorShred = Math.max(en.armorShred, 0.35);
                 en.slowTimer = Math.max(en.slowTimer, 3.2 * odSkillDur);
                 en.slowFactor = Math.min(en.slowFactor || 1, 0.56);
                 if (interruptEnemyWindup(en)) interruptedAny = true;
-                const res = applyDamageToEnemy(en, Math.round(shotDmg * 1.35 * odSkillDmg) + maxHpSlice, {
+                const res = applyDamageToEnemy(en, Math.round(shotDmg * 1.35 * odSkillDmg) + ruptureBonus, {
                   armorPierce: 1,
                   shieldMult: 2.6,
                 });
@@ -3159,7 +3176,7 @@ export function PrismTdGameSection({
             for (const sEn of stormTargets) {
               const syn = computeElectricWetSynergy(sEn, MAX_GUN_LEVEL);
               if (interruptEnemyWindup(sEn)) interruptedAny = true;
-              sEn.stunTimer = Math.max(sEn.stunTimer, 0.45);
+              applyEnemyCrowdControl(sEn, 'stun', 0.45);
               sEn.shockTimer = Math.max(sEn.shockTimer, 1.1);
               s.lightningArcs.push({
                 points: [
@@ -3203,7 +3220,7 @@ export function PrismTdGameSection({
               mEn.polarityTag = mIdx % 2 === 0 ? '+' : '-';
               mEn.polarityTimer = 7.5 * odSkillDur;
               mEn.shockTimer = Math.max(mEn.shockTimer, 1.3);
-              mEn.stunTimer = Math.max(mEn.stunTimer, 0.55);
+              applyEnemyCrowdControl(mEn, 'stun', 0.55);
               if (interruptEnemyWindup(mEn)) interruptedAny = true;
               const nextEn = matrixTargets[(mIdx + 1) % matrixTargets.length];
               if (nextEn && nextEn.id !== mEn.id) {
@@ -3422,7 +3439,7 @@ export function PrismTdGameSection({
               const dTarget = Math.hypot(en.x - centerPt.x, en.y - centerPt.y);
               if (dOrigin <= novaRadius + en.radius || dTarget <= novaRadius + en.radius) {
                 const isHeavy = en.kind === 'boss' || en.kind === 'super_boss' || en.kind === 'juggernaut';
-                en.stunTimer = Math.max(en.stunTimer, isHeavy ? 0.45 : 0.95);
+                applyEnemyCrowdControl(en, 'stun', isHeavy ? 0.45 : 0.95);
                 en.slowTimer = Math.max(en.slowTimer, 3.2 * odSkillDur);
                 en.slowFactor = Math.min(en.slowFactor || 1, 0.56);
                 en.brittleBonus = Math.max(en.brittleBonus, Math.max(0.24, profile.brittleBonus));
@@ -3462,7 +3479,8 @@ export function PrismTdGameSection({
             s.guns,
             gun.col,
             gun.row,
-            overdriveSupportMult
+            overdriveSupportMult,
+            s.map
           );
           const profile = teamBuff.hasSupportLink
             ? {
@@ -3852,7 +3870,7 @@ export function PrismTdGameSection({
               cur.slowFactor = Math.min(cur.slowFactor || 1, 1 - profile.slowPct);
               cur.shockTimer = Math.max(cur.shockTimer, Math.max(0.45, syn.shockSec));
               if (gun.level >= 5 || syn.isWetSynergy) {
-                cur.stunTimer = Math.max(cur.stunTimer, syn.isWetSynergy ? 0.38 : 0.25);
+                applyEnemyCrowdControl(cur, 'stun', syn.isWetSynergy ? 0.38 : 0.25);
               }
               if ((gun.level >= 3 || syn.isWetSynergy) && interruptEnemyWindup(cur)) {
                 pushCombatText(cur.x, cur.y - 16, '⚡ NGẮT CHIÊU!', '#38BDF8', 1.08);
@@ -4205,7 +4223,7 @@ export function PrismTdGameSection({
             const echoRatio = Math.min(0.62, profile.brittleBonus * (s.overdriveTimer > 0 ? 1.25 : 1));
             for (const en of liveEnemies) {
               if ((en.x - origin.x) ** 2 + (en.y - origin.y) ** 2 <= rangeSq) {
-                en.silencedTimer = Math.max(en.silencedTimer ?? 0, 2.5 * overdriveSupportMult);
+                applyEnemyCrowdControl(en, 'silence', 2.5 * overdriveSupportMult);
                 en.quantumLinkTimer = Math.max(en.quantumLinkTimer ?? 0, 2.8 * overdriveSupportMult);
                 en.quantumEchoRatio = Math.max(en.quantumEchoRatio ?? 0, echoRatio);
                 if (gun.level >= 3 && interruptEnemyWindup(en)) {
@@ -4319,18 +4337,15 @@ export function PrismTdGameSection({
                   const isBoss = en.kind === 'boss' || en.kind === 'super_boss';
                   const bossMult = gun.level >= 5 && isBoss ? 1.42 : 1;
                   const centerRatio = en.id === oTarget.id || dist < 26 ? (gun.level >= MAX_GUN_LEVEL ? 1.45 : 1) : 0.68;
-                  const maxHpBurn =
+                  const thermalFocusBonus =
                     en.id === oTarget.id
-                      ? Math.min(
-                          Math.round(shotDmg * 1.45),
-                          Math.round(en.maxHp * (gun.level >= 5 ? 0.08 : 0.04))
-                        )
+                      ? Math.round(shotDmg * (gun.level >= 5 ? 0.55 : 0.3))
                       : 0;
                   if (gun.level >= MAX_GUN_LEVEL && interruptEnemyWindup(en)) {
                     pushCombatText(en.x, en.y - 16, '☄ THIÊN PHẠT NGẮT CHIÊU!', '#FDBA74', 1.1);
                     playSynthFx('interrupt', soundEnabled, audioCtxRef);
                   }
-                  const pillarDmg = Math.round(shotDmg * centerRatio * bossMult) + maxHpBurn;
+                  const pillarDmg = Math.round(shotDmg * centerRatio * bossMult) + thermalFocusBonus;
                   en.armorShred = Math.max(en.armorShred, shredPct);
                   en.burnTimer = Math.max(en.burnTimer, 3.0);
                   en.burnDps = Math.max(en.burnDps, profile.burnDps);
@@ -4551,7 +4566,7 @@ export function PrismTdGameSection({
               });
               sEn.armorShred = Math.max(sEn.armorShred, 0.08 + gun.level * 0.02);
               if (sEn.kind !== 'boss' && sEn.kind !== 'super_boss' && sEn.kind !== 'juggernaut') {
-                sEn.stunTimer = Math.max(sEn.stunTimer, 0.22);
+                applyEnemyCrowdControl(sEn, 'stun', 0.22);
               }
               sEn.slowTimer = Math.max(sEn.slowTimer, 2.4);
               sEn.slowFactor = Math.min(sEn.slowFactor || 1, 1 - profile.slowPct);
@@ -4675,7 +4690,7 @@ export function PrismTdGameSection({
                   const firstHitBonus = !hitTracker.has(en.id) ? 1 : 0.45;
                   hitTracker.add(en.id);
                   const isBoss = en.kind === 'boss' || en.kind === 'super_boss';
-                  const bossBonusDmg = isBoss ? Math.min(Math.round(perBeamDmg * 0.8), Math.round(en.maxHp * 0.025)) : 0;
+                  const bossBonusDmg = isBoss ? Math.round(perBeamDmg * 0.42) : 0;
                   en.armorShred = Math.max(en.armorShred, 0.28);
                   en.slowTimer = Math.max(en.slowTimer, 2.2);
                   en.slowFactor = Math.min(en.slowFactor || 1, 1 - profile.slowPct);
@@ -5701,11 +5716,11 @@ export function PrismTdGameSection({
                   en.slowTimer = Math.max(en.slowTimer, 1.6);
                   en.slowFactor = Math.min(en.slowFactor || 1, 1 - pr.slowAmount);
                   const isBoss = en.kind === 'boss' || en.kind === 'super_boss';
-                  const pctDmg =
+                  const resonanceBonus =
                     isBoss && dist <= 52
-                      ? Math.min(Math.round(pr.damage * 1.4), Math.round(en.maxHp * bossPct))
+                      ? Math.round(pr.damage * (0.28 + Math.min(0.45, bossPct * 4)))
                       : 0;
-                  const dmg = Math.round(pr.damage * (dist < 38 ? 1 : 0.72)) + pctDmg;
+                  const dmg = Math.round(pr.damage * (dist < 38 ? 1 : 0.72)) + resonanceBonus;
                   const res = applyDamageToEnemy(en, dmg, {
                     armorPierce: pr.armorPierce,
                     shieldMult: pr.shieldMult,
@@ -5836,7 +5851,7 @@ export function PrismTdGameSection({
                   en.slowFactor = Math.min(en.slowFactor || 1, 1 - Math.min(0.38, pr.slowAmount));
                   en.shockTimer = Math.max(en.shockTimer, Math.max(0.55, enSyn.shockSec));
                   if ((pr.visualTier >= 3 || enSyn.isWetSynergy) && dist < 44) {
-                    en.stunTimer = Math.max(en.stunTimer, enSyn.isWetSynergy ? 0.35 : 0.22);
+                    applyEnemyCrowdControl(en, 'stun', enSyn.isWetSynergy ? 0.35 : 0.22);
                   }
                   if ((sourceLevel >= 4 || enSyn.isWetSynergy) && interruptEnemyWindup(en)) {
                     pushCombatText(en.x, en.y - 16, '⚡ NGẮT CHIÊU!', '#38BDF8', 1.06);
@@ -6103,11 +6118,25 @@ export function PrismTdGameSection({
               summoned.maxHp = req.baseHp;
               summoned.speed = req.speed;
               summoned.radius = 11;
+              summoned.spawnProtectTimer = 0;
+              summoned.distanceTraveledPx = Math.max(TILE_SIZE * 2.5, summoned.waypointIndex * TILE_SIZE * 2);
               summoned.reward = Math.max(5, Math.round(4 * 1.1));
               clampEnemyToTrackCorridor(summoned, s.map);
               s.enemies.push(summoned);
               emitParticles(summoned.x, summoned.y, '#C084FC', 6, 80, 0.85);
             }
+          }
+          for (const clEv of outcome.cleanseEvents) {
+            s.shockwaves.push({
+              x: clEv.x,
+              y: clEv.y,
+              radius: 8,
+              maxRadius: 28,
+              alpha: 0.76,
+              color: '#34D399',
+              lineWidth: 2,
+            });
+            pushCombatText(clEv.x, clEv.y - 14, '✦ THANH TẨY', '#6EE7B7', 0.84);
           }
           for (const le of outcome.leechEvents) {
             s.shockwaves.push({
@@ -6560,8 +6589,8 @@ export function PrismTdGameSection({
                 en.slowTimer = Math.max(en.slowTimer, 0.55);
                 en.slowFactor = Math.min(en.slowFactor || 1, 1 - Math.min(0.45, rift.slowPct));
                 const isBoss = en.kind === 'boss' || en.kind === 'super_boss';
-                const pctDmg = isBoss ? en.maxHp * rift.pctHpDps * overdriveSkillMult * simDt : 0;
-                const res = applyDamageToEnemy(en, riftTickBase + pctDmg, {
+                const bossRuptureDps = isBoss ? rift.dps * (0.45 + Math.min(0.6, rift.pctHpDps * 4)) * overdriveSkillMult * simDt : 0;
+                const res = applyDamageToEnemy(en, riftTickBase + bossRuptureDps, {
                   armorPierce: rift.armorPierce,
                   shieldMult: rift.shieldMult,
                 });
@@ -6617,7 +6646,7 @@ export function PrismTdGameSection({
                 tEn.slowTimer = Math.max(tEn.slowTimer, 0.9);
                 tEn.slowFactor = Math.min(tEn.slowFactor || 1, 1 - (parentProfile?.slowPct ?? 0.26));
                 if ((parentGun?.level ?? 1) >= 5 || syn.isWetSynergy) {
-                  tEn.stunTimer = Math.max(tEn.stunTimer, syn.isWetSynergy ? 0.3 : 0.2);
+                  applyEnemyCrowdControl(tEn, 'stun', syn.isWetSynergy ? 0.3 : 0.2);
                 }
                 if ((parentGun?.level ?? 1) >= 3 && interruptEnemyWindup(tEn)) {
                   pushCombatText(tEn.x, tEn.y - 16, '⚡ CỰC QUANG NGẮT CHIÊU!', '#2DD4BF', 1.06);
@@ -6850,11 +6879,7 @@ export function PrismTdGameSection({
           s.waveActive = false;
           const diffCfg = DIFFICULTY_CONFIGS[s.difficulty];
           const modeCfg = GAME_MODE_CONFIGS[s.gameMode];
-          const waveBonus = Math.round(
-            (68 + s.wave * 24 + Math.pow(Math.max(0, s.wave - 3), 1.35) * 9) *
-              diffCfg.rewardMult *
-              modeCfg.rewardMult
-          );
+          const waveBonus = computeWaveClearBonus(s.wave, s.difficulty, s.gameMode);
           s.energy += waveBonus;
           s.score += Math.round(s.wave * 240 * diffCfg.scoreMult * modeCfg.scoreMult);
 
@@ -7251,7 +7276,7 @@ export function PrismTdGameSection({
             for (const g of s.guns) {
               cachedBuffMap.set(
                 g.id,
-                computeTeamSupportBuffAtTile(s.guns, g.col, g.row, overdriveSupportMult)
+                computeTeamSupportBuffAtTile(s.guns, g.col, g.row, overdriveSupportMult, s.map)
               );
             }
           }
@@ -7263,7 +7288,7 @@ export function PrismTdGameSection({
             const profile = getGunCombatProfile(gun.type, gun.level, variant);
             const teamBuff =
               cachedBuffMap.get(gun.id) ??
-              computeTeamSupportBuffAtTile(s.guns, gun.col, gun.row, overdriveSupportMult);
+              computeTeamSupportBuffAtTile(s.guns, gun.col, gun.row, overdriveSupportMult, s.map);
 
             ctx.save();
             ctx.translate(pt.x, pt.y);
@@ -7531,7 +7556,8 @@ export function PrismTdGameSection({
         simRef.current.guns,
         selectedGun.col,
         selectedGun.row,
-        hud.overdriveActive ? OVERDRIVE_CONFIG.supportAuraMult : 1
+        hud.overdriveActive ? OVERDRIVE_CONFIG.supportAuraMult : 1,
+        simRef.current.map
       )
     : null;
   const selectedRoadmap = useMemo(
@@ -7855,7 +7881,7 @@ export function PrismTdGameSection({
           </div>
 
           <p className="text-[11px] font-mono text-slate-400 border-t border-slate-800/80 pt-3 mobile-ls:pt-2 mobile-ls:text-[10px] text-center">
-            1-7, A Khúc Xạ, S Hyperion, K Khiên Aegis, Z/X/C/V/B/N Công · F/G/H Độc Quyền · 8/9/D/L Điện · 0/Q/E/W Hỗ Trợ · U nâng ×1.9 · Space Hỏa Lực
+            1-7, A Khúc Xạ, S Hyperion, K Khiên Aegis, Z/X/C/V/B/N Công · F/G/H Độc Quyền · 8/9/D/L Điện · 0/Q/E/W Hỗ Trợ · U nâng ×1.8 · Space Hỏa Lực
           </p>
         </div>
       )}
@@ -8750,7 +8776,7 @@ export function PrismTdGameSection({
                               upgradeSelectedGun();
                             }}
                             disabled={selectedUpgradeCost === null || hud.energy < selectedUpgradeCost}
-                            title="Nâng cấp lần 1 bằng giá mua, các lần sau ×2 năng lượng & mỗi cấp ×1.9 sức mạnh (Max Lv7)"
+                            title="Lv1→2 giá ×1, Lv2→3 giá ×2, Lv3+ giá ×2.2 · mỗi cấp ×1.8 sức mạnh (Max Lv7)"
                             className={`w-full min-h-[44px] px-3 rounded-xl text-xs font-mono font-bold cursor-pointer transition-colors tabular-nums ${
                               selectedUpgradeCost === null
                                 ? 'bg-amber-400/20 border border-amber-400 text-amber-300 cursor-default'
@@ -8763,7 +8789,7 @@ export function PrismTdGameSection({
                               ? `ĐÃ ĐẠT MAX LV.7 (${formatGunPowerMultiplier(MAX_GUN_LEVEL)} SỨC MẠNH)`
                               : isSupportGunType(selectedGun.type)
                                 ? `Nâng Lv.${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · Tăng Aura)`
-                                : `Nâng Lv.${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · ×1.9 DMG)`}
+                                : `Nâng Lv.${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · ×1.8 DMG)`}
                           </button>
 
                           {/* Next-Level Delta Preview Strip */}
@@ -9338,7 +9364,7 @@ export function PrismTdGameSection({
                             </span>
                           </div>
                           <span className="text-[10px] font-mono text-amber-300 shrink-0">
-                            Lv1→Lv7: {selectedToolSpec.category === 'support' ? 'Aura Cấp 1→7' : `×1 → ${formatGunPowerMultiplier(MAX_GUN_LEVEL)} DMG (×1.9/cấp)`}
+                            Lv1→Lv7: {selectedToolSpec.category === 'support' ? 'Aura Cấp 1→7' : `×1 → ${formatGunPowerMultiplier(MAX_GUN_LEVEL)} DMG (×1.8/cấp)`}
                           </span>
                         </div>
 
@@ -9569,7 +9595,7 @@ export function PrismTdGameSection({
                               upgradeSelectedGun();
                             }}
                             disabled={selectedUpgradeCost === null || hud.energy < selectedUpgradeCost}
-                            title="Nâng cấp lần 1 bằng giá mua, các lần sau ×2 năng lượng & mỗi cấp ×1.9 sức mạnh (Max Lv7)"
+                            title="Lv1→2 giá ×1, Lv2→3 giá ×2, Lv3+ giá ×2.2 · mỗi cấp ×1.8 sức mạnh (Max Lv7)"
                             className={`col-span-2 sm:col-span-1 min-h-[44px] px-4 rounded-xl text-xs font-mono font-bold cursor-pointer transition-colors tabular-nums ${
                               selectedUpgradeCost === null
                                 ? 'bg-amber-400/20 border border-amber-400 text-amber-300 cursor-default'
@@ -9582,7 +9608,7 @@ export function PrismTdGameSection({
                               ? `MAX LV.7 (${formatGunPowerMultiplier(MAX_GUN_LEVEL)} DMG)`
                               : isSupportGunType(selectedGun.type)
                                 ? `[U] Nâng Lv${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · Tăng Aura)`
-                                : `[U] Nâng Lv${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · ×1.9 DMG)`}
+                                : `[U] Nâng Lv${selectedGun.level + 1} (${selectedUpgradeCost}⚡ · ×1.8 DMG)`}
                           </button>
                           <button
                             type="button"
