@@ -112,6 +112,15 @@ export const PrismTdGunGlyph = memo(function PrismTdGunGlyph({
           <circle cx="21" cy="9" r="1.7" fill="#38BDF8" />
         </svg>
       );
+    case 'sovereign_fleet':
+      return (
+        <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+          <circle cx="14" cy="14" r="11" fill="#071526" stroke={color} strokeWidth="1.4" strokeDasharray="3 2" />
+          <polygon points="14,3 20,10 23,19 17,23 11,23 5,19 8,10" fill="#0B1B30" stroke="#FDE047" strokeWidth="1.4" />
+          <polygon points="14,6.5 17.5,14 14,20.5 10.5,14" fill={color} />
+          <circle cx="14" cy="12" r="2" fill="#FFFFFF" />
+        </svg>
+      );
     case 'supernova':
       return (
         <svg viewBox="0 0 28 28" className={className} aria-hidden="true">

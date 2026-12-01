@@ -101,6 +101,7 @@ export const GUN_MOBILE_SHORT_NAMES: Record<GunType, string> = {
   hyperion: 'Hyperion',
   singularity: 'Hố Đen',
   mothership: 'Mẫu Hạm',
+  sovereign_fleet: 'Thiên Đế ✦',
   supernova: 'Tân Tinh',
   chronos: 'Thời Không',
   aegis_bastion: 'Khiên Aegis',

@@ -11,6 +11,7 @@ export type GunType =
   | 'hyperion'
   | 'singularity'
   | 'mothership'
+  | 'sovereign_fleet'
   | 'supernova'
   | 'chronos'
   | 'aegis_bastion'
@@ -913,6 +914,7 @@ export interface SingularityHole {
 export interface CarrierDrone {
   id: number;
   sourceGunId: string;
+  droneKind?: 'interceptor' | 'dreadnought';
   x: number;
   y: number;
   vx: number;
@@ -926,6 +928,8 @@ export interface CarrierDrone {
   armorPierce: number;
   shieldMult: number;
   bossMult: number;
+  chainCount?: number;
+  splashRadius?: number;
   speed: number;
   variant: GunVariant;
   visualTier: 1 | 2 | 3 | 4;
@@ -1717,6 +1721,75 @@ export const GUN_CATALOG: readonly GunCatalogItem[] = [
       color: '#38BDF8',
       summary: 'Xuất kích thêm phi đội cường kích & tăng hỏa lực toàn phi thuyền',
       heatPerShot: 14,
+    },
+  },
+  {
+    type: 'sovereign_fleet',
+    category: 'attack',
+    hotkey: 'j',
+    name: 'Hạm Đội Thiên Đế',
+    shortName: 'Thiên Đế',
+    roleClue: 'Chiến Hạm Hạng Nặng · Tia Quét & Bom Plasma',
+    accentColor: '#22D3EE',
+    cost: 900,
+    baseDamage: 320,
+    baseCooldown: 0.72,
+    rangeTiles: 28,
+    milestones: [
+      {
+        level: 3,
+        name: 'Biên Đội Tuần Dương Đôi',
+        summary: 'Xuất kích 2 Chiến Hạm săn Boss, tia quét nảy 4 mục tiêu & thả Bom Plasma 82px mỗi 4 phát',
+      },
+      {
+        level: 5,
+        name: 'Thiết Giáp Quét & Né Xung',
+        summary: 'Xuyên 88% giáp, nảy 5 mục tiêu, tự né xung Boss & Bom Plasma gây choáng ngắn',
+      },
+      {
+        level: 7,
+        name: 'Hạm Đội Thiên Đế Tối Thượng',
+        summary: 'Tối đa 3 Chiến Hạm (α), xuyên 94% giáp, nảy 6 mục tiêu & Bom Oanh Tạc 102px',
+      },
+    ],
+    variants: {
+      alpha: {
+        id: 'alpha',
+        name: 'Alpha · Biên Đội Quét Rộng',
+        shortTag: 'α +1 Chiến Hạm',
+        summary: '+1 Chiến Hạm (tối đa 3), +1 mục tiêu tia quét, +14px bom & +14% tốc bắn',
+        accentColor: '#22D3EE',
+        damageMult: 0.94,
+        rofMult: 1.14,
+        rangeBonus: 0,
+        splashBonus: 14,
+        armorPierceBonus: 0.08,
+        shieldMultBonus: 0.15,
+        extraProjectiles: 1,
+        extraChain: 1,
+      },
+      omega: {
+        id: 'omega',
+        name: 'Omega · Thiết Giáp Săn Boss',
+        shortTag: 'ω Phá Giáp Boss',
+        summary: '+48% sát thương tập trung, +22% xuyên giáp & +55% phá khiên Boss',
+        accentColor: '#F59E0B',
+        damageMult: 1.48,
+        rofMult: 0.96,
+        rangeBonus: 0,
+        splashBonus: 8,
+        armorPierceBonus: 0.22,
+        shieldMultBonus: 0.55,
+        extraProjectiles: 0,
+        extraChain: 0,
+      },
+    },
+    overheatSkill: {
+      key: 'sovereign_orbital_armada',
+      name: 'Hạm Đội Khải Huyền',
+      color: '#22D3EE',
+      summary: 'Cường hóa toàn bộ Chiến Hạm & xuất kích thêm 2 Pháo Đài Bay oanh tạc cụm quái dày',
+      heatPerShot: 18,
     },
   },
   {
@@ -3868,6 +3941,12 @@ export function getGunCombatProfile(
     projectilesPerShot = level >= 5 ? 4 : 3;
     shieldMult = level >= 5 ? 1.65 : 1.35;
     splashRadius = level >= 5 ? 38 : 28;
+  } else if (type === 'sovereign_fleet') {
+    armorPierce = level >= 7 ? 0.94 : level >= 5 ? 0.88 : level >= 3 ? 0.78 : 0.68;
+    projectilesPerShot = level >= 3 ? 2 : 1; // Active heavy Battlecruisers (Alpha adds +1 up to 3)
+    chainCount = level >= 7 ? 6 : level >= 5 ? 5 : level >= 3 ? 4 : 3; // Sweeping broadside cleave targets
+    shieldMult = level >= 5 ? 2.15 : level >= 3 ? 1.85 : 1.55;
+    splashRadius = level >= 7 ? 102 : level >= 5 ? 86 : 70; // Orbital Plasma Bomb radius every 4th salvo
   } else if (type === 'supernova') {
     armorPierce = level >= 5 ? 1 : level >= 3 ? 0.94 : 0.9;
     chainCount = level >= 7 ? 5 : level >= 5 ? 4 : 3;
@@ -4042,6 +4121,8 @@ export function getGunCombatProfile(
     effectiveShots = cooldownSec * (level >= 7 ? 2.45 : level >= 4 ? 1.95 : 1.5);
   } else if (type === 'mothership') {
     effectiveShots = Math.max(1, projectilesPerShot * 0.72);
+  } else if (type === 'sovereign_fleet') {
+    effectiveShots = Math.max(1.6, projectilesPerShot * 0.8 + chainCount * 0.24);
   } else if (type === 'supernova') {
     effectiveShots = level >= 7 ? 2.4 : level >= 4 ? 1.95 : 1.65;
   } else if (type === 'chronos') {
@@ -5807,6 +5888,14 @@ export function stepEnemies(
  */
 export function getMothershipMaxDrones(level: number, variant: GunVariant = 'alpha'): number {
   const base = level >= 5 ? 4 : 3;
+  return variant === 'alpha' ? base + 1 : base;
+}
+
+/**
+ * Pure Sovereign Fleet Heavy Battlecruiser cap (1 at Lv1-2, 2 at Lv3-7; Alpha grants +1 up to 3).
+ */
+export function getSovereignMaxCruisers(level: number, variant: GunVariant = 'alpha'): number {
+  const base = level >= 3 ? 2 : 1;
   return variant === 'alpha' ? base + 1 : base;
 }
 

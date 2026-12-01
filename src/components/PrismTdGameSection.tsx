@@ -67,6 +67,7 @@ import {
   getGunSellRefund,
   getGunUpgradeCost,
   getMothershipMaxDrones,
+  getSovereignMaxCruisers,
   getThunderLoomMaxWires,
   getTileKind,
   gridToWorldCenter,
@@ -2810,6 +2811,56 @@ export function PrismTdGameSection({
               maxLife: 0.72,
               color: '#38BDF8',
             });
+          } else if (gun.type === 'sovereign_fleet') {
+            const teamBuffOh = computeTeamSupportBuffAtTile(s.guns, gun.col, gun.row, overdriveSupportMult, s.map);
+            const cruiserDmg = Math.round(profile.damage * overdriveDmgMult * teamBuffOh.damageMult * 1.55 * odSkillDmg);
+            for (const d of s.carrierDrones) {
+              if (d.sourceGunId === gun.id) {
+                d.life = d.maxLife;
+                d.fireCooldown = 0;
+                d.damage = Math.max(d.damage, cruiserDmg);
+              }
+            }
+            const extraCruisers = s.overdriveTimer > 0 ? 3 : 2;
+            for (let bIdx = 0; bIdx < extraCruisers; bIdx++) {
+              const launchA = gun.aimAngle + (bIdx - (extraCruisers - 1) / 2) * 0.65;
+              s.carrierDrones.push({
+                id: s.nextProjId++,
+                sourceGunId: gun.id,
+                droneKind: 'dreadnought',
+                x: origin.x + Math.cos(launchA) * 18,
+                y: origin.y + Math.sin(launchA) * 18,
+                vx: Math.cos(launchA) * 215,
+                vy: Math.sin(launchA) * 215,
+                heading: launchA,
+                fireCooldown: 0.08,
+                shotCount: 3, // Launches immediate Orbital Plasma Bomb on arrival
+                life: 15 * Math.min(1.4, odSkillDur),
+                maxLife: 15 * Math.min(1.4, odSkillDur),
+                damage: cruiserDmg,
+                armorPierce: Math.min(1, profile.armorPierce + 0.12),
+                shieldMult: profile.shieldMult * 1.25,
+                bossMult: gun.variant === 'omega' ? 1.52 : 1.32,
+                chainCount: profile.chainCount + 1,
+                splashRadius: Math.round(profile.splashRadius * odSkillRadius),
+                speed: 215 + gun.level * 10,
+                variant: gun.variant ?? 'alpha',
+                visualTier: 4,
+                evadeTimer: 0,
+                trail: [],
+              });
+            }
+            s.overheatEffects.push({
+              kind: 'solar_flare',
+              x: origin.x,
+              y: origin.y,
+              radius: 92,
+              angle: 0,
+              life: 0.85,
+              maxLife: 0.85,
+              color: gun.variant === 'omega' ? '#F59E0B' : '#22D3EE',
+            });
+            emitParticles(origin.x, origin.y, '#22D3EE', 18, 150, 1.2);
           } else if (gun.type === 'supernova') {
             const cx = target?.x ?? origin.x + Math.cos(gun.aimAngle) * 140;
             const cy = target?.y ?? origin.y + Math.sin(gun.aimAngle) * 140;
@@ -3493,7 +3544,7 @@ export function PrismTdGameSection({
           const origin = gridToWorldCenter(gun.col, gun.row);
           const rangeSq = profile.rangePx * profile.rangePx;
 
-          // Mothership Hangar: continuously maintains autonomous fighter drones
+          // Mothership & Sovereign Fleet Hangars: maintain autonomous airborne combat craft
           if (gun.type === 'mothership' && (s.waveActive || liveEnemies.length > 0)) {
             const droneCap = getMothershipMaxDrones(gun.level, gun.variant ?? 'alpha');
             const padDrones = s.carrierDrones.filter((d) => d.sourceGunId === gun.id);
@@ -3514,6 +3565,7 @@ export function PrismTdGameSection({
               s.carrierDrones.push({
                 id: s.nextProjId++,
                 sourceGunId: gun.id,
+                droneKind: 'interceptor',
                 x: origin.x + Math.cos(slotAngle) * 14,
                 y: origin.y + Math.sin(slotAngle) * 14,
                 vx: Math.cos(slotAngle) * droneSpeed,
@@ -3538,16 +3590,68 @@ export function PrismTdGameSection({
                 gun.chargeTimer = 0;
               }
             }
+          } else if (gun.type === 'sovereign_fleet' && (s.waveActive || liveEnemies.length > 0)) {
+            const cruiserCap = getSovereignMaxCruisers(gun.level, gun.variant ?? 'alpha');
+            const padCruisers = s.carrierDrones.filter((d) => d.sourceGunId === gun.id);
+            const liveCruiserDmg = Math.round(profile.damage * overdriveDmgMult * teamBuff.damageMult);
+            const cruiserSpeed = (gun.variant === 'alpha' ? 205 : 182) + gun.level * 9;
+            for (const d of padCruisers) {
+              d.damage = (gun.overheatTimer ?? 0) > 0 ? Math.round(liveCruiserDmg * 1.55) : liveCruiserDmg;
+              d.armorPierce = profile.armorPierce;
+              d.shieldMult = profile.shieldMult;
+              d.bossMult = gun.variant === 'omega' ? 1.48 : gun.level >= 5 ? 1.32 : 1.2;
+              d.chainCount = profile.chainCount;
+              d.splashRadius = profile.splashRadius;
+              d.speed = cruiserSpeed;
+              d.variant = gun.variant ?? 'alpha';
+              d.visualTier = profile.visualTier;
+            }
+            if (padCruisers.length < cruiserCap && (padCruisers.length === 0 || gun.chargeTimer >= 0.55)) {
+              const slotAngle = gun.aimAngle + (padCruisers.length - 1) * 0.7;
+              const cruiserLife = 22 + gun.level * 1.1;
+              s.carrierDrones.push({
+                id: s.nextProjId++,
+                sourceGunId: gun.id,
+                droneKind: 'dreadnought',
+                x: origin.x + Math.cos(slotAngle) * 18,
+                y: origin.y + Math.sin(slotAngle) * 18,
+                vx: Math.cos(slotAngle) * cruiserSpeed,
+                vy: Math.sin(slotAngle) * cruiserSpeed,
+                heading: slotAngle,
+                fireCooldown: 0.16,
+                shotCount: 0,
+                life: cruiserLife,
+                maxLife: cruiserLife,
+                damage: liveCruiserDmg,
+                armorPierce: profile.armorPierce,
+                shieldMult: profile.shieldMult,
+                bossMult: gun.variant === 'omega' ? 1.48 : gun.level >= 5 ? 1.32 : 1.2,
+                chainCount: profile.chainCount,
+                splashRadius: profile.splashRadius,
+                speed: cruiserSpeed,
+                variant: gun.variant ?? 'alpha',
+                visualTier: profile.visualTier,
+                evadeTimer: 0,
+                trail: [],
+              });
+              emitParticles(origin.x, origin.y, gun.variant === 'omega' ? '#F59E0B' : '#22D3EE', 10, 110, 1.05);
+              if (padCruisers.length > 0) {
+                gun.chargeTimer = 0;
+              }
+            }
           }
 
-          // Target selection honoring TargetPriority (Orbital has unlimited global range)
+          // Target selection honoring TargetPriority (Orbital, Mothership, Sovereign Fleet have global reach)
           let target: TdEnemy | null = null;
           let bestScore = -Infinity;
           for (const en of liveEnemies) {
             const dx = en.x - origin.x;
             const dy = en.y - origin.y;
             const distSq = dx * dx + dy * dy;
-            const inRange = gun.type === 'orbital' || gun.type === 'mothership' ? true : distSq <= rangeSq;
+            const inRange =
+              gun.type === 'orbital' || gun.type === 'mothership' || gun.type === 'sovereign_fleet'
+                ? true
+                : distSq <= rangeSq;
             if (inRange) {
               let priorityVal = 0;
               if (gun.priority === 'strongest') {
@@ -4413,6 +4517,17 @@ export function PrismTdGameSection({
               color: '#38BDF8',
             });
             playSynthFx('mothership', soundEnabled, audioCtxRef);
+          } else if (gun.type === 'sovereign_fleet') {
+            // Sovereign Orbital Shipyard command pulse
+            s.harmonicRays.push({
+              x: origin.x,
+              y: origin.y,
+              angle: gun.aimAngle,
+              length: 56,
+              alpha: 0.65,
+              color: gun.variant === 'omega' ? '#F59E0B' : '#22D3EE',
+            });
+            playSynthFx('sovereign_fleet', soundEnabled, audioCtxRef);
           } else if (gun.type === 'supernova') {
             gun.shotsFired = (gun.shotsFired ?? 0) + 1;
             const isOmega = (gun.variant ?? 'alpha') === 'omega';
@@ -6404,8 +6519,10 @@ export function PrismTdGameSection({
             drone.trail.push({ x: drone.x, y: drone.y });
             if (drone.trail.length > 8) drone.trail.shift();
 
-            // Evade Boss/Super Boss windup pulses automatically + trigger immediate counter-salvo
-            if (drone.evadeTimer <= 0) {
+            const isDreadnought = drone.droneKind === 'dreadnought';
+
+            // Evade Boss/Super Boss windup pulses automatically (Sovereign Dreadnought unlocks evasion at Lv5+ / tier >= 3)
+            if (drone.evadeTimer <= 0 && (!isDreadnought || drone.visualTier >= 3)) {
               for (const hz of bossHazards) {
                 if (shouldDroneEvadeBossPulse(drone.x, drone.y, hz.x, hz.y, hz.r)) {
                   drone.evadeTimer = 0.65;
@@ -6419,15 +6536,18 @@ export function PrismTdGameSection({
               }
             }
 
-            // Hunt leaked enemies closest to the Core across the entire map
+            // Target selection: interceptors chase leaked core threats; Sovereign Dreadnoughts hunt highest-threat Boss/packs
             let huntTarget: TdEnemy | null = null;
-            let bestLeakScore = -Infinity;
+            let bestHuntScore = -Infinity;
             for (const en of s.enemies) {
               if (en.hp <= 0 || en.koTimer > 0) continue;
               const distToDrone = Math.hypot(en.x - drone.x, en.y - drone.y);
-              const leakScore = en.waypointIndex * 540 - distToDrone * 0.35 + (en.kind === 'boss' || en.kind === 'super_boss' ? 200 : 0);
-              if (leakScore > bestLeakScore) {
-                bestLeakScore = leakScore;
+              const isHighPriority = en.kind === 'boss' || en.kind === 'super_boss';
+              const huntScore = isDreadnought
+                ? en.hp + en.shield + (isHighPriority ? 14000 : en.kind === 'shieldbearer' ? 2400 : 0) + en.waypointIndex * 180 - distToDrone * 0.25
+                : en.waypointIndex * 540 - distToDrone * 0.35 + (isHighPriority ? 200 : 0);
+              if (huntScore > bestHuntScore) {
+                bestHuntScore = huntScore;
                 huntTarget = en;
               }
             }
@@ -6439,11 +6559,12 @@ export function PrismTdGameSection({
             const distToGoal = Math.hypot(dx, dy);
 
             let desiredAngle = Math.atan2(dy, dx);
-            if (huntTarget && distToGoal < 84) {
-              // Orbit smoothly around target while sniping
-              desiredAngle += Math.PI * 0.46;
+            const orbitThreshold = isDreadnought ? 115 : 84;
+            if (huntTarget && distToGoal < orbitThreshold) {
+              // Orbit smoothly around target while firing
+              desiredAngle += Math.PI * (isDreadnought ? 0.44 : 0.46);
             }
-            const steerRate = 7.4 * simDt;
+            const steerRate = (isDreadnought ? 5.6 : 7.4) * simDt;
             const angleDiff = Math.atan2(Math.sin(desiredAngle - drone.heading), Math.cos(desiredAngle - drone.heading));
             drone.heading += Math.max(-steerRate, Math.min(steerRate, angleDiff));
             drone.vx = Math.cos(drone.heading) * drone.speed;
@@ -6451,53 +6572,140 @@ export function PrismTdGameSection({
             drone.x = Math.max(14, Math.min(mapW - 14, drone.x + drone.vx * simDt));
             drone.y = Math.max(14, Math.min(mapH - 14, drone.y + drone.vy * simDt));
 
-            if (huntTarget && distToGoal <= 215 && drone.fireCooldown <= 0) {
+            const engageReach = isDreadnought ? 255 : 215;
+            if (huntTarget && distToGoal <= engageReach && drone.fireCooldown <= 0) {
               const parentGun = s.guns.find((g) => g.id === drone.sourceGunId);
               const parentProfile = parentGun
                 ? getGunCombatProfile(parentGun.type, parentGun.level, parentGun.variant ?? 'alpha')
                 : null;
-              const shotA = Math.atan2(huntTarget.y - drone.y, huntTarget.x - drone.x);
               const isBoss = huntTarget.kind === 'boss' || huntTarget.kind === 'super_boss';
               const nextShotCount = (drone.shotCount ?? 0) + 1;
               drone.shotCount = nextShotCount;
-              const launchMissileSalvo = nextShotCount % 3 === 0;
-              const baseHitDmg = Math.round(drone.damage * (isBoss ? drone.bossMult : 1));
-              const salvoDmg = launchMissileSalvo ? Math.round(baseHitDmg * 1.45) : baseHitDmg;
 
-              s.projectiles.push({
-                id: s.nextProjId++,
-                kind: launchMissileSalvo ? 'missile' : 'bullet',
-                sourceGunId: drone.sourceGunId,
-                x: drone.x + Math.cos(shotA) * 10,
-                y: drone.y + Math.sin(shotA) * 10,
-                vx: Math.cos(shotA) * (launchMissileSalvo ? 440 : 720),
-                vy: Math.sin(shotA) * (launchMissileSalvo ? 440 : 720),
-                targetId: huntTarget.id,
-                damage: salvoDmg,
-                armorPierce: drone.armorPierce,
-                shieldMult: drone.shieldMult,
-                splashRadius: launchMissileSalvo ? (parentProfile?.splashRadius ?? 34) : 0,
-                pullForce: 0,
-                burnDps: 0,
-                burnDuration: 0,
-                slowAmount: 0,
-                pierceLeft: 0,
-                life: 0.65,
-                maxLife: 0.65,
-                age: 0,
-                speed: launchMissileSalvo ? 440 : 720,
-                color: launchMissileSalvo ? '#FDE047' : drone.variant === 'omega' ? '#FACC15' : '#38BDF8',
-                visualTier: drone.visualTier,
-                isCrit: launchMissileSalvo,
-                trail: [],
-              });
+              if (isDreadnought) {
+                // Sovereign Battlecruiser: sweeping multi-target Broadside Laser + every-4th Orbital Plasma Bomb
+                const broadsideDmg = Math.round(drone.damage * (isBoss ? drone.bossMult : 1));
+                const beamColor = drone.variant === 'omega' ? '#FBBF24' : '#22D3EE';
+                const maxChain = Math.max(2, drone.chainCount ?? parentProfile?.chainCount ?? 3);
+
+                const resPrimary = applyDamageToEnemy(huntTarget, broadsideDmg, {
+                  armorPierce: drone.armorPierce,
+                  shieldMult: drone.shieldMult,
+                });
+                recordDamageTelemetry(huntTarget, resPrimary.actualDamage, drone.sourceGunId, 0.05);
+                if (resPrimary.killed) recordKill(huntTarget, drone.sourceGunId);
+
+                const chainTargets = s.enemies
+                  .filter(
+                    (en) =>
+                      en.id !== huntTarget!.id &&
+                      en.hp > 0 &&
+                      en.koTimer <= 0 &&
+                      Math.hypot(en.x - huntTarget!.x, en.y - huntTarget!.y) <= 165
+                  )
+                  .sort(
+                    (a, b) =>
+                      Math.hypot(a.x - huntTarget!.x, a.y - huntTarget!.y) -
+                      Math.hypot(b.x - huntTarget!.x, b.y - huntTarget!.y)
+                  )
+                  .slice(0, maxChain - 1);
+
+                const arcPoints: { x: number; y: number }[] = [
+                  { x: drone.x, y: drone.y },
+                  {
+                    x: (drone.x + huntTarget.x) * 0.5 + (Math.random() * 12 - 6),
+                    y: (drone.y + huntTarget.y) * 0.5 + (Math.random() * 12 - 6),
+                  },
+                  { x: huntTarget.x, y: huntTarget.y },
+                ];
+                const cleaveDmg = Math.round(broadsideDmg * (drone.visualTier >= 3 ? 0.68 : 0.58));
+                for (const cEn of chainTargets) {
+                  arcPoints.push({ x: cEn.x, y: cEn.y });
+                  const cRes = applyDamageToEnemy(cEn, cleaveDmg, {
+                    armorPierce: drone.armorPierce,
+                    shieldMult: drone.shieldMult,
+                  });
+                  recordDamageTelemetry(cEn, cRes.actualDamage, drone.sourceGunId, 0.03);
+                  if (cRes.killed) recordKill(cEn, drone.sourceGunId);
+                }
+                s.lightningArcs.push({
+                  points: arcPoints,
+                  alpha: 0.92,
+                  color: beamColor,
+                  width: 3.2,
+                  isWetOverdrive: false,
+                });
+
+                if (nextShotCount % 4 === 0) {
+                  const bombRadius = drone.splashRadius ?? parentProfile?.splashRadius ?? 82;
+                  const bombDmg = Math.round(broadsideDmg * 1.65);
+                  s.shockwaves.push({
+                    x: huntTarget.x,
+                    y: huntTarget.y,
+                    radius: 10,
+                    maxRadius: bombRadius,
+                    alpha: 0.92,
+                    color: drone.variant === 'omega' ? '#F59E0B' : '#67E8F9',
+                    lineWidth: 3.2,
+                  });
+                  emitParticles(huntTarget.x, huntTarget.y, beamColor, 14, 155, 1.15);
+                  for (const bEn of s.enemies) {
+                    if (bEn.hp <= 0 || bEn.koTimer > 0) continue;
+                    if (Math.hypot(bEn.x - huntTarget.x, bEn.y - huntTarget.y) <= bombRadius + bEn.radius) {
+                      if (drone.visualTier >= 3) {
+                        applyEnemyCrowdControl(bEn, 'stun', 0.36);
+                      }
+                      const bRes = applyDamageToEnemy(bEn, bombDmg, {
+                        armorPierce: drone.armorPierce,
+                        shieldMult: drone.shieldMult,
+                      });
+                      recordDamageTelemetry(bEn, bRes.actualDamage, drone.sourceGunId, 0.04);
+                      if (bRes.killed) recordKill(bEn, drone.sourceGunId);
+                    }
+                  }
+                }
+              } else {
+                const shotA = Math.atan2(huntTarget.y - drone.y, huntTarget.x - drone.x);
+                const launchMissileSalvo = nextShotCount % 3 === 0;
+                const baseHitDmg = Math.round(drone.damage * (isBoss ? drone.bossMult : 1));
+                const salvoDmg = launchMissileSalvo ? Math.round(baseHitDmg * 1.45) : baseHitDmg;
+
+                s.projectiles.push({
+                  id: s.nextProjId++,
+                  kind: launchMissileSalvo ? 'missile' : 'bullet',
+                  sourceGunId: drone.sourceGunId,
+                  x: drone.x + Math.cos(shotA) * 10,
+                  y: drone.y + Math.sin(shotA) * 10,
+                  vx: Math.cos(shotA) * (launchMissileSalvo ? 440 : 720),
+                  vy: Math.sin(shotA) * (launchMissileSalvo ? 440 : 720),
+                  targetId: huntTarget.id,
+                  damage: salvoDmg,
+                  armorPierce: drone.armorPierce,
+                  shieldMult: drone.shieldMult,
+                  splashRadius: launchMissileSalvo ? (parentProfile?.splashRadius ?? 34) : 0,
+                  pullForce: 0,
+                  burnDps: 0,
+                  burnDuration: 0,
+                  slowAmount: 0,
+                  pierceLeft: 0,
+                  life: 0.65,
+                  maxLife: 0.65,
+                  age: 0,
+                  speed: launchMissileSalvo ? 440 : 720,
+                  color: launchMissileSalvo ? '#FDE047' : drone.variant === 'omega' ? '#FACC15' : '#38BDF8',
+                  visualTier: drone.visualTier,
+                  isCrit: launchMissileSalvo,
+                  trail: [],
+                });
+              }
+
               const baseCd = parentProfile
                 ? parentProfile.cooldownSec * (drone.variant === 'alpha' ? 0.85 : 0.94)
                 : drone.variant === 'alpha'
                   ? 0.4
                   : 0.45;
               drone.fireCooldown = Math.max(
-                0.16,
+                isDreadnought ? 0.24 : 0.16,
                 baseCd / (s.overdriveTimer > 0 ? OVERDRIVE_CONFIG.droneRateMult : 1)
               );
             }
@@ -7874,14 +8082,14 @@ export function PrismTdGameSection({
                   className="w-full h-auto rounded-lg block border border-slate-800"
                 />
                 <p className="text-xs mobile-ls:text-[10px] text-slate-400 text-center">
-                  Kho <strong className="text-amber-300">{GUN_CATALOG.length} súng</strong> (19 Công · 4 Điện · 4 Hỗ Trợ · 3 Độc Quyền Màn) · <strong className="text-rose-300">Siêu Boss 2 Pha</strong>
+                  Kho <strong className="text-amber-300">{GUN_CATALOG.length} súng</strong> (20 Công · 4 Điện · 4 Hỗ Trợ · 3 Độc Quyền Màn) · <strong className="text-rose-300">Siêu Boss 2 Pha</strong>
                 </p>
               </div>
             </div>
           </div>
 
           <p className="text-[11px] font-mono text-slate-400 border-t border-slate-800/80 pt-3 mobile-ls:pt-2 mobile-ls:text-[10px] text-center">
-            1-7, A Khúc Xạ, S Hyperion, K Khiên Aegis, Z/X/C/V/B/N Công · F/G/H Độc Quyền · 8/9/D/L Điện · 0/Q/E/W Hỗ Trợ · U nâng ×1.8 · Space Hỏa Lực
+            1-7, A Khúc Xạ, S Hyperion, K Khiên Aegis, Z/X/C/J/V/B/N Công · F/G/H Độc Quyền · 8/9/D/L Điện · 0/Q/E/W Hỗ Trợ · U nâng ×1.8 · Space Hỏa Lực
           </p>
         </div>
       )}

@@ -1508,6 +1508,44 @@ export function drawGunTurretSprite(
     ctx.arc(-4, 0, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  } else if (type === 'sovereign_fleet') {
+    // 900-Energy Sovereign Fleet Orbital Shipyard Pad: rotating command halo + twin heavy dreadnought launch rails
+    ctx.save();
+    ctx.rotate(animTime * 1.4);
+    ctx.strokeStyle = isOmega ? '#F59E0B' : '#22D3EE';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([8, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseRadius + 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(aimAngle);
+    ctx.fillStyle = isOmega ? '#271406' : '#061A2E';
+    ctx.strokeStyle = isOmega ? '#FDE047' : '#67E8F9';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(22 + tier, 0);
+    ctx.lineTo(4, -15 - tier * 0.5);
+    ctx.lineTo(-16, -12);
+    ctx.lineTo(-19, 0);
+    ctx.lineTo(-16, 12);
+    ctx.lineTo(4, 15 + tier * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin golden launch catapult rails
+    ctx.fillStyle = isOmega ? '#FBBF24' : '#22D3EE';
+    ctx.fillRect(-10, -8.5, 24, 3);
+    ctx.fillRect(-10, 5.5, 24, 3);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(2, 0, 5 + tier * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   } else if (type === 'supernova') {
     // 500-Energy Apex Supernova Star-Cannon: counter-rotating celestial astrolabe rings + twin golden prism barrels
     ctx.save();
@@ -3011,15 +3049,24 @@ export function drawCarrierDrones(
   for (const d of drones) {
     const isOmega = d.variant === 'omega';
     const isEvading = d.evadeTimer > 0;
+    const isDreadnought = d.droneKind === 'dreadnought';
     ctx.save();
 
     // Flight contrail
     if (d.trail.length >= 2) {
-      ctx.strokeStyle = isEvading ? '#FDE047' : isOmega ? '#FACC15' : '#38BDF8';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isEvading
+        ? '#FDE047'
+        : isDreadnought
+          ? isOmega
+            ? '#F59E0B'
+            : '#22D3EE'
+          : isOmega
+            ? '#FACC15'
+            : '#38BDF8';
+      ctx.lineWidth = isDreadnought ? 3.4 : 2;
       ctx.lineCap = 'round';
       for (let i = 1; i < d.trail.length; i++) {
-        ctx.globalAlpha = (i / d.trail.length) * 0.48;
+        ctx.globalAlpha = (i / d.trail.length) * (isDreadnought ? 0.58 : 0.48);
         ctx.beginPath();
         ctx.moveTo(d.trail[i - 1].x, d.trail[i - 1].y);
         ctx.lineTo(d.trail[i].x, d.trail[i].y);
@@ -3029,35 +3076,86 @@ export function drawCarrierDrones(
 
     ctx.translate(d.x, d.y);
     ctx.rotate(d.heading);
-    ctx.globalAlpha = isEvading ? 0.55 + Math.sin(animTime * 42) * 0.35 : 0.96;
+    ctx.globalAlpha = isEvading ? 0.55 + Math.sin(animTime * 42) * 0.35 : 0.98;
 
-    // Thruster flame
-    ctx.fillStyle = isEvading ? '#FEF08A' : '#38BDF8';
-    ctx.beginPath();
-    ctx.moveTo(-9, -3);
-    ctx.lineTo(-16 - Math.sin(animTime * 36) * 3, 0);
-    ctx.lineTo(-9, 3);
-    ctx.closePath();
-    ctx.fill();
+    if (isDreadnought) {
+      // Twin Sovereign Heavy Battlecruiser plasma thrusters
+      ctx.fillStyle = isEvading ? '#FEF08A' : isOmega ? '#FB923C' : '#67E8F9';
+      for (const ty of [-6.5, 6.5]) {
+        ctx.beginPath();
+        ctx.moveTo(-14, ty - 2.6);
+        ctx.lineTo(-24 - Math.sin(animTime * 34 + ty) * 3.5, ty);
+        ctx.lineTo(-14, ty + 2.6);
+        ctx.closePath();
+        ctx.fill();
+      }
 
-    // Swept-wing heavy drone hull
-    ctx.fillStyle = isOmega ? '#422006' : '#082F49';
-    ctx.strokeStyle = isEvading ? '#FFFFFF' : isOmega ? '#FACC15' : '#7DD3FC';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(12, 0);
-    ctx.lineTo(-6, -9);
-    ctx.lineTo(-3, 0);
-    ctx.lineTo(-6, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+      // Rotating imperial command halo around cruiser
+      ctx.save();
+      ctx.rotate(animTime * 2.4);
+      ctx.strokeStyle = isOmega ? 'rgba(251, 191, 36, 0.52)' : 'rgba(34, 211, 238, 0.52)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 19 + d.visualTier * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
 
-    // Nose laser emitter dot
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(7, 0, 2, 0, Math.PI * 2);
-    ctx.fill();
+      // Massive armored twin-nacelle Dreadnought hull
+      ctx.fillStyle = isOmega ? '#3B1806' : '#082038';
+      ctx.strokeStyle = isEvading ? '#FFFFFF' : isOmega ? '#FDE047' : '#67E8F9';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(19, 0);
+      ctx.lineTo(5, -10);
+      ctx.lineTo(-9, -15);
+      ctx.lineTo(-15, -7);
+      ctx.lineTo(-12, 0);
+      ctx.lineTo(-15, 7);
+      ctx.lineTo(-9, 15);
+      ctx.lineTo(5, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Twin broadside wing cannons + glowing command bridge core
+      ctx.fillStyle = isOmega ? '#F59E0B' : '#22D3EE';
+      ctx.fillRect(-3, -13, 12, 3);
+      ctx.fillRect(-3, 10, 12, 3);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(6, 0, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Thruster flame
+      ctx.fillStyle = isEvading ? '#FEF08A' : '#38BDF8';
+      ctx.beginPath();
+      ctx.moveTo(-9, -3);
+      ctx.lineTo(-16 - Math.sin(animTime * 36) * 3, 0);
+      ctx.lineTo(-9, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Swept-wing heavy drone hull
+      ctx.fillStyle = isOmega ? '#422006' : '#082F49';
+      ctx.strokeStyle = isEvading ? '#FFFFFF' : isOmega ? '#FACC15' : '#7DD3FC';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-6, -9);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Nose laser emitter dot
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(7, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }

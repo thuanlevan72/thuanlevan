@@ -51,6 +51,7 @@ import {
   getMapScalingCurve,
   getMothershipMaxDrones,
   getPowerPadBuffAtTile,
+  getSovereignMaxCruisers,
   getSpawnProtectionMult,
   getThunderLoomMaxWires,
   getTileKind,
@@ -83,7 +84,7 @@ import {
 import { runHeadlessBalanceSimulation } from './prismTdBalanceSim.ts';
 import { playOverheatSkillSfx, playPrismSfx } from './prismTdSound.ts';
 
-test('PRISM_MAPS define 19 valid maps with unique bosses, 27 guns (19 Attack, 4 Electric, 4 Support), 6 difficulties, and 9 modes', () => {
+test('PRISM_MAPS define 19 valid maps with unique bosses, 28 guns (20 Attack, 4 Electric, 4 Support), 6 difficulties, and 9 modes', () => {
   assert.equal(PRISM_MAPS.length, 19);
   assert.equal(GRID_COLS, 16);
   assert.equal(GRID_ROWS, 10);
@@ -91,11 +92,11 @@ test('PRISM_MAPS define 19 valid maps with unique bosses, 27 guns (19 Attack, 4 
   assert.equal(CANVAS_WIDTH, 896);
   assert.equal(CANVAS_HEIGHT, 560);
 
-  assert.equal(GUN_CATALOG.length, 27);
+  assert.equal(GUN_CATALOG.length, 28);
   const attackGuns = GUN_CATALOG.filter((g) => g.category === 'attack');
   const electricGuns = GUN_CATALOG.filter((g) => g.category === 'electric');
   const supportGuns = GUN_CATALOG.filter((g) => g.category === 'support');
-  assert.equal(attackGuns.length, 19);
+  assert.equal(attackGuns.length, 20);
   assert.equal(electricGuns.length, 4);
   assert.equal(supportGuns.length, 4);
 
@@ -195,11 +196,11 @@ test('PRISM_MAPS define 19 valid maps with unique bosses, 27 guns (19 Attack, 4 
     const exclusive = getExclusiveGunForMap(map.id);
     if (map.id === 'sector-17' || map.id === 'sector-18' || map.id === 'sector-19') {
       assert.ok(exclusive, `${map.id} must have an exclusive weapon`);
-      assert.equal(available.length, 25, `${map.id} should expose 24 base + 1 map-exclusive gun`);
+      assert.equal(available.length, 26, `${map.id} should expose 25 base + 1 map-exclusive gun`);
       assert.ok(available.some((g) => g.type === exclusive.type));
     } else {
       assert.equal(exclusive, null);
-      assert.equal(available.length, 24, `${map.id} should expose 24 standard guns`);
+      assert.equal(available.length, 25, `${map.id} should expose 25 standard guns`);
     }
   }
   assert.equal(bossIds.size, 19);
@@ -298,7 +299,7 @@ test('Super Hell & Nightmare (2x Super Hell), Boss Apocalypse, and 24x14 Sector-
   assert.equal(p2Step2.outcome.phase2Events.length, 0);
 });
 
-test('27-gun Lv1..Lv7 progression, 1x/2x/2.2x+ upgrade cost, ×1.8 power scaling, pure 0-damage support, and Quantum Prism mechanics', () => {
+test('28-gun Lv1..Lv7 progression, 1x/2x/2.2x+ upgrade cost, ×1.8 power scaling, pure 0-damage support, and Quantum Prism mechanics', () => {
   const overheatKeys = new Set<string>();
   const hotkeys = new Set<string>();
 
@@ -392,8 +393,8 @@ test('27-gun Lv1..Lv7 progression, 1x/2x/2.2x+ upgrade cost, ×1.8 power scaling
       }
     }
   }
-  assert.equal(overheatKeys.size, 27);
-  assert.equal(hotkeys.size, 27);
+  assert.equal(overheatKeys.size, 28);
+  assert.equal(hotkeys.size, 28);
 
   // Explicit check for a 500-energy gun (orbital): Lv1->2 = 500, Lv2->3 = 1000, Lv3->4 = 2200, Lv4->5 = 4840, ×1.8 power
   const orbitalMeta = getGunCatalogItem('orbital');
@@ -654,10 +655,27 @@ test('1200-energy Astral Ark, Chronos 700, Orbital 300, Singularity 330, Mothers
   assert.equal(getChronosMaxFields(5, 'alpha'), 3);
   assert.equal(computeChronoFieldRecord(500, 1000, 0.56, 30000), 1060);
 
-  // Mothership & Singularity
+  // Mothership & Sovereign Fleet & Singularity
   assert.equal(getMothershipMaxDrones(1, 'omega'), 3);
   assert.equal(getMothershipMaxDrones(6, 'omega'), 4);
   assert.equal(getMothershipMaxDrones(6, 'alpha'), 5);
+
+  const sovMeta = getGunCatalogItem('sovereign_fleet');
+  assert.equal(sovMeta.cost, 900);
+  assert.equal(sovMeta.hotkey, 'j');
+  assert.equal(sovMeta.overheatSkill.key, 'sovereign_orbital_armada');
+  assert.equal(getSovereignMaxCruisers(1, 'omega'), 1);
+  assert.equal(getSovereignMaxCruisers(3, 'omega'), 2);
+  assert.equal(getSovereignMaxCruisers(3, 'alpha'), 3);
+  const sovLv1Alpha = getGunCombatProfile('sovereign_fleet', 1, 'alpha');
+  const sovLv1Omega = getGunCombatProfile('sovereign_fleet', 1, 'omega');
+  const sovLv7Alpha = getGunCombatProfile('sovereign_fleet', 7, 'alpha');
+  assert.ok(sovLv1Alpha.dpsEstimate >= 1050, 'Sovereign Fleet 900⚡ Lv1 DPS must justify 900⚡ cost');
+  assert.ok(sovLv1Omega.damage > sovLv1Alpha.damage);
+  assert.ok(sovLv1Omega.shieldMult > sovLv1Alpha.shieldMult);
+  assert.ok(sovLv7Alpha.chainCount >= 7);
+  assert.ok(sovLv7Alpha.splashRadius >= 110);
+
   assert.equal(shouldDroneEvadeBossPulse(210, 210, 200, 200, 80), true);
   assert.equal(shouldDroneEvadeBossPulse(400, 400, 200, 200, 80), false);
   const holeGrowth = computeSingularitySwallowGrowth(

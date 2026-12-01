@@ -536,6 +536,7 @@ const SFX_MIN_GAP_MS: Partial<Record<PrismSfxKind, number>> = {
   hyperion: 195,
   singularity: 220,
   mothership: 150,
+  sovereign_fleet: 185,
   supernova: 170,
   chronos: 185,
   astral_ark: 195,
@@ -831,6 +832,21 @@ export function playPrismSfx(
           vol: 0.22 * mix,
         });
         playSubKick(ctx, bus, 92, 46, 0.07, 0.12 * mix);
+        break;
+
+      case 'sovereign_fleet':
+        // Heavy Dreadnought orbital broadside laser + harmonic command chime + deep deck thump
+        playStableTone(ctx, bus, 659.25, 0.16, 0.085 * mix, 'triangle', 0, 0.004);
+        playStableTone(ctx, bus, 987.77, 0.19, 0.075 * mix, 'sine', 0.02, 0.004);
+        playFoleyBuffer(ctx, bus, bus.buffers.heavyCannon, {
+          filterType: 'bandpass',
+          cutoffHz: 2200,
+          q: 0.9,
+          rate: jitter(1.06, 0.05),
+          dur: 0.18,
+          vol: 0.26 * mix,
+        });
+        playSubKick(ctx, bus, 98, 34, 0.18, 0.22 * mix);
         break;
 
       case 'supernova':
@@ -1228,6 +1244,21 @@ export function playOverheatSkillSfx(
           playStableTone(ctx, bus, 440 + i * 110, 0.14, 0.085 * mix, 'triangle', i * 0.05);
         }
         playSubKick(ctx, bus, 96, 40, 0.18, 0.2 * mix);
+        break;
+
+      case 'sovereign_orbital_armada':
+        for (let i = 0; i < 3; i++) {
+          playStableTone(ctx, bus, 523.25 + i * 165, 0.22, 0.095 * mix, 'sine', i * 0.045, 0.004);
+        }
+        playFoleyBuffer(ctx, bus, bus.buffers.explosion, {
+          filterType: 'lowpass',
+          cutoffHz: 1650,
+          rate: 0.82,
+          dur: 0.36,
+          vol: 0.32 * mix,
+          delay: 0.03,
+        });
+        playSubKick(ctx, bus, 96, 28, 0.36, 0.28 * mix);
         break;
 
       case 'supernova_genesis_collapse':
