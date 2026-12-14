@@ -49,6 +49,7 @@ interface OnlineBoardLobbyOverlayProps {
   onJoinRoom: (roomCode: string, options?: { asSpectator?: boolean }) => void;
   onLeaveRoom: () => void;
   onBackOffline: () => void;
+  onRetryConnection?: () => void;
 }
 
 export function OnlineBoardLobbyOverlay({
@@ -65,6 +66,7 @@ export function OnlineBoardLobbyOverlay({
   onJoinRoom,
   onLeaveRoom,
   onBackOffline,
+  onRetryConnection,
 }: OnlineBoardLobbyOverlayProps) {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [seatPref, setSeatPref] = useState<OnlineSeatPreference>('first');
@@ -231,26 +233,47 @@ export function OnlineBoardLobbyOverlay({
               Đấu Trường Online · {gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}
             </h3>
           </div>
-          <span
-            data-testid="online-connection-badge"
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 ${
-              connectionStatus === 'connected'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-            }`}
-          >
-            {connectionStatus === 'connected' ? (
-              <>
-                <Wifi className="w-3 h-3" />
-                Trực Tuyến
-              </>
-            ) : (
-              <>
-                <WifiOff className="w-3 h-3" />
-                Đang kết nối...
-              </>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              data-testid="online-connection-badge"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
+                connectionStatus === 'connected'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : connectionStatus === 'error'
+                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+              }`}
+            >
+              {connectionStatus === 'connected' ? (
+                <>
+                  <Wifi className="w-3 h-3" />
+                  Trực Tuyến
+                </>
+              ) : connectionStatus === 'error' ? (
+                <>
+                  <WifiOff className="w-3 h-3" />
+                  Lỗi kết nối
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3 h-3" />
+                  Đang kết nối...
+                </>
+              )}
+            </span>
+            {connectionStatus !== 'connected' && onRetryConnection && (
+              <button
+                type="button"
+                data-testid="online-retry-btn"
+                onClick={onRetryConnection}
+                title="Thử kết nối lại"
+                aria-label="Thử kết nối lại"
+                className="p-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+              </button>
             )}
-          </span>
+          </div>
         </div>
 
         {errorMessage && (

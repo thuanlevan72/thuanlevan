@@ -17,6 +17,8 @@ import {
 
 const PLAYER_TOKEN_STORAGE_KEY = 'board-online-player-token';
 const PLAYER_NAME_STORAGE_KEY = 'board-online-player-name';
+const WS_HANDSHAKE_TIMEOUT_MS = 2200;
+const HTTP_POLL_INTERVAL_MS = 1600;
 
 function getOrCreateSessionPlayerToken(): string {
   if (typeof window === 'undefined') return 'pl-ssr-default';
@@ -49,11 +51,30 @@ function readStoredPlayerName(): string {
 }
 
 export type OnlineConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+export type OnlineTransportKind = 'ws' | 'http' | null;
 
 export interface UseOnlineBoardMatchOptions {
   gameType: OnlineBoardGameType;
   enabled: boolean;
   initialRoomCode?: string | null;
+}
+
+interface HttpStateResponse {
+  playerToken: string;
+  serverNow: number;
+  activeRoomCode: string | null;
+  lobbyRooms: OnlineRoomSummary[];
+  snapshot: OnlineRoomSnapshot | null;
+}
+
+interface HttpRpcResponse {
+  ok?: boolean;
+  playerToken?: string;
+  serverNow?: number;
+  messages?: OnlineServerMessage[];
+  lobbyRooms?: OnlineRoomSummary[];
+  snapshot?: OnlineRoomSnapshot | null;
+  error?: string;
 }
 
 export function useOnlineBoardMatch({
@@ -64,13 +85,20 @@ export function useOnlineBoardMatch({
   const [playerToken, setPlayerToken] = useState<string>(() => getOrCreateSessionPlayerToken());
   const [playerName, setPlayerNameState] = useState<string>(() => readStoredPlayerName());
   const [connectionStatus, setConnectionStatus] = useState<OnlineConnectionStatus>('idle');
+  const [transportKind, setTransportKind] = useState<OnlineTransportKind>(null);
   const [lobbyRooms, setLobbyRooms] = useState<OnlineRoomSummary[]>([]);
   const [roomSnapshot, setRoomSnapshot] = useState<OnlineRoomSnapshot | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [clockTickNow, setClockTickNow] = useState<number>(() => Date.now());
+  const [connectEpoch, setConnectEpoch] = useState<number>(0);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const sseRef = useRef<EventSource | null>(null);
+  const transportKindRef = useRef<OnlineTransportKind>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const wsWatchdogTimerRef = useRef<number | null>(null);
+  const httpPollTimerRef = useRef<number | null>(null);
+  const sseOpenRef = useRef<boolean>(false);
   const reconnectAttemptRef = useRef<number>(0);
   const pendingMessagesRef = useRef<OnlineClientMessage[]>([]);
   const autoJoinedCodeRef = useRef<string | null>(null);
@@ -79,6 +107,8 @@ export function useOnlineBoardMatch({
   const playerNameRef = useRef(playerName);
   playerNameRef.current = playerName;
   const serverOffsetMsRef = useRef<number>(0);
+  const roomSnapshotRef = useRef<OnlineRoomSnapshot | null>(null);
+  roomSnapshotRef.current = roomSnapshot;
 
   const setPlayerName = useCallback((nextRaw: string) => {
     setPlayerNameState(nextRaw);
@@ -89,29 +119,126 @@ export function useOnlineBoardMatch({
     }
   }, []);
 
-  const clearReconnectTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
     if (reconnectTimerRef.current !== null) {
       window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
+    if (wsWatchdogTimerRef.current !== null) {
+      window.clearTimeout(wsWatchdogTimerRef.current);
+      wsWatchdogTimerRef.current = null;
+    }
+    if (httpPollTimerRef.current !== null) {
+      window.clearInterval(httpPollTimerRef.current);
+      httpPollTimerRef.current = null;
+    }
   }, []);
 
-  const sendMessage = useCallback((msg: OnlineClientMessage) => {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
-    } else {
-      pendingMessagesRef.current.push(msg);
+  const persistToken = useCallback((nextToken: string | undefined) => {
+    if (nextToken && nextToken !== playerTokenRef.current) {
+      playerTokenRef.current = nextToken;
+      setPlayerToken(nextToken);
+      try {
+        window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, nextToken);
+      } catch {
+        // Ignore
+      }
     }
+  }, []);
+
+  const postHttpRpc = useCallback(
+    async (msg: OnlineClientMessage): Promise<boolean> => {
+      try {
+        const res = await fetch('/api/board-online/rpc', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            playerToken: playerTokenRef.current,
+            playerName: sanitizePlayerName(playerNameRef.current),
+            gameType,
+            message: msg,
+          }),
+        });
+        if (!res.ok) {
+          return false;
+        }
+        const data = (await res.json()) as HttpRpcResponse;
+        if (typeof data.serverNow === 'number') {
+          serverOffsetMsRef.current = data.serverNow - Date.now();
+        }
+        persistToken(data.playerToken);
+
+        if (Array.isArray(data.lobbyRooms)) {
+          setLobbyRooms(data.lobbyRooms.filter((r) => r.gameType === gameType));
+        }
+        if (Array.isArray(data.messages)) {
+          for (const item of data.messages) {
+            if (item.type === 'lobby_rooms') {
+              setLobbyRooms(item.rooms.filter((r) => r.gameType === gameType));
+            } else if (item.type === 'room_state') {
+              if (item.snapshot.gameType === gameType) {
+                setRoomSnapshot(item.snapshot);
+                setErrorMessage(null);
+              }
+            } else if (item.type === 'room_left') {
+              setRoomSnapshot((prev) =>
+                prev && prev.roomCode === item.roomCode ? null : prev
+              );
+            } else if (item.type === 'error') {
+              setErrorMessage(item.message);
+            }
+          }
+        } else if (data.snapshot && data.snapshot.gameType === gameType) {
+          setRoomSnapshot(data.snapshot);
+          setErrorMessage(null);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [gameType, persistToken]
+  );
+
+  const sendMessage = useCallback(
+    (msg: OnlineClientMessage) => {
+      const ws = wsRef.current;
+      if (transportKindRef.current === 'ws' && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+        return;
+      }
+      if (transportKindRef.current === 'http') {
+        void postHttpRpc(msg);
+        return;
+      }
+      pendingMessagesRef.current.push(msg);
+    },
+    [postHttpRpc]
+  );
+
+  const retryConnect = useCallback(() => {
+    reconnectAttemptRef.current = 0;
+    setErrorMessage(null);
+    setConnectEpoch((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
     if (!enabled) {
-      clearReconnectTimer();
+      clearTimers();
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+      transportKindRef.current = null;
+      setTransportKind(null);
       pendingMessagesRef.current = [];
       setConnectionStatus('idle');
       return;
@@ -119,24 +246,260 @@ export function useOnlineBoardMatch({
 
     let disposed = false;
 
-    const connect = () => {
+    const handleServerMessage = (
+      parsed: OnlineServerMessage,
+      dispatchReply: (reply: OnlineClientMessage) => void
+    ) => {
+      if (disposed || !parsed || typeof parsed.type !== 'string') return;
+      switch (parsed.type) {
+        case 'welcome': {
+          serverOffsetMsRef.current = parsed.serverNow - Date.now();
+          persistToken(parsed.playerToken);
+          setConnectionStatus('connected');
+          setErrorMessage((prev) =>
+            prev && prev.includes('máy chủ') ? null : prev
+          );
+
+          const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
+          if (
+            cleanInviteCode &&
+            autoJoinedCodeRef.current !== cleanInviteCode &&
+            parsed.activeRoomCode !== cleanInviteCode
+          ) {
+            autoJoinedCodeRef.current = cleanInviteCode;
+            dispatchReply({
+              type: 'join_room',
+              roomCode: cleanInviteCode,
+              playerName: sanitizePlayerName(playerNameRef.current),
+              expectedGameType: gameType,
+            });
+          }
+
+          if (pendingMessagesRef.current.length > 0) {
+            const queued = pendingMessagesRef.current.splice(0);
+            for (const item of queued) {
+              dispatchReply(item);
+            }
+          }
+          break;
+        }
+        case 'lobby_rooms': {
+          setLobbyRooms(parsed.rooms.filter((r) => r.gameType === gameType));
+          break;
+        }
+        case 'room_state': {
+          serverOffsetMsRef.current = parsed.snapshot.serverNow - Date.now();
+          if (parsed.snapshot.gameType === gameType) {
+            setRoomSnapshot(parsed.snapshot);
+            setErrorMessage(null);
+          }
+          break;
+        }
+        case 'room_left': {
+          setRoomSnapshot((prev) =>
+            prev && prev.roomCode === parsed.roomCode ? null : prev
+          );
+          break;
+        }
+        case 'error': {
+          setErrorMessage(parsed.message);
+          break;
+        }
+        case 'pong': {
+          serverOffsetMsRef.current = parsed.serverNow - Date.now();
+          break;
+        }
+      }
+    };
+
+    const startHttpTransport = async () => {
       if (disposed) return;
-      clearReconnectTimer();
+      clearTimers();
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // Ignore close errors
+        }
+        wsRef.current = null;
+      }
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+
+      transportKindRef.current = 'http';
+      setTransportKind('http');
+      sseOpenRef.current = false;
+
+      const syncHttpState = async (isInitial: boolean): Promise<boolean> => {
+        if (disposed) return false;
+        try {
+          const qs = new URLSearchParams({
+            playerToken: playerTokenRef.current,
+            playerName: sanitizePlayerName(playerNameRef.current),
+            gameType,
+          });
+          const res = await fetch(`/api/board-online/state?${qs.toString()}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = (await res.json()) as HttpStateResponse;
+          if (disposed) return false;
+
+          serverOffsetMsRef.current = data.serverNow - Date.now();
+          persistToken(data.playerToken);
+          setLobbyRooms(data.lobbyRooms.filter((r) => r.gameType === gameType));
+          if (data.snapshot && data.snapshot.gameType === gameType) {
+            setRoomSnapshot(data.snapshot);
+          }
+          setConnectionStatus('connected');
+
+          if (isInitial) {
+            const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
+            if (
+              cleanInviteCode &&
+              autoJoinedCodeRef.current !== cleanInviteCode &&
+              data.activeRoomCode !== cleanInviteCode
+            ) {
+              autoJoinedCodeRef.current = cleanInviteCode;
+              void postHttpRpc({
+                type: 'join_room',
+                roomCode: cleanInviteCode,
+                playerName: sanitizePlayerName(playerNameRef.current),
+                expectedGameType: gameType,
+              });
+            }
+            if (pendingMessagesRef.current.length > 0) {
+              const queued = pendingMessagesRef.current.splice(0);
+              for (const item of queued) {
+                void postHttpRpc(item);
+              }
+            }
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const ok = await syncHttpState(true);
+      if (disposed) return;
+
+      if (!ok) {
+        const attempt = reconnectAttemptRef.current;
+        reconnectAttemptRef.current += 1;
+        if (attempt >= 3) {
+          setConnectionStatus('error');
+          setErrorMessage('Không thể kết nối máy chủ phòng cờ. Vui lòng thử lại.');
+        } else {
+          setConnectionStatus('reconnecting');
+          const delay = Math.min(5000, 900 * Math.pow(1.6, attempt));
+          reconnectTimerRef.current = window.setTimeout(() => {
+            void startHttpTransport();
+          }, delay);
+        }
+        return;
+      }
+
+      reconnectAttemptRef.current = 0;
+
+      // Open SSE push stream for instant opponent moves/chat alongside HTTP fallback polling
+      if (typeof EventSource !== 'undefined') {
+        const qs = new URLSearchParams({
+          playerToken: playerTokenRef.current,
+          playerName: sanitizePlayerName(playerNameRef.current),
+          gameType,
+        });
+        const es = new EventSource(`/api/board-online/events?${qs.toString()}`, {
+          withCredentials: true,
+        });
+        sseRef.current = es;
+
+        es.onopen = () => {
+          if (disposed) {
+            es.close();
+            return;
+          }
+          sseOpenRef.current = true;
+          setConnectionStatus('connected');
+        };
+
+        es.onmessage = (event) => {
+          if (disposed) return;
+          try {
+            const parsed = JSON.parse(String(event.data)) as OnlineServerMessage;
+            handleServerMessage(parsed, (reply) => {
+              void postHttpRpc(reply);
+            });
+          } catch {
+            // Ignore malformed SSE payload
+          }
+        };
+
+        es.onerror = () => {
+          sseOpenRef.current = false;
+        };
+      }
+
+      // Lightweight backup sync in case an intermediate proxy buffers SSE or drops frames
+      httpPollTimerRef.current = window.setInterval(() => {
+        if (disposed) return;
+        const activeSnap = roomSnapshotRef.current;
+        if (!sseOpenRef.current || activeSnap?.status === 'waiting' || activeSnap?.status === 'playing') {
+          void syncHttpState(false);
+        }
+      }, HTTP_POLL_INTERVAL_MS);
+    };
+
+    const connectWebSocket = () => {
+      if (disposed) return;
+      clearTimers();
       setConnectionStatus((prev) => (prev === 'idle' ? 'connecting' : 'reconnecting'));
+
+      if (typeof WebSocket === 'undefined') {
+        void startHttpTransport();
+        return;
+      }
+
+      let wsOpenedWelcome = false;
+      let switchedToHttp = false;
+
+      const fallbackToHttp = () => {
+        if (disposed || switchedToHttp) return;
+        switchedToHttp = true;
+        void startHttpTransport();
+      };
 
       const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${wsProto}//${window.location.host}${BOARD_WS_PATH}`;
-      const ws = new WebSocket(url);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        fallbackToHttp();
+        return;
+      }
       wsRef.current = ws;
+      transportKindRef.current = 'ws';
+      setTransportKind('ws');
+
+      // If WS upgrade hangs (e.g., proxy strips upgrade or auth cookie redirect stalls), fall back cleanly to HTTP+SSE
+      wsWatchdogTimerRef.current = window.setTimeout(() => {
+        if (!wsOpenedWelcome && !disposed) {
+          fallbackToHttp();
+        }
+      }, WS_HANDSHAKE_TIMEOUT_MS);
 
       ws.onopen = () => {
-        if (disposed) {
+        if (disposed || switchedToHttp) {
           ws.close();
           return;
         }
         reconnectAttemptRef.current = 0;
-        setConnectionStatus('connected');
-        setErrorMessage(null);
 
         const helloMsg: OnlineClientMessage = {
           type: 'hello',
@@ -150,85 +513,37 @@ export function useOnlineBoardMatch({
           gameType,
         };
         ws.send(JSON.stringify(subMsg));
-
-        if (pendingMessagesRef.current.length > 0) {
-          const queued = pendingMessagesRef.current.splice(0);
-          for (const item of queued) {
-            ws.send(JSON.stringify(item));
-          }
-        }
       };
 
       ws.onmessage = (event) => {
-        if (disposed) return;
+        if (disposed || switchedToHttp) return;
         let parsed: OnlineServerMessage;
         try {
           parsed = JSON.parse(String(event.data)) as OnlineServerMessage;
         } catch {
           return;
         }
-        if (!parsed || typeof parsed.type !== 'string') return;
-
-        switch (parsed.type) {
-          case 'welcome': {
-            serverOffsetMsRef.current = parsed.serverNow - Date.now();
-            if (parsed.playerToken && parsed.playerToken !== playerTokenRef.current) {
-              setPlayerToken(parsed.playerToken);
-              try {
-                window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, parsed.playerToken);
-              } catch {
-                // Ignore
-              }
-            }
-            const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
-            if (
-              cleanInviteCode &&
-              autoJoinedCodeRef.current !== cleanInviteCode &&
-              parsed.activeRoomCode !== cleanInviteCode
-            ) {
-              autoJoinedCodeRef.current = cleanInviteCode;
-              ws.send(
-                JSON.stringify({
-                  type: 'join_room',
-                  roomCode: cleanInviteCode,
-                  playerName: sanitizePlayerName(playerNameRef.current),
-                  expectedGameType: gameType,
-                } satisfies OnlineClientMessage)
-              );
-            }
-            break;
-          }
-          case 'lobby_rooms': {
-            setLobbyRooms(parsed.rooms.filter((r) => r.gameType === gameType));
-            break;
-          }
-          case 'room_state': {
-            serverOffsetMsRef.current = parsed.snapshot.serverNow - Date.now();
-            if (parsed.snapshot.gameType === gameType) {
-              setRoomSnapshot(parsed.snapshot);
-              setErrorMessage(null);
-            }
-            break;
-          }
-          case 'room_left': {
-            setRoomSnapshot((prev) =>
-              prev && prev.roomCode === parsed.roomCode ? null : prev
-            );
-            break;
-          }
-          case 'error': {
-            setErrorMessage(parsed.message);
-            break;
-          }
-          case 'pong': {
-            serverOffsetMsRef.current = parsed.serverNow - Date.now();
-            break;
+        if (parsed.type === 'welcome') {
+          wsOpenedWelcome = true;
+          if (wsWatchdogTimerRef.current !== null) {
+            window.clearTimeout(wsWatchdogTimerRef.current);
+            wsWatchdogTimerRef.current = null;
           }
         }
+        handleServerMessage(parsed, (reply) => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(reply));
+          } else {
+            pendingMessagesRef.current.push(reply);
+          }
+        });
       };
 
       ws.onerror = () => {
-        if (!disposed) {
+        if (disposed || switchedToHttp) return;
+        if (!wsOpenedWelcome) {
+          fallbackToHttp();
+        } else {
           setConnectionStatus('reconnecting');
         }
       };
@@ -237,26 +552,35 @@ export function useOnlineBoardMatch({
         if (wsRef.current === ws) {
           wsRef.current = null;
         }
-        if (disposed) return;
+        if (disposed || switchedToHttp) return;
+        if (!wsOpenedWelcome) {
+          fallbackToHttp();
+          return;
+        }
         const attempt = reconnectAttemptRef.current;
         reconnectAttemptRef.current += 1;
         const delay = Math.min(6000, 700 * Math.pow(1.6, attempt));
         setConnectionStatus('reconnecting');
-        reconnectTimerRef.current = window.setTimeout(connect, delay);
+        reconnectTimerRef.current = window.setTimeout(connectWebSocket, delay);
       };
     };
 
-    connect();
+    connectWebSocket();
 
     return () => {
       disposed = true;
-      clearReconnectTimer();
+      clearTimers();
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+      transportKindRef.current = null;
     };
-  }, [clearReconnectTimer, enabled, gameType, initialRoomCode]);
+  }, [clearTimers, connectEpoch, enabled, gameType, initialRoomCode, persistToken, postHttpRpc]);
 
   // Smooth client-side clock countdown between authoritative server updates
   useEffect(() => {
@@ -405,11 +729,13 @@ export function useOnlineBoardMatch({
     playerName,
     setPlayerName,
     connectionStatus,
+    transportKind,
     lobbyRooms,
     roomSnapshot,
     displayClocksMs,
     errorMessage,
     clearError,
+    retryConnect,
     createRoom,
     joinRoom,
     quickMatch,

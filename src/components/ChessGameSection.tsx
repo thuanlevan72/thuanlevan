@@ -1399,6 +1399,7 @@ export function ChessGameSection({
                 onJoinRoom={(code, opts) => online.joinRoom(code, opts)}
                 onLeaveRoom={online.leaveRoom}
                 onBackOffline={() => setGameMode('ai')}
+                onRetryConnection={online.retryConnect}
               />
             )}
 
