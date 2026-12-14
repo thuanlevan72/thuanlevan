@@ -6,7 +6,7 @@ export type ChessPromotionType = 'Q' | 'R' | 'B' | 'N';
 
 export type ChessDifficulty = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
-export type ChessGameMode = 'ai' | 'pvp';
+export type ChessGameMode = 'ai' | 'pvp' | 'online';
 
 export interface ChessLevelConfig {
   level: ChessDifficulty;
@@ -228,6 +228,8 @@ export interface ChessGameResult {
     | 'fifty_move_rule'
     | 'threefold_repetition'
     | 'resign'
+    | 'agreement'
+    | 'timeout'
     | null;
   winner: ChessSide | null;
 }

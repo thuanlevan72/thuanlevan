@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import {
+  ArrowUpDown,
+  Bot,
   Flag,
+  Globe,
   Lightbulb,
   Pause,
   Play,
@@ -10,6 +13,7 @@ import {
   Sparkles,
   Trophy,
   Undo2,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -31,12 +35,16 @@ import {
   XIANGQI_LEVELS,
   XiangqiBoard,
   XiangqiDifficulty,
+  XiangqiGameMode,
   XiangqiGameResult,
   XiangqiMove,
   XiangqiPiece,
   XiangqiSide,
 } from '../utils/xiangqiEngine.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
+import { formatClockMs } from '../utils/onlineBoardProtocol.ts';
+import { useOnlineBoardMatch } from '../hooks/useOnlineBoardMatch.ts';
+import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
 import {
   renderXiangqiBoardCanvas,
   XIANGQI_BOARD_THEMES,
@@ -53,6 +61,7 @@ type GameState = 'title' | 'playing' | 'paused' | 'gameover';
 interface XiangqiGameSectionProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  initialOnlineRoomCode?: string | null;
 }
 
 interface SnapshotHistoryItem {
@@ -128,17 +137,25 @@ function playXiangqiSound(
   }
 }
 
-export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionProps) {
+export function XiangqiGameSection({
+  theme,
+  onToggleTheme,
+  initialOnlineRoomCode = null,
+}: XiangqiGameSectionProps) {
   const [gameState, setGameState] = useState<GameState>(() => {
     if (typeof window !== 'undefined') {
       const autostart = new URLSearchParams(window.location.search).get('autostart');
-      if (autostart === '1') return 'playing';
+      if (autostart === '1' && !initialOnlineRoomCode) return 'playing';
     }
     return 'title';
   });
 
+  const [gameMode, setGameMode] = useState<XiangqiGameMode>(() =>
+    initialOnlineRoomCode ? 'online' : 'ai'
+  );
   const [difficulty, setDifficulty] = useState<XiangqiDifficulty>(5);
   const [playerSide, setPlayerSide] = useState<XiangqiSide>('red');
+  const [manualFlip, setManualFlip] = useState<boolean>(false);
   const [boardTheme, setBoardTheme] = useState<XiangqiBoardThemeId>('wood');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
@@ -207,56 +224,100 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
 
+  const online = useOnlineBoardMatch({
+    gameType: 'xiangqi',
+    enabled: gameMode === 'online',
+    initialRoomCode: initialOnlineRoomCode,
+  });
+
+  const isOnlineMode = gameMode === 'online';
+  const onlineSnap = isOnlineMode ? online.roomSnapshot : null;
+  const onlineXq = onlineSnap?.xiangqi ?? null;
+  const onlineSeat = onlineSnap?.yourSeat ?? null;
+  const isOnlinePlayer = onlineSeat === 'red' || onlineSeat === 'black';
+
+  const activeBoard = isOnlineMode && onlineXq ? onlineXq.board : board;
+  const activeSideToMove = isOnlineMode && onlineXq ? onlineXq.sideToMove : sideToMove;
+  const activeMoveHistory = isOnlineMode && onlineXq ? onlineXq.moveHistory : moveHistory;
+  const activeLastMove = isOnlineMode && onlineXq ? onlineXq.lastMove : lastMove;
+  const activeGameResult = isOnlineMode && onlineXq ? onlineXq.result : gameResult;
+
+  const effectiveGameState: GameState = isOnlineMode
+    ? !onlineSnap || onlineSnap.status === 'waiting'
+      ? 'title'
+      : onlineSnap.status === 'finished'
+      ? 'gameover'
+      : 'playing'
+    : gameState;
+
   const aiSide: XiangqiSide = getOppositeSide(playerSide);
-  const isFlipped = playerSide === 'black';
+  const isFlipped = isOnlineMode
+    ? (onlineSeat === 'black') !== manualFlip
+    : gameMode === 'ai'
+    ? (playerSide === 'black') !== manualFlip
+    : manualFlip;
   const palette = XIANGQI_BOARD_THEMES[boardTheme];
   const activeLevelInfo = getXiangqiLevelConfig(difficulty);
 
+  const isHumanTurn =
+    effectiveGameState === 'playing' &&
+    activeGameResult.status === 'ongoing' &&
+    (isOnlineMode
+      ? isOnlinePlayer && activeSideToMove === onlineSeat
+      : gameMode === 'pvp' || (activeSideToMove === playerSide && !isAiThinking));
+
   const inCheckSide: XiangqiSide | null = useMemo(() => {
-    if (isSideInCheck(board, 'red')) return 'red';
-    if (isSideInCheck(board, 'black')) return 'black';
+    if (isSideInCheck(activeBoard, 'red')) return 'red';
+    if (isSideInCheck(activeBoard, 'black')) return 'black';
     return null;
-  }, [board]);
+  }, [activeBoard]);
 
   const capturedStats = useMemo(() => {
-    const byPlayer: XiangqiPiece[] = [];
-    const byAi: XiangqiPiece[] = [];
-    let playerGain = 0;
-    let aiGain = 0;
-    for (const m of moveHistory) {
+    const redCaptured: XiangqiPiece[] = [];
+    const blackCaptured: XiangqiPiece[] = [];
+    let redGain = 0;
+    let blackGain = 0;
+    for (const m of activeMoveHistory) {
       if (m.captured) {
-        if (m.piece.side === playerSide) {
-          byPlayer.push(m.captured);
-          playerGain += PIECE_MATERIAL_VALUE[m.captured.type];
+        if (m.piece.side === 'red') {
+          redCaptured.push(m.captured);
+          redGain += PIECE_MATERIAL_VALUE[m.captured.type];
         } else {
-          byAi.push(m.captured);
-          aiGain += PIECE_MATERIAL_VALUE[m.captured.type];
+          blackCaptured.push(m.captured);
+          blackGain += PIECE_MATERIAL_VALUE[m.captured.type];
         }
       }
     }
+    const bottomSide: XiangqiSide = isFlipped ? 'black' : 'red';
+    const bottomCaptured = bottomSide === 'red' ? redCaptured : blackCaptured;
+    const topCaptured = bottomSide === 'red' ? blackCaptured : redCaptured;
+    const rawDiff = bottomSide === 'red' ? redGain - blackGain : blackGain - redGain;
     return {
-      byPlayer,
-      byAi,
-      delta: Math.round((playerGain - aiGain) / 100),
+      redCaptured,
+      blackCaptured,
+      bottomCaptured,
+      topCaptured,
+      bottomDelta: Math.round(rawDiff / 100),
+      topDelta: Math.round(-rawDiff / 100),
     };
-  }, [moveHistory, playerSide]);
+  }, [activeMoveHistory, isFlipped]);
 
   // Mirror state to document.body.dataset.state while mounted
   useEffect(() => {
-    document.body.dataset.state = gameState;
+    document.body.dataset.state = effectiveGameState;
     return () => {
       delete document.body.dataset.state;
     };
-  }, [gameState]);
+  }, [effectiveGameState]);
 
   // Match timer
   useEffect(() => {
-    if (gameState !== 'playing') return;
+    if (effectiveGameState !== 'playing') return;
     const id = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [gameState]);
+  }, [effectiveGameState]);
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current !== null) {
@@ -358,14 +419,14 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     if (!canvas) return;
     renderXiangqiBoardCanvas({
       canvas,
-      board,
+      board: activeBoard,
       metrics: metricsRef.current,
       palette,
       isFlipped,
       selectedSquare,
       legalTargets,
-      lastMove,
-      hintMove,
+      lastMove: activeLastMove,
+      hintMove: isOnlineMode ? null : hintMove,
       inCheckSide,
       slideAnim: slideAnimRef.current,
       dragState: dragStateRef.current,
@@ -374,11 +435,12 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
       animTime: animTimeRef.current,
     });
   }, [
-    board,
+    activeBoard,
+    activeLastMove,
     hintMove,
     inCheckSide,
     isFlipped,
-    lastMove,
+    isOnlineMode,
     legalTargets,
     palette,
     selectedSquare,
@@ -547,12 +609,17 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
       }
 
       if (nextResult.status !== 'ongoing') {
-        const playerWon = nextResult.winner === playerSide;
-        playXiangqiSound(
-          nextResult.winner ? (playerWon ? 'win' : 'lose') : 'check',
-          soundEnabled,
-          audioCtxRef
-        );
+        const soundType =
+          gameMode === 'ai'
+            ? nextResult.winner
+              ? nextResult.winner === playerSide
+                ? 'win'
+                : 'lose'
+              : 'check'
+            : nextResult.winner
+            ? 'win'
+            : 'check';
+        playXiangqiSound(soundType, soundEnabled, audioCtxRef);
       } else if (move.isCheck) {
         playXiangqiSound('check', soundEnabled, audioCtxRef);
       } else if (move.captured) {
@@ -587,14 +654,125 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
       scheduleAnimationLoop();
       return true;
     },
-    [playerSide, scheduleAnimationLoop, soundEnabled, spawnBurstParticles, spawnShockwave]
+    [gameMode, playerSide, scheduleAnimationLoop, soundEnabled, spawnBurstParticles, spawnShockwave]
   );
+
+  const prevOnlineSyncRef = useRef<{
+    roomCode: string;
+    matchNumber: number;
+    moveCount: number;
+    status: string;
+  }>({ roomCode: '', matchNumber: 0, moveCount: 0, status: '' });
+
+  // Animate, emit particles, and play sound when Online server state updates
+  useEffect(() => {
+    if (!isOnlineMode || !onlineSnap || !onlineXq) {
+      prevOnlineSyncRef.current = { roomCode: '', matchNumber: 0, moveCount: 0, status: '' };
+      return;
+    }
+
+    const prev = prevOnlineSyncRef.current;
+    const nextMoveCount = onlineXq.moveHistory.length;
+    const sameMatch =
+      prev.roomCode === onlineSnap.roomCode && prev.matchNumber === onlineSnap.matchNumber;
+
+    if (!sameMatch) {
+      setSelectedSquare(null);
+      setLegalTargets([]);
+      setHintMove(null);
+      setElapsedSeconds(0);
+      slideAnimRef.current = null;
+      prevOnlineSyncRef.current = {
+        roomCode: onlineSnap.roomCode,
+        matchNumber: onlineSnap.matchNumber,
+        moveCount: nextMoveCount,
+        status: onlineSnap.status,
+      };
+      return;
+    }
+
+    if (nextMoveCount > prev.moveCount && onlineXq.lastMove) {
+      const m = onlineXq.lastMove;
+      setSelectedSquare(null);
+      setLegalTargets([]);
+      setHintMove(null);
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        slideAnimRef.current = {
+          piece: m.piece,
+          from: m.from,
+          to: m.to,
+          progress: 0,
+        };
+      }
+      if (m.captured) {
+        const burstColor = m.captured.side === 'red' ? '#EF4444' : '#F59E0B';
+        spawnBurstParticles(m.to, burstColor, 20);
+        spawnShockwave(m.to, burstColor);
+      }
+      if (m.isCheck) {
+        const nextSide = getOppositeSide(m.piece.side);
+        const kingCoord = findKingPosition(onlineXq.board, nextSide);
+        if (kingCoord) {
+          spawnBurstParticles(kingCoord, '#DC2626', 24);
+          spawnShockwave(kingCoord, '#EF4444');
+        }
+      }
+
+      if (onlineXq.result.status !== 'ongoing') {
+        const soundType = onlineXq.result.winner
+          ? isOnlinePlayer
+            ? onlineXq.result.winner === onlineSeat
+              ? 'win'
+              : 'lose'
+            : 'win'
+          : 'check';
+        playXiangqiSound(soundType, soundEnabled, audioCtxRef);
+      } else if (m.isCheck) {
+        playXiangqiSound('check', soundEnabled, audioCtxRef);
+      } else if (m.captured) {
+        playXiangqiSound('capture', soundEnabled, audioCtxRef);
+      } else {
+        playXiangqiSound('move', soundEnabled, audioCtxRef);
+      }
+      scheduleAnimationLoop();
+    } else if (prev.status === 'playing' && onlineSnap.status === 'finished') {
+      setSelectedSquare(null);
+      setLegalTargets([]);
+      const soundType = onlineXq.result.winner
+        ? isOnlinePlayer
+          ? onlineXq.result.winner === onlineSeat
+            ? 'win'
+            : 'lose'
+          : 'win'
+        : 'check';
+      playXiangqiSound(soundType, soundEnabled, audioCtxRef);
+    }
+
+    prevOnlineSyncRef.current = {
+      roomCode: onlineSnap.roomCode,
+      matchNumber: onlineSnap.matchNumber,
+      moveCount: nextMoveCount,
+      status: onlineSnap.status,
+    };
+  }, [
+    isOnlineMode,
+    isOnlinePlayer,
+    onlineSeat,
+    onlineSnap,
+    onlineXq,
+    scheduleAnimationLoop,
+    soundEnabled,
+    spawnBurstParticles,
+    spawnShockwave,
+  ]);
 
   // Start / Restart fresh match
   const startNewGame = useCallback(
-    (overrideSide?: XiangqiSide) => {
+    (overrideSide?: XiangqiSide, overrideMode?: XiangqiGameMode) => {
       clearAiTimer();
       matchTokenRef.current += 1;
+      const activeMode = overrideMode ?? gameMode;
       const activePlayerSide = overrideSide ?? playerSide;
       const freshBoard = createInitialBoard();
 
@@ -611,19 +789,19 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
       setPliesWithoutCapture(0);
       setGameResult({ status: 'ongoing', reason: null, winner: null });
       setElapsedSeconds(0);
-      setIsAiThinking(activePlayerSide === 'black');
+      setIsAiThinking(activeMode === 'ai' && activePlayerSide === 'black');
       setGameState('playing');
       slideAnimRef.current = null;
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
     },
-    [clearAiTimer, playerSide]
+    [clearAiTimer, gameMode, playerSide]
   );
 
   // Trigger AI move automatically whenever it's AI's turn in 'playing' state
   useEffect(() => {
-    if (gameState !== 'playing' || gameResult.status !== 'ongoing') {
+    if (gameMode !== 'ai' || gameState !== 'playing' || gameResult.status !== 'ongoing') {
       setIsAiThinking(false);
       return;
     }
@@ -651,6 +829,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     clearAiTimer,
     commitMove,
     difficulty,
+    gameMode,
     gameResult.status,
     gameState,
     pliesWithoutCapture,
@@ -659,6 +838,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
   ]);
 
   const handleUndoMove = useCallback(() => {
+    if (isOnlineMode) return;
     if (gameState !== 'playing' && gameState !== 'gameover') return;
     if (snapshots.length <= 1) return;
 
@@ -666,16 +846,19 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     matchTokenRef.current += 1;
     setIsAiThinking(false);
 
-    // Step back until it's player's turn again (or initial state)
     let targetIdx = snapshots.length - 1;
-    if (snapshots[targetIdx].sideToMove === playerSide && targetIdx >= 2) {
-      targetIdx -= 2;
-    } else if (snapshots[targetIdx].sideToMove !== playerSide) {
-      targetIdx -= 1;
+    if (gameMode === 'pvp') {
+      targetIdx = Math.max(0, targetIdx - 1);
     } else {
-      targetIdx = 0;
+      if (snapshots[targetIdx].sideToMove === playerSide && targetIdx >= 2) {
+        targetIdx -= 2;
+      } else if (snapshots[targetIdx].sideToMove !== playerSide) {
+        targetIdx -= 1;
+      } else {
+        targetIdx = 0;
+      }
+      targetIdx = Math.max(0, targetIdx);
     }
-    targetIdx = Math.max(0, targetIdx);
 
     const restored = snapshots[targetIdx];
     const truncatedHistory = moveHistory.slice(0, targetIdx);
@@ -692,36 +875,49 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     setHintMove(null);
     setGameResult({ status: 'ongoing', reason: null, winner: null });
     setGameState('playing');
-  }, [clearAiTimer, gameState, moveHistory, playerSide, snapshots]);
+  }, [clearAiTimer, gameMode, gameState, isOnlineMode, moveHistory, playerSide, snapshots]);
 
   const handleShowHint = useCallback(() => {
-    if (gameState !== 'playing' || sideToMove !== playerSide || isAiThinking) return;
-    const best = findBestXiangqiMove(board, playerSide, 8);
+    if (isOnlineMode || !isHumanTurn) return;
+    const best = findBestXiangqiMove(board, sideToMove, 8);
     if (best) {
       setHintMove(best);
       setSelectedSquare(best.from);
       setLegalTargets(getLegalMovesForPiece(board, best.from.row, best.from.col));
     }
-  }, [board, gameState, isAiThinking, playerSide, sideToMove]);
+  }, [board, isHumanTurn, isOnlineMode, sideToMove]);
 
   const handleResign = useCallback(() => {
+    if (isOnlineMode) {
+      online.resign();
+      return;
+    }
     if (gameState !== 'playing') return;
     clearAiTimer();
     matchTokenRef.current += 1;
     setIsAiThinking(false);
+    const winner = gameMode === 'ai' ? aiSide : getOppositeSide(sideToMove);
     setGameResult({
-      status: aiSide === 'red' ? 'red_win' : 'black_win',
-      reason: 'checkmate',
-      winner: aiSide,
+      status: winner === 'red' ? 'red_win' : 'black_win',
+      reason: 'resign',
+      winner,
     });
-    playXiangqiSound('lose', soundEnabled, audioCtxRef);
+    playXiangqiSound(gameMode === 'ai' ? 'lose' : 'win', soundEnabled, audioCtxRef);
     setGameState('gameover');
-  }, [aiSide, clearAiTimer, gameState, soundEnabled]);
+  }, [aiSide, clearAiTimer, gameMode, gameState, isOnlineMode, online, sideToMove, soundEnabled]);
 
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      if ((e.key === 'm' || e.key === 'M') && effectiveGameState !== 'title') {
+        e.preventDefault();
+        setSoundEnabled((prev) => !prev);
+        return;
+      }
+
+      if (isOnlineMode) return;
 
       if (gameState === 'title' && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
@@ -739,10 +935,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
         }
         return;
       }
-      if ((e.key === 'm' || e.key === 'M') && gameState !== 'title') {
-        e.preventDefault();
-        setSoundEnabled((prev) => !prev);
-      } else if ((e.key === 'z' || e.key === 'Z') && gameState === 'playing') {
+      if ((e.key === 'z' || e.key === 'Z') && gameState === 'playing') {
         e.preventDefault();
         handleUndoMove();
       } else if ((e.key === 'h' || e.key === 'H') && gameState === 'playing') {
@@ -755,27 +948,41 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [clearAiTimer, gameState, handleShowHint, handleUndoMove, startNewGame]);
+  }, [clearAiTimer, effectiveGameState, gameState, handleShowHint, handleUndoMove, isOnlineMode, startNewGame]);
+
+  const submitBoardMove = useCallback(
+    (from: BoardCoord, to: BoardCoord, animateSlide: boolean) => {
+      if (isOnlineMode) {
+        setSelectedSquare(null);
+        setLegalTargets([]);
+        setHintMove(null);
+        online.submitMove(from, to);
+        return;
+      }
+      commitMove(board, from, to, pliesWithoutCapture, snapshots, animateSlide);
+    },
+    [board, commitMove, isOnlineMode, online, pliesWithoutCapture, snapshots]
+  );
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (gameState !== 'playing' || sideToMove !== playerSide || isAiThinking) return;
+    if (!isHumanTurn) return;
     const { coord, cx, cy } = screenToBoard(e.clientX, e.clientY);
     if (!coord) return;
 
-    const clickedPiece = board[coord.row][coord.col];
+    const clickedPiece = activeBoard[coord.row][coord.col];
 
     // If a piece is already selected and user taps a valid destination square
     if (
       selectedSquare &&
       legalTargets.some((t) => t.row === coord.row && t.col === coord.col)
     ) {
-      commitMove(board, selectedSquare, coord, pliesWithoutCapture, snapshots, true);
+      submitBoardMove(selectedSquare, coord, true);
       return;
     }
 
     // Select friendly piece and arm potential drag
-    if (clickedPiece && clickedPiece.side === playerSide) {
-      const moves = getLegalMovesForPiece(board, coord.row, coord.col);
+    if (clickedPiece && clickedPiece.side === activeSideToMove) {
+      const moves = getLegalMovesForPiece(activeBoard, coord.row, coord.col);
       setSelectedSquare(coord);
       setLegalTargets(moves);
       setHintMove(null);
@@ -831,7 +1038,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     if (wasDragged && origin) {
       const { coord } = screenToBoard(e.clientX, e.clientY);
       if (coord && legalTargets.some((t) => t.row === coord.row && t.col === coord.col)) {
-        commitMove(board, origin, coord, pliesWithoutCapture, snapshots, false);
+        submitBoardMove(origin, coord, false);
         return;
       }
     }
@@ -844,43 +1051,97 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
+  const topSide: XiangqiSide = isFlipped ? 'red' : 'black';
+  const bottomSide: XiangqiSide = isFlipped ? 'black' : 'red';
   const playerIsRed = playerSide === 'red';
-  const resultHeadline =
-    gameResult.winner === playerSide
+
+  const getPlayerLabel = (side: XiangqiSide) => {
+    if (isOnlineMode && onlineSnap) {
+      const p = onlineSnap.players[side];
+      const sideLabel = side === 'red' ? 'Đỏ' : 'Đen';
+      if (!p) return `Đang chờ đối thủ · Quân ${sideLabel}`;
+      const meTag = onlineSeat === side ? ' (Bạn)' : '';
+      const statusTag = p.left ? ' · Đã rời' : !p.connected ? ' · Mất kết nối' : '';
+      return `${p.name}${meTag} · ${sideLabel}${statusTag}`;
+    }
+    if (gameMode === 'ai') {
+      if (side === aiSide) {
+        return `Máy AI · ${activeLevelInfo.badge} (${activeLevelInfo.name})`;
+      }
+      return `Bạn · Quân ${side === 'red' ? 'Đỏ' : 'Đen'}`;
+    }
+    return side === 'red' ? 'Người Chơi 1 · Quân Đỏ' : 'Người Chơi 2 · Quân Đen';
+  };
+
+  const resultHeadline = isOnlineMode
+    ? activeGameResult.winner === null
+      ? 'Ván Cờ Hòa'
+      : isOnlinePlayer
+      ? activeGameResult.winner === onlineSeat
+        ? 'Bạn Đã Chiến Thắng!'
+        : 'Bạn Đã Thất Bại'
+      : activeGameResult.winner === 'red'
+      ? 'Quân Đỏ Chiến Thắng!'
+      : 'Quân Đen Chiến Thắng!'
+    : gameMode === 'ai'
+    ? activeGameResult.winner === playerSide
       ? 'Chiến Thắng Tuyệt Đối!'
-      : gameResult.winner === aiSide
+      : activeGameResult.winner === aiSide
       ? 'Máy AI Giành Phần Thắng'
-      : 'Ván Cờ Hòa';
+      : 'Ván Cờ Hòa'
+    : activeGameResult.winner === 'red'
+    ? 'Quân Đỏ Chiến Thắng!'
+    : activeGameResult.winner === 'black'
+    ? 'Quân Đen Chiến Thắng!'
+    : 'Ván Cờ Hòa';
 
   const resultSubtext =
-    gameResult.reason === 'checkmate'
-      ? gameResult.winner === playerSide
-        ? 'Bạn đã chiếu bí Tướng đối phương với thế trận sắc bén.'
-        : 'Tướng của bạn đã bị chiếu bí hoặc nhận thua.'
-      : gameResult.reason === 'stalemate'
+    activeGameResult.reason === 'checkmate'
+      ? isOnlineMode && isOnlinePlayer
+        ? activeGameResult.winner === onlineSeat
+          ? 'Bạn đã chiếu bí Tướng đối phương trong trận đấu trực tuyến.'
+          : 'Tướng của bạn đã bị chiếu bí.'
+        : gameMode === 'ai'
+        ? activeGameResult.winner === playerSide
+          ? 'Bạn đã chiếu bí Tướng đối phương với thế trận sắc bén.'
+          : 'Tướng của bạn đã bị chiếu bí.'
+        : `Quân ${activeGameResult.winner === 'red' ? 'Đỏ' : 'Đen'} đã chiếu bí Tướng đối phương.`
+      : activeGameResult.reason === 'resign'
+      ? `${activeGameResult.winner === 'red' ? 'Quân Đen' : 'Quân Đỏ'} đã xin thua hoặc rời bàn.`
+      : activeGameResult.reason === 'agreement'
+      ? 'Hai kỳ thủ đã đồng ý thỏa thuận hòa.'
+      : activeGameResult.reason === 'timeout'
+      ? `${activeGameResult.winner === 'red' ? 'Quân Đen' : 'Quân Đỏ'} đã hết thời gian suy nghĩ.`
+      : activeGameResult.reason === 'stalemate'
       ? 'Một bên đã hết toàn bộ nước đi hợp lệ (Luật Khốn Bí Cờ Tướng).'
-      : gameResult.reason === 'fifty_move_rule'
+      : activeGameResult.reason === 'fifty_move_rule'
       ? 'Đạt giới hạn 50 lượt không ăn quân — ván đấu xử hòa.'
       : 'Hai bên không còn quân tấn công để chiếu bí — xử hòa.';
 
   return (
     <section
       id="xiangqi-game"
-      aria-label="Trò chơi Cờ Tướng 2D Đấu Với Máy AI"
-      data-game-state={gameState}
-      data-turn={sideToMove}
+      aria-label="Trò chơi Cờ Tướng 2D Đấu Online và Máy AI"
+      data-game-state={effectiveGameState}
+      data-game-mode={gameMode}
+      data-turn={activeSideToMove}
       data-difficulty={difficulty}
       data-board-theme={boardTheme}
+      data-move-count={activeMoveHistory.length}
+      data-last-move={activeLastMove?.notation ?? ''}
+      data-online-room={onlineSnap?.roomCode ?? ''}
+      data-online-seat={onlineSeat ?? ''}
+      data-online-status={onlineSnap?.status ?? (isOnlineMode ? 'lobby' : 'offline')}
       className="pt-1 sm:pt-2 pb-6 space-y-3 sm:space-y-3.5 mobile-ls:py-1 mobile-ls:pb-2 mobile-ls:space-y-2"
     >
       {/* Top Game Utility Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#DCE6F2] dark:border-[#1E2E4A] pb-3 mobile-ls:pb-1.5 mobile-ls:gap-2">
         <div className="space-y-0.5">
           <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0284C7] dark:text-[#38BDF8] mobile-ls:hidden">
-            Khu Giải Trí Chiến Thuật · 2D Canvas Engine
+            Khu Giải Trí Chiến Thuật · 2D Canvas · Online WebSocket
           </p>
           <h1 className="font-display text-xl sm:text-3xl mobile-ls:text-lg font-bold text-[#070B14] dark:text-[#F1F5F9]">
-            Cờ Tướng Đối Kháng AI
+            Cờ Tướng Đối Kháng Online &amp; AI
           </h1>
         </div>
 
@@ -909,6 +1170,17 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
 
           <button
             type="button"
+            onClick={() => setManualFlip((prev) => !prev)}
+            aria-label="Xoay chiều bàn cờ tướng"
+            title="Xoay chiều bàn cờ"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors cursor-pointer"
+          >
+            <ArrowUpDown className="w-4 h-4 text-[#0284C7]" />
+            <span className="hidden sm:inline">Xoay Bàn</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSoundEnabled((prev) => !prev)}
             aria-label={soundEnabled ? 'Tắt âm thanh bàn cờ' : 'Bật âm thanh bàn cờ'}
             className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors cursor-pointer"
@@ -927,46 +1199,56 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
         </div>
       </div>
 
-      {/* Main 2-Column Game Shell (Desktop: Board Left/Center + HUD Dock Right; Mobile Landscape: 2-col dual-thumb) */}
+      {/* Main 2-Column Game Shell */}
       <div className="grid grid-cols-1 mobile-ls:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-12 gap-4 mobile-ls:gap-2.5 lg:gap-6 items-start">
         {/* Board Column */}
         <div className="mobile-ls:min-w-0 lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-2.5 mobile-ls:gap-1.5">
-          {/* Top Compact Opponent Strip (Mobile & Desktop) */}
+          {/* Top Compact Opponent Strip */}
           <div className="w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-106px)*0.9))] flex items-center justify-between gap-2 px-3 py-2 mobile-ls:px-2 mobile-ls:py-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
                 aria-hidden="true"
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
-                  aiSide === 'black'
+                  topSide === 'black'
                     ? 'bg-[#F4F2EE] text-[#0F172A] border-[#1E293B]'
                     : 'bg-[#FFF8EC] text-[#B91C1C] border-[#B91C1C]'
                 }`}
               >
-                {aiSide === 'black' ? '將' : '帥'}
+                {topSide === 'black' ? '將' : '帥'}
               </div>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate">
-                  Máy AI · {activeLevelInfo.badge} ({activeLevelInfo.name})
+                  {getPlayerLabel(topSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                  {isAiThinking
+                  {gameMode === 'ai' && isAiThinking && activeSideToMove === topSide
                     ? `Đang tính nước đi (${activeLevelInfo.badge})...`
-                    : sideToMove === aiSide && gameState === 'playing'
-                    ? 'Đến lượt Máy'
-                    : `Quân ${aiSide === 'black' ? 'Đen' : 'Đỏ'} · Ăn ${capturedStats.byAi.length} quân`}
+                    : activeSideToMove === topSide && effectiveGameState === 'playing'
+                    ? 'Đang đến lượt đi'
+                    : `Ăn ${capturedStats.topCaptured.length} quân${
+                        capturedStats.topDelta > 0 ? ` (+${capturedStats.topDelta})` : ''
+                      }`}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {inCheckSide === aiSide && (
+              {inCheckSide === topSide && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
                   Bị Chiếu
                 </span>
               )}
-              <span className="font-mono text-xs sm:text-sm font-semibold tabular-nums px-2.5 py-1 rounded-lg bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]">
-                {formatDuration(elapsedSeconds)}
+              <span
+                className={`font-mono text-xs sm:text-sm font-semibold tabular-nums px-2.5 py-1 rounded-lg ${
+                  isOnlineMode && online.displayClocksMs && activeSideToMove === topSide && effectiveGameState === 'playing'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
+                }`}
+              >
+                {isOnlineMode && online.displayClocksMs
+                  ? formatClockMs(online.displayClocksMs[topSide] ?? 0)
+                  : formatDuration(elapsedSeconds)}
               </span>
             </div>
           </div>
@@ -974,10 +1256,15 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
           {/* Interactive 2D Board Stage + Overlays */}
           <div
             ref={containerRef}
-            className="relative w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-106px)*0.9))] aspect-[9/10] mx-auto rounded-2xl overflow-hidden shadow-[0_20px_50px_-18px_rgba(7,11,20,0.38)] border-2 border-[#3E2718] dark:border-[#2B3E5E] select-none touch-none"
+            className={`relative w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-106px)*0.9))] ${
+              isOnlineMode && (!onlineSnap || onlineSnap.status === 'waiting')
+                ? 'min-h-[470px] sm:min-h-0 sm:aspect-[9/10]'
+                : 'aspect-[9/10]'
+            } mx-auto rounded-2xl overflow-hidden shadow-[0_20px_50px_-18px_rgba(7,11,20,0.38)] border-2 border-[#3E2718] dark:border-[#2B3E5E] select-none touch-none`}
           >
             <canvas
               ref={canvasRef}
+              data-testid="xiangqi-board-canvas"
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -986,15 +1273,34 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
               className="block w-full h-full cursor-pointer touch-none"
             />
 
-            {/* Title Screen Modal Overlay (Solid rgba surface — NO backdrop-blur over Canvas) */}
-            {gameState === 'title' && (
+            {/* Online Lobby / Waiting Overlay */}
+            {isOnlineMode && (!onlineSnap || onlineSnap.status === 'waiting') && (
+              <OnlineBoardLobbyOverlay
+                gameType="xiangqi"
+                connectionStatus={online.connectionStatus}
+                playerName={online.playerName}
+                onChangePlayerName={online.setPlayerName}
+                lobbyRooms={online.lobbyRooms}
+                roomSnapshot={onlineSnap}
+                errorMessage={online.errorMessage}
+                onClearError={online.clearError}
+                onQuickMatch={(tc) => online.quickMatch(tc)}
+                onCreateRoom={(opts) => online.createRoom(opts)}
+                onJoinRoom={(code, opts) => online.joinRoom(code, opts)}
+                onLeaveRoom={online.leaveRoom}
+                onBackOffline={() => setGameMode('ai')}
+              />
+            )}
+
+            {/* Title Screen Modal Overlay */}
+            {!isOnlineMode && gameState === 'title' && (
               <div
                 role="region"
                 aria-label="Màn hình bắt đầu Cờ Tướng"
-                className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center mobile-ls:justify-center p-3 sm:p-7 mobile-ls:p-2 text-center overflow-y-auto"
-                style={{ backgroundColor: 'rgba(10, 15, 28, 0.85)' }}
+                className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center mobile-ls:justify-center p-3 sm:p-5 mobile-ls:p-2 text-center overflow-y-auto"
+                style={{ backgroundColor: 'rgba(10, 15, 28, 0.88)' }}
               >
-                <div className="w-full max-w-md space-y-2.5 sm:space-y-4 mobile-ls:space-y-1.5 text-white">
+                <div className="w-full max-w-md space-y-2 sm:space-y-3 mobile-ls:space-y-1.5 text-white">
                   {/* Sculpted Lacquer Token Emblem */}
                   <div className="flex flex-col items-center gap-1.5 sm:gap-2 mobile-ls:gap-0">
                     <svg
@@ -1047,93 +1353,144 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                         將
                       </text>
                     </svg>
-                    <h2 className="font-display text-2xl sm:text-4xl mobile-ls:text-base font-bold tracking-tight text-white">
+                    <h2 className="font-display text-2xl sm:text-3xl mobile-ls:text-base font-bold tracking-tight text-white">
                       Sở Hà · Hán Giới
                     </h2>
-                    <p className="hidden sm:block mobile-ls:hidden text-sm text-slate-300">
-                      Đấu trí Cờ Tướng 2D cùng trí tuệ nhân tạo Alpha-Beta trên mọi thiết bị
+                    <p className="hidden sm:block mobile-ls:hidden text-xs text-slate-300">
+                      Đấu trí Cờ Tướng Online WebSocket, 2 người chơi hoặc AI 10 cấp độ
                     </p>
+                  </div>
+
+                  {/* Mode Selection */}
+                  <div className="space-y-1 text-left">
+                    <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300">
+                      1. Chọn Chế Độ Chơi
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="xiangqi-mode-ai"
+                        onClick={() => setGameMode('ai')}
+                        className={`min-h-[34px] sm:min-h-[36px] px-2 py-1 rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          gameMode === 'ai'
+                            ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                            : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
+                        }`}
+                      >
+                        <Bot className="w-3.5 h-3.5 shrink-0" />
+                        <span>Đấu AI</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="xiangqi-mode-pvp"
+                        onClick={() => setGameMode('pvp')}
+                        className={`min-h-[34px] sm:min-h-[36px] px-2 py-1 rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          gameMode === 'pvp'
+                            ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                            : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5 shrink-0" />
+                        <span>2 Người</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="xiangqi-mode-online"
+                        onClick={() => {
+                          clearAiTimer();
+                          setGameMode('online');
+                        }}
+                        className="min-h-[34px] sm:min-h-[36px] px-2 py-1 rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all cursor-pointer bg-sky-600/90 hover:bg-sky-500 text-white border-sky-400"
+                      >
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                        <span>Online</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Difficulty Selection (10 Levels) */}
-                  <div className="space-y-1.5 mobile-ls:space-y-1 text-left">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300 truncate">
-                        1. Chọn Cấp AI
+                  {gameMode === 'ai' && (
+                    <div className="space-y-1.5 mobile-ls:space-y-1 text-left">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300 truncate">
+                          2. Chọn Cấp AI
+                        </p>
+                        <span className="text-[10px] sm:text-xs mobile-ls:text-[9px] font-semibold text-amber-200 whitespace-nowrap">
+                          {activeLevelInfo.badge} · {activeLevelInfo.name}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5 mobile-ls:gap-1">
+                        {XIANGQI_LEVELS.map((cfg) => (
+                          <button
+                            key={cfg.level}
+                            type="button"
+                            aria-label={`Chọn ${cfg.badge} ${cfg.name}`}
+                            onClick={() => setDifficulty(cfg.level)}
+                            className={`min-h-[34px] mobile-ls:min-h-[28px] py-1 sm:py-1.5 mobile-ls:py-1 rounded-lg border text-center transition-all cursor-pointer ${
+                              difficulty === cfg.level
+                                ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-sm'
+                                : 'bg-slate-900/90 text-slate-200 border-slate-700 hover:border-slate-500'
+                            }`}
+                          >
+                            <div className="text-[11px] sm:text-xs mobile-ls:text-[10px] font-mono leading-tight whitespace-nowrap">
+                              <span className="mobile-ls:hidden">Cấp </span>
+                              <span className="hidden mobile-ls:inline">C</span>
+                              {cfg.level}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="hidden sm:block mobile-ls:hidden text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700/80 rounded-lg px-2.5 py-1 leading-snug truncate">
+                        <strong className="text-amber-300">{activeLevelInfo.name}:</strong>{' '}
+                        {activeLevelInfo.summary}
                       </p>
-                      <span className="text-[10px] sm:text-xs mobile-ls:text-[9px] font-semibold text-amber-200 whitespace-nowrap">
-                        {activeLevelInfo.badge} · {activeLevelInfo.name}
-                      </span>
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5 mobile-ls:gap-1">
-                      {XIANGQI_LEVELS.map((cfg) => (
-                        <button
-                          key={cfg.level}
-                          type="button"
-                          aria-label={`Chọn ${cfg.badge} ${cfg.name}`}
-                          onClick={() => setDifficulty(cfg.level)}
-                          className={`min-h-[38px] mobile-ls:min-h-[28px] py-1.5 sm:py-2 mobile-ls:py-1 rounded-lg border text-center transition-all cursor-pointer ${
-                            difficulty === cfg.level
-                              ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-sm'
-                              : 'bg-slate-900/90 text-slate-200 border-slate-700 hover:border-slate-500'
-                          }`}
-                        >
-                          <div className="text-[11px] sm:text-xs mobile-ls:text-[10px] font-mono leading-tight whitespace-nowrap">
-                            <span className="mobile-ls:hidden">Cấp </span>
-                            <span className="hidden mobile-ls:inline">C</span>
-                            {cfg.level}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mobile-ls:hidden text-[10px] sm:text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700/80 rounded-lg px-2.5 py-1.5 leading-snug">
-                      <strong className="text-amber-300">{activeLevelInfo.name}:</strong>{' '}
-                      {activeLevelInfo.summary}
-                    </p>
-                  </div>
+                  )}
 
                   {/* Side Selection */}
-                  <div className="space-y-1 text-left">
-                    <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300">
-                      2. Chọn Phe Thi Đấu
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mobile-ls:gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPlayerSide('red')}
-                        className={`min-h-[42px] mobile-ls:min-h-[32px] px-2 py-2 sm:px-3 sm:py-2.5 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
-                          playerIsRed
-                            ? 'bg-red-700 text-white border-red-400'
-                            : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
-                        }`}
-                      >
-                        Quân Đỏ <span className="mobile-ls:hidden">(Đi Trước)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPlayerSide('black')}
-                        className={`min-h-[42px] mobile-ls:min-h-[32px] px-2 py-2 sm:px-3 sm:py-2.5 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
-                          !playerIsRed
-                            ? 'bg-slate-100 text-slate-950 border-white'
-                            : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
-                        }`}
-                      >
-                        Quân Đen <span className="mobile-ls:hidden">(Đi Sau)</span>
-                      </button>
+                  {gameMode === 'ai' && (
+                    <div className="space-y-1 text-left">
+                      <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300">
+                        3. Chọn Phe Thi Đấu
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mobile-ls:gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPlayerSide('red')}
+                          className={`min-h-[38px] mobile-ls:min-h-[30px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
+                            playerIsRed
+                              ? 'bg-red-700 text-white border-red-400'
+                              : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
+                          }`}
+                        >
+                          Quân Đỏ <span className="mobile-ls:hidden">(Đi Trước)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPlayerSide('black')}
+                          className={`min-h-[38px] mobile-ls:min-h-[30px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
+                            !playerIsRed
+                              ? 'bg-slate-100 text-slate-950 border-white'
+                              : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
+                          }`}
+                        >
+                          Quân Đen <span className="mobile-ls:hidden">(Đi Sau)</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <button
                     type="button"
                     data-start="true"
                     onClick={() => startNewGame()}
-                    className="w-full py-2.5 sm:py-3.5 mobile-ls:py-2 px-5 mobile-ls:px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base mobile-ls:text-xs inline-flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98] cursor-pointer"
+                    className="w-full py-2.5 sm:py-3 mobile-ls:py-2 px-5 mobile-ls:px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base mobile-ls:text-xs inline-flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98] cursor-pointer"
                   >
                     <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
                     Bắt Đầu Ván Đấu
                   </button>
 
-                  <p className="mobile-ls:hidden text-[10px] sm:text-[11px] text-slate-300/90">
+                  <p className="hidden sm:block mobile-ls:hidden text-[10px] sm:text-[11px] text-slate-300/90">
                     Chạm hoặc kéo thả quân · Enter Bắt đầu · Z Đi lại · H Gợi ý
                   </p>
                 </div>
@@ -1141,7 +1498,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
             )}
 
             {/* Pause Modal Overlay */}
-            {gameState === 'paused' && (
+            {!isOnlineMode && gameState === 'paused' && (
               <div
                 role="dialog"
                 aria-modal="true"
@@ -1199,7 +1556,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
             )}
 
             {/* Game Over / Victory Modal Overlay */}
-            {gameState === 'gameover' && (
+            {effectiveGameState === 'gameover' && (
               <div
                 role="dialog"
                 aria-modal="true"
@@ -1222,7 +1579,7 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Số Nước</div>
                       <div className="font-mono text-base font-bold tabular-nums">
-                        {moveHistory.length}
+                        {activeMoveHistory.length}
                       </div>
                     </div>
                     <div>
@@ -1234,28 +1591,54 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Quân Ăn</div>
                       <div className="font-mono text-base font-bold tabular-nums">
-                        {capturedStats.byPlayer.length}
+                        {capturedStats.bottomCaptured.length}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                    <button
-                      type="button"
-                      data-start="true"
-                      onClick={() => startNewGame()}
-                      className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
-                    >
-                      Chơi Ván Mới
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGameState('title')}
-                      className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
-                    >
-                      Đổi Độ Khó
-                    </button>
-                  </div>
+                  {isOnlineMode && onlineSnap ? (
+                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                      {isOnlinePlayer &&
+                        !onlineSnap.players.red?.left &&
+                        !onlineSnap.players.black?.left && (
+                          <button
+                            type="button"
+                            disabled={onlineSnap.rematchRequests.includes(onlineSeat)}
+                            onClick={online.requestRematch}
+                            className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-65 text-slate-950 font-bold text-sm cursor-pointer"
+                          >
+                            {onlineSnap.rematchRequests.includes(onlineSeat)
+                              ? 'Đang Chờ Đấu Lại...'
+                              : 'Đấu Lại (Đổi Phe)'}
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={online.leaveRoom}
+                        className="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
+                      >
+                        Về Sảnh Online
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                      <button
+                        type="button"
+                        data-start="true"
+                        onClick={() => startNewGame()}
+                        className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
+                      >
+                        Chơi Ván Mới
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGameState('title')}
+                        className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
+                      >
+                        Đổi Chế Độ
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1267,23 +1650,23 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
               <div
                 aria-hidden="true"
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
-                  playerIsRed
+                  bottomSide === 'red'
                     ? 'bg-[#FFF8EC] text-[#B91C1C] border-[#B91C1C]'
                     : 'bg-[#F4F2EE] text-[#0F172A] border-[#1E293B]'
                 }`}
               >
-                {playerIsRed ? '帥' : '將'}
+                {bottomSide === 'red' ? '帥' : '將'}
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate">
-                  Bạn · Quân {playerIsRed ? 'Đỏ' : 'Đen'}
+                  {getPlayerLabel(bottomSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                  {gameState === 'playing' && sideToMove === playerSide
-                    ? 'Đến lượt bạn đi'
-                    : `Đã ăn ${capturedStats.byPlayer.length} quân${
-                        capturedStats.delta !== 0
-                          ? ` (${capturedStats.delta > 0 ? `+${capturedStats.delta}` : capturedStats.delta}đ)`
+                  {effectiveGameState === 'playing' && activeSideToMove === bottomSide
+                    ? 'Đến lượt đi'
+                    : `Đã ăn ${capturedStats.bottomCaptured.length} quân${
+                        capturedStats.bottomDelta !== 0
+                          ? ` (${capturedStats.bottomDelta > 0 ? `+${capturedStats.bottomDelta}` : capturedStats.bottomDelta}đ)`
                           : ''
                       }`}
                 </p>
@@ -1291,30 +1674,49 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {inCheckSide === playerSide && (
+              {inCheckSide === bottomSide && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-600 text-white text-xs font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
                   Chiếu Tướng!
                 </span>
               )}
+              {isOnlineMode && online.displayClocksMs && (
+                <span
+                  className={`font-mono text-xs sm:text-sm font-bold tabular-nums px-2.5 py-1 rounded-lg ${
+                    activeSideToMove === bottomSide && effectiveGameState === 'playing'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
+                  }`}
+                >
+                  {formatClockMs(online.displayClocksMs[bottomSide] ?? 0)}
+                </span>
+              )}
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${
-                  sideToMove === playerSide && gameState === 'playing'
+                  activeSideToMove === bottomSide && effectiveGameState === 'playing'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8]'
                 }`}
               >
-                {gameState === 'title'
+                {effectiveGameState === 'title'
                   ? 'Chờ Bắt Đầu'
-                  : sideToMove === playerSide
-                  ? 'Lượt Của Bạn'
-                  : 'Lượt Máy AI'}
+                  : activeSideToMove === bottomSide
+                  ? isOnlineMode
+                    ? onlineSeat === bottomSide
+                      ? 'Lượt Của Bạn'
+                      : 'Lượt Đối Thủ'
+                    : gameMode === 'ai' && bottomSide === playerSide
+                    ? 'Lượt Của Bạn'
+                    : 'Lượt Đi'
+                  : gameMode === 'ai'
+                  ? 'Lượt Máy AI'
+                  : 'Đợi Đối Thủ'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Right Side Control Dock & Live Match Log (Stacks cleanly below board on Mobile/Tablet, scrollable dock in Mobile Landscape) */}
+        {/* Right Side Control Dock & Live Match Log */}
         <aside className="lg:col-span-5 xl:col-span-5 space-y-4 mobile-ls:max-h-[calc(100dvh-64px)] mobile-ls:overflow-y-auto mobile-ls:pr-1 mobile-ls:space-y-2">
           {/* Action Toolbar */}
           <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] p-4 sm:p-5 mobile-ls:p-2.5 space-y-4 mobile-ls:space-y-2">
@@ -1323,104 +1725,198 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                 Bảng Điều Khiển Ván Đấu
               </h2>
               <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                Nước #{moveHistory.length}
+                Nước #{activeMoveHistory.length}
               </span>
             </div>
 
-            {/* 44px+ Tactile Controls Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 mobile-ls:grid-cols-2 gap-2.5 mobile-ls:gap-1.5">
-              <button
-                type="button"
-                onClick={handleUndoMove}
-                disabled={snapshots.length <= 1 || gameState === 'title'}
-                className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
-              >
-                <Undo2 className="w-4 h-4 text-[#0284C7]" />
-                Đi Lại (Z)
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShowHint}
-                disabled={gameState !== 'playing' || sideToMove !== playerSide || isAiThinking}
-                className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
-              >
-                <Lightbulb className="w-4 h-4 text-amber-500" />
-                Gợi Ý (H)
-              </button>
-
+            {/* Mode Quick Switch */}
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Chuyển chế độ chơi">
               <button
                 type="button"
                 onClick={() => {
-                  if (gameState === 'playing') {
-                    clearAiTimer();
-                    setGameState('paused');
-                  } else if (gameState === 'paused') {
-                    setGameState('playing');
+                  if (gameMode !== 'ai') {
+                    if (isOnlineMode && onlineSnap) online.leaveRoom();
+                    setGameMode('ai');
+                    startNewGame(playerSide, 'ai');
                   }
                 }}
-                disabled={gameState !== 'playing' && gameState !== 'paused'}
-                className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  gameMode === 'ai'
+                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                }`}
               >
-                {gameState === 'paused' ? (
-                  <>
-                    <Play className="w-4 h-4 text-emerald-500" />
-                    Tiếp Tục
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-4 h-4 text-[#475569] dark:text-[#94A3B8]" />
-                    Tạm Dừng
-                  </>
-                )}
+                <Bot className="w-3.5 h-3.5 shrink-0" />
+                Đấu AI
               </button>
-
               <button
                 type="button"
-                onClick={() => startNewGame()}
-                className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-xs sm:text-sm mobile-ls:text-xs font-semibold inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                onClick={() => {
+                  if (gameMode !== 'pvp') {
+                    if (isOnlineMode && onlineSnap) online.leaveRoom();
+                    setGameMode('pvp');
+                    startNewGame(playerSide, 'pvp');
+                  }
+                }}
+                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  gameMode === 'pvp'
+                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                }`}
               >
-                <RotateCcw className="w-4 h-4" />
-                Ván Mới (R)
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                2 Người
+              </button>
+              <button
+                type="button"
+                data-testid="xiangqi-sidebar-mode-online"
+                onClick={() => {
+                  if (!isOnlineMode) {
+                    clearAiTimer();
+                    setGameMode('online');
+                  }
+                }}
+                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  isOnlineMode
+                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                Online
               </button>
             </div>
 
-            {/* Quick 10-Level AI Selector + Resign during play */}
-            <div className="pt-2.5 border-t border-[#DCE6F2] dark:border-[#1E2E4A] space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
-                  Trình độ AI: <span className="text-[#0284C7] dark:text-[#38BDF8]">{activeLevelInfo.badge} · {activeLevelInfo.name}</span>
-                </span>
-                {gameState === 'playing' && (
+            {isOnlineMode ? (
+              onlineSnap ? (
+                <OnlineMatchSidebarPanel
+                  gameType="xiangqi"
+                  connectionStatus={online.connectionStatus}
+                  roomSnapshot={onlineSnap}
+                  errorMessage={online.errorMessage}
+                  onClearError={online.clearError}
+                  onResign={online.resign}
+                  onOfferDraw={online.offerDraw}
+                  onRespondDraw={online.respondDraw}
+                  onRequestRematch={online.requestRematch}
+                  onLeaveRoom={online.leaveRoom}
+                  onSendChat={online.sendChat}
+                />
+              ) : (
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#111C33] rounded-xl p-3 border border-[#DCE6F2] dark:border-[#1E2E4A]">
+                  Tạo phòng, bấm <strong>Ghép Nhanh</strong> hoặc nhập mã phòng ngay trên khung bàn cờ bên trái để thi đấu Cờ Tướng trực tuyến.
+                </p>
+              )
+            ) : (
+              <>
+                {/* 44px+ Tactile Controls Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 mobile-ls:grid-cols-2 gap-2.5 mobile-ls:gap-1.5">
                   <button
                     type="button"
-                    onClick={handleResign}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                    onClick={handleUndoMove}
+                    disabled={snapshots.length <= 1 || gameState === 'title'}
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
-                    <Flag className="w-3.5 h-3.5" />
-                    Xin Thua
+                    <Undo2 className="w-4 h-4 text-[#0284C7]" />
+                    Đi Lại (Z)
                   </button>
-                )}
-              </div>
-              <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Điều chỉnh nhanh cấp độ AI từ 1 đến 10">
-                {XIANGQI_LEVELS.map((cfg) => (
+
                   <button
-                    key={cfg.level}
                     type="button"
-                    title={`${cfg.badge} · ${cfg.name}`}
-                    aria-label={`Đổi độ khó ${cfg.badge} ${cfg.name}`}
-                    onClick={() => setDifficulty(cfg.level)}
-                    className={`min-h-[40px] mobile-ls:min-h-[34px] py-1.5 mobile-ls:py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
-                      difficulty === cfg.level
-                        ? 'bg-[#0284C7] text-white shadow-sm'
-                        : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
-                    }`}
+                    onClick={handleShowHint}
+                    disabled={!isHumanTurn}
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
-                    {cfg.level}
+                    <Lightbulb className="w-4 h-4 text-amber-500" />
+                    Gợi Ý (H)
                   </button>
-                ))}
-              </div>
-            </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (gameState === 'playing') {
+                        clearAiTimer();
+                        setGameState('paused');
+                      } else if (gameState === 'paused') {
+                        setGameState('playing');
+                      }
+                    }}
+                    disabled={gameState !== 'playing' && gameState !== 'paused'}
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                  >
+                    {gameState === 'paused' ? (
+                      <>
+                        <Play className="w-4 h-4 text-emerald-500" />
+                        Tiếp Tục
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-4 h-4 text-[#475569] dark:text-[#94A3B8]" />
+                        Tạm Dừng
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startNewGame()}
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-xs sm:text-sm mobile-ls:text-xs font-semibold inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Ván Mới (R)
+                  </button>
+                </div>
+
+                {/* Quick 10-Level AI Selector + Resign during play */}
+                <div className="pt-2.5 border-t border-[#DCE6F2] dark:border-[#1E2E4A] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                      {gameMode === 'ai' ? (
+                        <>
+                          Trình độ AI:{' '}
+                          <span className="text-[#0284C7] dark:text-[#38BDF8]">
+                            {activeLevelInfo.badge} · {activeLevelInfo.name}
+                          </span>
+                        </>
+                      ) : (
+                        'Chế độ 2 Người Chơi (Pass & Play)'
+                      )}
+                    </span>
+                    {gameState === 'playing' && (
+                      <button
+                        type="button"
+                        onClick={handleResign}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      >
+                        <Flag className="w-3.5 h-3.5" />
+                        Xin Thua
+                      </button>
+                    )}
+                  </div>
+
+                  {gameMode === 'ai' && (
+                    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Điều chỉnh nhanh cấp độ AI từ 1 đến 10">
+                      {XIANGQI_LEVELS.map((cfg) => (
+                        <button
+                          key={cfg.level}
+                          type="button"
+                          title={`${cfg.badge} · ${cfg.name}`}
+                          aria-label={`Đổi độ khó ${cfg.badge} ${cfg.name}`}
+                          onClick={() => setDifficulty(cfg.level)}
+                          className={`min-h-[40px] mobile-ls:min-h-[34px] py-1.5 mobile-ls:py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                            difficulty === cfg.level
+                              ? 'bg-[#0284C7] text-white shadow-sm'
+                              : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
+                          }`}
+                        >
+                          {cfg.level}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Captured Pieces & Move Notation History */}
@@ -1431,10 +1927,10 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                 Biên Bản Nước Đi
               </h3>
               <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                {selectedSquare && board[selectedSquare.row][selectedSquare.col]
+                {selectedSquare && activeBoard[selectedSquare.row][selectedSquare.col]
                   ? `Đang chọn: ${
-                      PIECE_DISPLAY_INFO[board[selectedSquare.row][selectedSquare.col]!.side][
-                        board[selectedSquare.row][selectedSquare.col]!.type
+                      PIECE_DISPLAY_INFO[activeBoard[selectedSquare.row][selectedSquare.col]!.side][
+                        activeBoard[selectedSquare.row][selectedSquare.col]!.type
                       ].viName
                     } (${legalTargets.length} ô đi)`
                   : 'Chọn quân để xem nước hợp lệ'}
@@ -1442,15 +1938,15 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
             </div>
 
             {/* Captured Tactile Mini Tokens */}
-            {(capturedStats.byPlayer.length > 0 || capturedStats.byAi.length > 0) && (
+            {(capturedStats.redCaptured.length > 0 || capturedStats.blackCaptured.length > 0) && (
               <div className="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#111C33]">
                 <div>
                   <div className="text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8] mb-1.5">
-                    Bạn đã ăn ({capturedStats.byPlayer.length}):
+                    Đỏ đã ăn ({capturedStats.redCaptured.length}):
                   </div>
                   <div className="flex flex-wrap gap-1.5 font-display font-bold text-xs">
-                    {capturedStats.byPlayer.length > 0 ? (
-                      capturedStats.byPlayer.map((p, idx) => (
+                    {capturedStats.redCaptured.length > 0 ? (
+                      capturedStats.redCaptured.map((p, idx) => (
                         <span
                           key={`${p.id}-${idx}`}
                           title={PIECE_DISPLAY_INFO[p.side][p.type].viName}
@@ -1470,11 +1966,11 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
                 </div>
                 <div>
                   <div className="text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8] mb-1.5">
-                    Máy đã ăn ({capturedStats.byAi.length}):
+                    Đen đã ăn ({capturedStats.blackCaptured.length}):
                   </div>
                   <div className="flex flex-wrap gap-1.5 font-display font-bold text-xs">
-                    {capturedStats.byAi.length > 0 ? (
-                      capturedStats.byAi.map((p, idx) => (
+                    {capturedStats.blackCaptured.length > 0 ? (
+                      capturedStats.blackCaptured.map((p, idx) => (
                         <span
                           key={`${p.id}-${idx}`}
                           title={PIECE_DISPLAY_INFO[p.side][p.type].viName}
@@ -1497,17 +1993,17 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
 
             {/* Move List */}
             <div className="max-h-56 mobile-ls:max-h-28 overflow-y-auto pr-1 space-y-1 text-xs">
-              {moveHistory.length === 0 ? (
+              {activeMoveHistory.length === 0 ? (
                 <p className="py-6 text-center text-[#64748B] dark:text-[#94A3B8]">
                   Chưa có nước đi nào. Quân Đỏ luôn đi trước theo luật Cờ Tướng.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {moveHistory.map((m, idx) => (
+                  {activeMoveHistory.map((m, idx) => (
                     <div
                       key={`${idx}-${m.notation}`}
                       className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
-                        idx === moveHistory.length - 1
+                        idx === activeMoveHistory.length - 1
                           ? 'border-[#0284C7] bg-[#EFF6FF] dark:bg-[#102341]'
                           : 'border-transparent bg-[#F8FAFC] dark:bg-[#111C33]'
                       }`}
@@ -1540,13 +2036,14 @@ export function XiangqiGameSection({ theme, onToggleTheme }: XiangqiGameSectionP
           {/* Concise Rules Guide Card */}
           <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#0B1222] p-4 text-xs text-[#475569] dark:text-[#94A3B8] space-y-1.5">
             <p className="font-semibold text-[#070B14] dark:text-[#F1F5F9]">
-              Luật Chuẩn & Tối Ưu Đa Thiết Bị
+              Luật Chuẩn &amp; Đa Chế Độ
             </p>
             <p>
               Áp dụng đầy đủ luật Cờ Tướng: <strong>Chống lộ mặt Tướng</strong>,{' '}
               <strong>cản chân Mã</strong>, <strong>chắn mắt Tượng</strong>,{' '}
-              <strong>Pháo nhảy 1 ngòi</strong> và <strong>Khốn bí xử thua</strong>. Bấm chọn quân
-              hoặc kéo thả mượt mà bằng chuột lẫn cảm ứng điện thoại.
+              <strong>Pháo nhảy 1 ngòi</strong> và <strong>Khốn bí xử thua</strong>. Hỗ trợ{' '}
+              <strong>Đấu Online WebSocket</strong>, <strong>2 Người Chơi</strong> &amp;{' '}
+              <strong>AI 10 cấp</strong>.
             </p>
           </div>
         </aside>

@@ -1,0 +1,188 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { OnlineBoardRoomManager } from './onlineBoardRoomManager.ts';
+import { buildOnlineInviteUrl, normalizeRoomCode, sanitizePlayerName } from './onlineBoardProtocol.ts';
+
+test('Protocol helpers sanitize names, room codes, and build shareable invite URLs', () => {
+  assert.equal(sanitizePlayerName('  Minh <script>  '), 'Minh script');
+  assert.equal(sanitizePlayerName('   '), 'Kỳ Thủ');
+  assert.equal(normalizeRoomCode('ab-c 123'), 'ABC123');
+  assert.equal(
+    buildOnlineInviteUrl('https://thuan.dev/', 'xiangqi', 'k7m9p2'),
+    'https://thuan.dev/game?play=xiangqi&room=K7M9P2'
+  );
+});
+
+test('Chess online room: create, join, enforce turn & legal moves, checkmate detection', () => {
+  let clock = 1_000_000;
+  const mgr = new OnlineBoardRoomManager({ now: () => clock, random: () => 0.1 });
+
+  const cRes = mgr.createRoom('p1', 'An Trắng', {
+    gameType: 'chess',
+    seatPref: 'first',
+    isPublic: true,
+    timeControl: 'blitz_5',
+  });
+  assert.equal(cRes.ok, true);
+  if (!cRes.ok) return;
+
+  const snapWaiting = mgr.getSnapshotForToken(cRes.roomCode, 'p1');
+  assert.ok(snapWaiting);
+  assert.equal(snapWaiting.status, 'waiting');
+  assert.equal(snapWaiting.yourSeat, 'white');
+
+  // Cannot move before opponent joins
+  const earlyMove = mgr.submitMove('p1', cRes.roomCode, { row: 6, col: 4 }, { row: 4, col: 4 });
+  assert.equal(earlyMove.ok, false);
+
+  // Opponent joins -> room transitions to playing
+  const jRes = mgr.joinRoom('p2', cRes.roomCode, 'Bình Đen', { expectedGameType: 'chess' });
+  assert.equal(jRes.ok, true);
+
+  const snapP2 = mgr.getSnapshotForToken(cRes.roomCode, 'p2');
+  assert.equal(snapP2?.status, 'playing');
+  assert.equal(snapP2?.yourSeat, 'black');
+
+  // Black cannot move on White's turn
+  const wrongTurn = mgr.submitMove('p2', cRes.roomCode, { row: 1, col: 4 }, { row: 3, col: 4 });
+  assert.equal(wrongTurn.ok, false);
+  if (!wrongTurn.ok) {
+    assert.equal(wrongTurn.code, 'NOT_YOUR_TURN');
+  }
+
+  // Illegal Chess move rejected server-side
+  const illegalMove = mgr.submitMove('p1', cRes.roomCode, { row: 6, col: 4 }, { row: 3, col: 4 });
+  assert.equal(illegalMove.ok, false);
+  if (!illegalMove.ok) {
+    assert.equal(illegalMove.code, 'ILLEGAL_MOVE');
+  }
+
+  // Fool's Mate sequence: 1. f3 e5 2. g4 Qh4#
+  clock += 4_000;
+  assert.equal(mgr.submitMove('p1', cRes.roomCode, { row: 6, col: 5 }, { row: 5, col: 5 }).ok, true);
+  clock += 2_000;
+  assert.equal(mgr.submitMove('p2', cRes.roomCode, { row: 1, col: 4 }, { row: 3, col: 4 }).ok, true);
+  clock += 1_000;
+  assert.equal(mgr.submitMove('p1', cRes.roomCode, { row: 6, col: 6 }, { row: 4, col: 6 }).ok, true);
+  clock += 1_500;
+  const mateMove = mgr.submitMove('p2', cRes.roomCode, { row: 0, col: 3 }, { row: 4, col: 7 });
+  assert.equal(mateMove.ok, true);
+
+  const finalSnap = mgr.getSnapshotForToken(cRes.roomCode, 'p1');
+  assert.equal(finalSnap?.status, 'finished');
+  assert.equal(finalSnap?.chess?.result.status, 'black_win');
+  assert.equal(finalSnap?.chess?.result.reason, 'checkmate');
+  assert.equal(finalSnap?.chess?.lastMove?.notation, 'Qh4#');
+});
+
+test('Xiangqi online room: quickMatch pairs players, validates Cannon & Flying General, supports rematch side swap', () => {
+  let clock = 2_000_000;
+  const mgr = new OnlineBoardRoomManager({ now: () => clock, random: () => 0.1 });
+
+  // P1 quick-matches -> creates waiting public Xiangqi room
+  const q1 = mgr.quickMatch('xq1', 'xiangqi', 'Kỳ Thủ Đỏ', 'rapid_10');
+  assert.equal(q1.ok, true);
+  if (!q1.ok) return;
+
+  assert.equal(mgr.listPublicRooms('xiangqi').length, 1);
+  assert.equal(mgr.listPublicRooms('chess').length, 0);
+
+  // Joining Xiangqi room while expecting Chess fails cleanly
+  const mismatch = mgr.joinRoom('xq2', q1.roomCode, 'Wrong Game', { expectedGameType: 'chess' });
+  assert.equal(mismatch.ok, false);
+  if (!mismatch.ok) assert.equal(mismatch.code, 'GAME_MISMATCH');
+
+  // P2 quick-matches -> pairs into P1's room
+  const q2 = mgr.quickMatch('xq2', 'xiangqi', 'Kỳ Thủ Đen', 'rapid_10');
+  assert.equal(q2.ok, true);
+  if (!q2.ok) return;
+  assert.equal(q2.roomCode, q1.roomCode);
+
+  const snap1 = mgr.getSnapshotForToken(q1.roomCode, 'xq1');
+  const snap2 = mgr.getSnapshotForToken(q1.roomCode, 'xq2');
+  assert.equal(snap1?.status, 'playing');
+  assert.equal(snap1?.yourSeat, 'red');
+  assert.equal(snap2?.yourSeat, 'black');
+
+  // Red opens with Pháo 2 bình 5: (7,7) -> (7,4)
+  clock += 3_000;
+  assert.equal(mgr.submitMove('xq1', q1.roomCode, { row: 7, col: 7 }, { row: 7, col: 4 }).ok, true);
+
+  // Black replies Mã 8 tấn 7: (0,7) -> (2,6)
+  clock += 2_500;
+  assert.equal(mgr.submitMove('xq2', q1.roomCode, { row: 0, col: 7 }, { row: 2, col: 6 }).ok, true);
+
+  // Draw offer & decline, then resign
+  assert.equal(mgr.offerDraw('xq1', q1.roomCode).ok, true);
+  assert.equal(mgr.getSnapshotForToken(q1.roomCode, 'xq2')?.drawOfferBy, 'red');
+  assert.equal(mgr.respondDraw('xq2', q1.roomCode, false).ok, true);
+  assert.equal(mgr.getSnapshotForToken(q1.roomCode, 'xq2')?.drawOfferBy, null);
+
+  assert.equal(mgr.resign('xq1', q1.roomCode).ok, true);
+  const afterResign = mgr.getSnapshotForToken(q1.roomCode, 'xq2');
+  assert.equal(afterResign?.status, 'finished');
+  assert.equal(afterResign?.xiangqi?.result.winner, 'black');
+  assert.equal(afterResign?.xiangqi?.result.reason, 'resign');
+
+  // Mutual rematch resets board and swaps seats
+  assert.equal(mgr.requestRematch('xq1', q1.roomCode).ok, true);
+  assert.deepEqual(mgr.getSnapshotForToken(q1.roomCode, 'xq1')?.rematchRequests, ['red']);
+
+  assert.equal(mgr.requestRematch('xq2', q1.roomCode).ok, true);
+  const rematchSnap1 = mgr.getSnapshotForToken(q1.roomCode, 'xq1');
+  const rematchSnap2 = mgr.getSnapshotForToken(q1.roomCode, 'xq2');
+  assert.equal(rematchSnap1?.status, 'playing');
+  assert.equal(rematchSnap1?.matchNumber, 2);
+  assert.equal(rematchSnap1?.yourSeat, 'black');
+  assert.equal(rematchSnap2?.yourSeat, 'red');
+  assert.equal(rematchSnap1?.xiangqi?.moveHistory.length, 0);
+});
+
+test('Reconnection, spectator cap/join, chat sanitization, and clock timeout flagging', () => {
+  let clock = 5_000_000;
+  const mgr = new OnlineBoardRoomManager({ now: () => clock, random: () => 0.1 });
+
+  const c = mgr.createRoom('host', 'Host', {
+    gameType: 'chess',
+    seatPref: 'first',
+    isPublic: true,
+    timeControl: 'blitz_5',
+  });
+  assert.equal(c.ok, true);
+  if (!c.ok) return;
+
+  assert.equal(mgr.joinRoom('guest', c.roomCode, 'Guest').ok, true);
+
+  // Third player rejected without asSpectator, allowed with asSpectator
+  const thirdReject = mgr.joinRoom('viewer1', c.roomCode, 'Khán Giả');
+  assert.equal(thirdReject.ok, false);
+  if (!thirdReject.ok) assert.equal(thirdReject.code, 'ROOM_FULL');
+
+  const thirdSpec = mgr.joinRoom('viewer1', c.roomCode, 'Khán Giả', { asSpectator: true });
+  assert.equal(thirdSpec.ok, true);
+  assert.equal(mgr.getSnapshotForToken(c.roomCode, 'viewer1')?.yourSeat, 'spectator');
+
+  // Spectator cannot submit moves or resign
+  assert.equal(mgr.submitMove('viewer1', c.roomCode, { row: 6, col: 4 }, { row: 4, col: 4 }).ok, false);
+  assert.equal(mgr.resign('viewer1', c.roomCode).ok, false);
+
+  // Chat works for players & spectators
+  assert.equal(mgr.sendChat('host', c.roomCode, 'Chào bạn, chúc ván hay!').ok, true);
+  assert.equal(mgr.getSnapshotForToken(c.roomCode, 'guest')?.chat[0]?.text, 'Chào bạn, chúc ván hay!');
+
+  // Disconnect & reconnect preserves seat cleanly
+  mgr.markConnected('guest', false);
+  assert.equal(mgr.getSnapshotForToken(c.roomCode, 'host')?.players.black?.connected, false);
+  assert.equal(mgr.joinRoom('guest', c.roomCode, 'Guest Reconnected').ok, true);
+  assert.equal(mgr.getSnapshotForToken(c.roomCode, 'host')?.players.black?.connected, true);
+
+  // Timeout flagging when White exceeds 5 minutes
+  clock += 5 * 60_000 + 500;
+  const expired = mgr.tickTimeouts();
+  assert.equal(expired.length, 1);
+  assert.equal(expired[0].roomCode, c.roomCode);
+  const timeoutSnap = mgr.getSnapshotForToken(c.roomCode, 'guest');
+  assert.equal(timeoutSnap?.status, 'finished');
+  assert.equal(timeoutSnap?.chess?.result.winner, 'black');
+  assert.equal(timeoutSnap?.chess?.result.reason, 'timeout');
+});

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts';
+import { normalizeRoomCode } from '../utils/onlineBoardProtocol.ts';
 import { LazyLoadErrorBoundary } from './LazyLoadErrorBoundary.tsx';
 import { PwaInstallButton } from './PwaInstallControls.tsx';
 
@@ -136,20 +137,20 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
   {
     id: 'xiangqi',
     category: 'strategy',
-    title: 'Cờ Tướng AI',
+    title: 'Cờ Tướng Online & AI',
     shortTitle: 'Cờ Tướng',
-    subtitle: '2D Canvas · 10 Cấp Độ (Tân Binh → Kỳ Vương)',
-    badge: '10 Cấp',
+    subtitle: '2D Canvas · Đấu Online WebSocket, 2 Người Chơi & 10 Cấp AI (Tân Binh → Kỳ Vương)',
+    badge: 'Online · 10 Cấp AI',
     playable: true,
     gameKey: 'xiangqi',
   },
   {
     id: 'chess',
     category: 'strategy',
-    title: 'Cờ Vua AI',
+    title: 'Cờ Vua Online & AI',
     shortTitle: 'Cờ Vua',
-    subtitle: '2D Canvas · Chuẩn FIDE · 10 Cấp AI (Tân Binh → Kỳ Vương) & 2 Người Chơi',
-    badge: '10 Cấp · 2P',
+    subtitle: '2D Canvas · Chuẩn FIDE · Đấu Online WebSocket, 2 Người Chơi & 10 Cấp AI',
+    badge: 'Online · 10 Cấp AI',
     playable: true,
     gameKey: 'chess',
   },
@@ -395,6 +396,14 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
         return 'chess';
       }
       if (
+        playParam === 'xiangqi' ||
+        playParam === 'cotuong' ||
+        playParam === 'co-tuong' ||
+        playParam === 'co_tuong'
+      ) {
+        return 'xiangqi';
+      }
+      if (
         playParam === 'thanhminh' ||
         playParam === 'thanh-minh' ||
         playParam === 'thanh_minh' ||
@@ -433,6 +442,18 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
       }
     }
     return 'xiangqi';
+  });
+
+  const [initialOnlineRoom] = useState<{ game: GameId; roomCode: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const cleanCode = normalizeRoomCode(params.get('room') ?? '');
+    if (cleanCode.length < 4) return null;
+    const playParam = (params.get('play') ?? '').toLowerCase();
+    if (playParam === 'chess' || playParam === 'covua' || playParam === 'co-vua' || playParam === 'co_vua') {
+      return { game: 'chess', roomCode: cleanCode };
+    }
+    return { game: 'xiangqi', roomCode: cleanCode };
   });
 
   const [selectedCategory, setSelectedCategory] = useState<GameHubCategoryId>('all');
@@ -813,8 +834,24 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                   onToggleFullscreen={toggleFullscreen}
                 />
               )}
-              {activeGame === 'xiangqi' && <XiangqiGameSection theme={theme} onToggleTheme={onToggleTheme} />}
-              {activeGame === 'chess' && <ChessGameSection theme={theme} onToggleTheme={onToggleTheme} />}
+              {activeGame === 'xiangqi' && (
+                <XiangqiGameSection
+                  theme={theme}
+                  onToggleTheme={onToggleTheme}
+                  initialOnlineRoomCode={
+                    initialOnlineRoom?.game === 'xiangqi' ? initialOnlineRoom.roomCode : null
+                  }
+                />
+              )}
+              {activeGame === 'chess' && (
+                <ChessGameSection
+                  theme={theme}
+                  onToggleTheme={onToggleTheme}
+                  initialOnlineRoomCode={
+                    initialOnlineRoom?.game === 'chess' ? initialOnlineRoom.roomCode : null
+                  }
+                />
+              )}
               {activeGame === 'cat_finder' && (
                 <CatFinderGameSection
                   theme={theme}

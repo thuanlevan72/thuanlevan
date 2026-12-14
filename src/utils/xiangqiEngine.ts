@@ -4,6 +4,8 @@ export type XiangqiPieceType = 'K' | 'A' | 'E' | 'H' | 'R' | 'C' | 'P';
 
 export type XiangqiDifficulty = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
+export type XiangqiGameMode = 'ai' | 'pvp' | 'online';
+
 export type LegacyXiangqiDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface XiangqiLevelConfig {
@@ -207,7 +209,15 @@ export interface XiangqiMove {
 
 export interface XiangqiGameResult {
   status: 'ongoing' | 'red_win' | 'black_win' | 'draw';
-  reason: 'checkmate' | 'stalemate' | 'insufficient_material' | 'fifty_move_rule' | null;
+  reason:
+    | 'checkmate'
+    | 'stalemate'
+    | 'insufficient_material'
+    | 'fifty_move_rule'
+    | 'resign'
+    | 'agreement'
+    | 'timeout'
+    | null;
   winner: XiangqiSide | null;
 }
 

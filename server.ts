@@ -1,8 +1,18 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { GoogleGenAI, Type } from '@google/genai';
+import { WebSocket, WebSocketServer } from 'ws';
+import { OnlineBoardRoomManager } from './src/utils/onlineBoardRoomManager.ts';
+import {
+  BOARD_WS_PATH,
+  OnlineBoardGameType,
+  OnlineClientMessage,
+  OnlineServerMessage,
+} from './src/utils/onlineBoardProtocol.ts';
 import type { ChronosDatabase } from './src/utils/chronosTypes.ts';
 import { createInitialChronosDatabase } from './src/utils/chronosSeed.ts';
 import {
@@ -268,9 +278,23 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'ChronosFlow Server (Per-User Storage)',
+      service: 'ChronosFlow Server (Per-User Storage & Online Board Games)',
       usersDir: USERS_DIR,
+      wsPath: BOARD_WS_PATH,
       aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    });
+  });
+
+  const boardRooms = new OnlineBoardRoomManager();
+
+  app.get('/api/board-online/rooms', (req, res) => {
+    applyNoCacheHeaders(res);
+    const rawGame = req.query.gameType;
+    const gameType: OnlineBoardGameType | undefined =
+      rawGame === 'chess' || rawGame === 'xiangqi' ? rawGame : undefined;
+    res.json({
+      rooms: boardRooms.listPublicRooms(gameType),
+      serverNow: Date.now(),
     });
   });
 
@@ -557,8 +581,292 @@ self.addEventListener('activate', (event) => {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = http.createServer(app);
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: BOARD_WS_PATH,
+    maxPayload: 32 * 1024,
+  });
+
+  interface WsClientMeta {
+    token: string;
+    lobbyFilter?: OnlineBoardGameType;
+    isAlive: boolean;
+  }
+
+  const socketToClient = new Map<WebSocket, WsClientMeta>();
+  const tokenToSockets = new Map<string, Set<WebSocket>>();
+
+  const sendWs = (ws: WebSocket, msg: OnlineServerMessage): void => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  };
+
+  const sendToToken = (token: string, msg: OnlineServerMessage): void => {
+    const sockets = tokenToSockets.get(token);
+    if (!sockets) return;
+    const raw = JSON.stringify(msg);
+    for (const sock of sockets) {
+      if (sock.readyState === WebSocket.OPEN) {
+        sock.send(raw);
+      }
+    }
+  };
+
+  const broadcastRoom = (roomCode: string, tokens: string[]): void => {
+    for (const token of tokens) {
+      const snapshot = boardRooms.getSnapshotForToken(roomCode, token);
+      if (snapshot) {
+        sendToToken(token, { type: 'room_state', snapshot });
+      }
+    }
+  };
+
+  const broadcastLobby = (): void => {
+    for (const [sock, meta] of socketToClient.entries()) {
+      if (sock.readyState === WebSocket.OPEN) {
+        sendWs(sock, {
+          type: 'lobby_rooms',
+          rooms: boardRooms.listPublicRooms(meta.lobbyFilter),
+        });
+      }
+    }
+  };
+
+  const sanitizeClientToken = (raw: unknown): string => {
+    if (typeof raw === 'string') {
+      const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (cleaned.length >= 6 && cleaned.length <= 64) {
+        return cleaned;
+      }
+    }
+    return `pl-${crypto.randomBytes(8).toString('hex')}`;
+  };
+
+  const bindTokenToSocket = (ws: WebSocket, meta: WsClientMeta, newToken: string): void => {
+    if (meta.token && meta.token !== newToken) {
+      const prevSet = tokenToSockets.get(meta.token);
+      prevSet?.delete(ws);
+      if (prevSet && prevSet.size === 0) {
+        tokenToSockets.delete(meta.token);
+      }
+    }
+    meta.token = newToken;
+    let set = tokenToSockets.get(newToken);
+    if (!set) {
+      set = new Set();
+      tokenToSockets.set(newToken, set);
+    }
+    set.add(ws);
+  };
+
+  wss.on('connection', (ws) => {
+    const initialToken = `pl-${crypto.randomBytes(8).toString('hex')}`;
+    const meta: WsClientMeta = {
+      token: initialToken,
+      isAlive: true,
+    };
+    socketToClient.set(ws, meta);
+    bindTokenToSocket(ws, meta, initialToken);
+
+    ws.on('pong', () => {
+      meta.isAlive = true;
+    });
+
+    ws.on('message', (rawBuf) => {
+      let msg: OnlineClientMessage;
+      try {
+        msg = JSON.parse(rawBuf.toString('utf8')) as OnlineClientMessage;
+      } catch {
+        sendWs(ws, { type: 'error', code: 'BAD_JSON', message: 'Dữ liệu kết nối không hợp lệ.' });
+        return;
+      }
+      if (!msg || typeof msg.type !== 'string') return;
+
+      if (msg.type === 'ping') {
+        sendWs(ws, { type: 'pong', serverNow: Date.now() });
+        return;
+      }
+
+      if (msg.type === 'hello') {
+        const resolvedToken = sanitizeClientToken(msg.playerToken);
+        bindTokenToSocket(ws, meta, resolvedToken);
+        const reconnected = boardRooms.markConnected(resolvedToken, true);
+        if (reconnected) {
+          boardRooms.updatePlayerName(resolvedToken, msg.playerName);
+          broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+        }
+        const activeRoomCode = boardRooms.getPlayerRoomCode(resolvedToken);
+        sendWs(ws, {
+          type: 'welcome',
+          playerToken: resolvedToken,
+          serverNow: Date.now(),
+          activeRoomCode,
+        });
+        sendWs(ws, {
+          type: 'lobby_rooms',
+          rooms: boardRooms.listPublicRooms(meta.lobbyFilter),
+        });
+        if (activeRoomCode) {
+          const snap = boardRooms.getSnapshotForToken(activeRoomCode, resolvedToken);
+          if (snap) {
+            sendWs(ws, { type: 'room_state', snapshot: snap });
+          }
+        }
+        return;
+      }
+
+      if (msg.type === 'subscribe_lobby') {
+        meta.lobbyFilter =
+          msg.gameType === 'chess' || msg.gameType === 'xiangqi' ? msg.gameType : undefined;
+        sendWs(ws, {
+          type: 'lobby_rooms',
+          rooms: boardRooms.listPublicRooms(meta.lobbyFilter),
+        });
+        return;
+      }
+
+      const token = meta.token;
+      const handleRoomResult = (
+        res: ReturnType<OnlineBoardRoomManager['createRoom']>,
+        options?: { notifyLeftToken?: { token: string; roomCode: string } }
+      ) => {
+        if (!res.ok) {
+          sendWs(ws, { type: 'error', code: res.code, message: res.message });
+          return;
+        }
+        if (res.extraAffectedRooms) {
+          for (const extra of res.extraAffectedRooms) {
+            broadcastRoom(extra.roomCode, extra.affectedTokens);
+          }
+        }
+        if (options?.notifyLeftToken) {
+          sendToToken(options.notifyLeftToken.token, {
+            type: 'room_left',
+            roomCode: options.notifyLeftToken.roomCode,
+          });
+        }
+        broadcastRoom(res.roomCode, res.affectedTokens);
+        if (res.broadcastLobby) {
+          broadcastLobby();
+        }
+      };
+
+      switch (msg.type) {
+        case 'create_room': {
+          const res = boardRooms.createRoom(token, msg.playerName, {
+            gameType: msg.gameType,
+            seatPref: msg.seatPref,
+            isPublic: msg.isPublic,
+            timeControl: msg.timeControl,
+          });
+          handleRoomResult(res);
+          break;
+        }
+        case 'join_room': {
+          const res = boardRooms.joinRoom(token, msg.roomCode, msg.playerName, {
+            asSpectator: msg.asSpectator,
+            expectedGameType: msg.expectedGameType,
+          });
+          handleRoomResult(res);
+          break;
+        }
+        case 'quick_match': {
+          const res = boardRooms.quickMatch(token, msg.gameType, msg.playerName, msg.timeControl);
+          handleRoomResult(res);
+          break;
+        }
+        case 'leave_room': {
+          const prevCode = msg.roomCode || boardRooms.getPlayerRoomCode(token) || '';
+          const res = boardRooms.leaveRoom(token, prevCode);
+          handleRoomResult(res, {
+            notifyLeftToken: { token, roomCode: res.ok ? res.roomCode : prevCode },
+          });
+          break;
+        }
+        case 'make_move': {
+          const res = boardRooms.submitMove(token, msg.roomCode, msg.from, msg.to, msg.promotion);
+          handleRoomResult(res);
+          break;
+        }
+        case 'resign': {
+          const res = boardRooms.resign(token, msg.roomCode);
+          handleRoomResult(res);
+          break;
+        }
+        case 'offer_draw': {
+          const res = boardRooms.offerDraw(token, msg.roomCode);
+          handleRoomResult(res);
+          break;
+        }
+        case 'respond_draw': {
+          const res = boardRooms.respondDraw(token, msg.roomCode, Boolean(msg.accept));
+          handleRoomResult(res);
+          break;
+        }
+        case 'request_rematch': {
+          const res = boardRooms.requestRematch(token, msg.roomCode);
+          handleRoomResult(res);
+          break;
+        }
+        case 'send_chat': {
+          const res = boardRooms.sendChat(token, msg.roomCode, msg.text);
+          handleRoomResult(res);
+          break;
+        }
+      }
+    });
+
+    ws.on('close', () => {
+      socketToClient.delete(ws);
+      const set = tokenToSockets.get(meta.token);
+      if (set) {
+        set.delete(ws);
+        if (set.size === 0) {
+          tokenToSockets.delete(meta.token);
+          const updated = boardRooms.markConnected(meta.token, false);
+          if (updated) {
+            broadcastRoom(updated.roomCode, updated.affectedTokens);
+          }
+        }
+      }
+    });
+  });
+
+  const heartbeatTimer = setInterval(() => {
+    for (const [sock, meta] of socketToClient.entries()) {
+      if (!meta.isAlive) {
+        sock.terminate();
+        continue;
+      }
+      meta.isAlive = false;
+      sock.ping();
+    }
+  }, 25_000);
+  heartbeatTimer.unref();
+
+  const clockTimer = setInterval(() => {
+    const expiredRooms = boardRooms.tickTimeouts();
+    if (expiredRooms.length > 0) {
+      for (const item of expiredRooms) {
+        broadcastRoom(item.roomCode, item.affectedTokens);
+      }
+      broadcastLobby();
+    }
+  }, 1_000);
+  clockTimer.unref();
+
+  const cleanupTimer = setInterval(() => {
+    if (boardRooms.pruneExpiredRooms()) {
+      broadcastLobby();
+    }
+  }, 60_000);
+  cleanupTimer.unref();
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`[ChronosFlow] Server running on http://0.0.0.0:${PORT}`);
+    console.log(`[ChronosFlow] Online Board Games WS active on ${BOARD_WS_PATH}`);
     console.log(`[ChronosFlow] Per-User JSON DB Dir: ${USERS_DIR}`);
   });
 }
