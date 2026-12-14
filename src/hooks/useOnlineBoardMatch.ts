@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardCoord as ChessBoardCoord, ChessPromotionType } from '../utils/chessEngine.ts';
 import type { BoardCoord as XiangqiBoardCoord } from '../utils/xiangqiEngine.ts';
+import { CloudBoardRelay } from '../utils/cloudBoardRelay.ts';
 import {
   BOARD_WS_PATH,
   normalizeRoomCode,
@@ -51,7 +52,7 @@ function readStoredPlayerName(): string {
 }
 
 export type OnlineConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
-export type OnlineTransportKind = 'ws' | 'http' | null;
+export type OnlineTransportKind = 'ws' | 'http' | 'relay' | null;
 
 export interface UseOnlineBoardMatchOptions {
   gameType: OnlineBoardGameType;
@@ -94,6 +95,7 @@ export function useOnlineBoardMatch({
 
   const wsRef = useRef<WebSocket | null>(null);
   const sseRef = useRef<EventSource | null>(null);
+  const relayRef = useRef<CloudBoardRelay | null>(null);
   const transportKindRef = useRef<OnlineTransportKind>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const wsWatchdogTimerRef = useRef<number | null>(null);
@@ -112,8 +114,10 @@ export function useOnlineBoardMatch({
 
   const setPlayerName = useCallback((nextRaw: string) => {
     setPlayerNameState(nextRaw);
+    const sanitized = sanitizePlayerName(nextRaw);
+    relayRef.current?.updatePlayerName(sanitized);
     try {
-      window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, sanitizePlayerName(nextRaw));
+      window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, sanitized);
     } catch {
       // Ignore storage errors
     }
@@ -155,6 +159,7 @@ export function useOnlineBoardMatch({
           cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
+            Accept: 'application/json',
           },
           body: JSON.stringify({
             playerToken: playerTokenRef.current,
@@ -163,7 +168,8 @@ export function useOnlineBoardMatch({
             message: msg,
           }),
         });
-        if (!res.ok) {
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!res.ok || !contentType.includes('application/json')) {
           return false;
         }
         const data = (await res.json()) as HttpRpcResponse;
@@ -171,6 +177,8 @@ export function useOnlineBoardMatch({
           serverOffsetMsRef.current = data.serverNow - Date.now();
         }
         persistToken(data.playerToken);
+        setConnectionStatus('connected');
+        setErrorMessage((prev) => (prev && prev.includes('máy chủ') ? null : prev));
 
         if (Array.isArray(data.lobbyRooms)) {
           setLobbyRooms(data.lobbyRooms.filter((r) => r.gameType === gameType));
@@ -215,6 +223,10 @@ export function useOnlineBoardMatch({
         void postHttpRpc(msg);
         return;
       }
+      if (transportKindRef.current === 'relay' && relayRef.current) {
+        relayRef.current.send(msg);
+        return;
+      }
       pendingMessagesRef.current.push(msg);
     },
     [postHttpRpc]
@@ -236,6 +248,10 @@ export function useOnlineBoardMatch({
       if (sseRef.current) {
         sseRef.current.close();
         sseRef.current = null;
+      }
+      if (relayRef.current) {
+        relayRef.current.destroy();
+        relayRef.current = null;
       }
       transportKindRef.current = null;
       setTransportKind(null);
@@ -343,20 +359,25 @@ export function useOnlineBoardMatch({
           const res = await fetch(`/api/board-online/state?${qs.toString()}`, {
             credentials: 'same-origin',
             cache: 'no-store',
+            headers: {
+              Accept: 'application/json',
+            },
           });
-          if (!res.ok) {
+          const contentType = res.headers.get('content-type') ?? '';
+          if (!res.ok || !contentType.includes('application/json')) {
             throw new Error(`HTTP ${res.status}`);
           }
           const data = (await res.json()) as HttpStateResponse;
-          if (disposed) return false;
+          if (disposed || typeof data?.serverNow !== 'number') return false;
 
           serverOffsetMsRef.current = data.serverNow - Date.now();
           persistToken(data.playerToken);
-          setLobbyRooms(data.lobbyRooms.filter((r) => r.gameType === gameType));
+          setLobbyRooms((data.lobbyRooms ?? []).filter((r) => r.gameType === gameType));
           if (data.snapshot && data.snapshot.gameType === gameType) {
             setRoomSnapshot(data.snapshot);
           }
           setConnectionStatus('connected');
+          setErrorMessage((prev) => (prev && prev.includes('máy chủ') ? null : prev));
 
           if (isInitial) {
             const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
@@ -394,14 +415,14 @@ export function useOnlineBoardMatch({
         reconnectAttemptRef.current += 1;
         if (attempt >= 3) {
           setConnectionStatus('error');
-          setErrorMessage('Không thể kết nối máy chủ phòng cờ. Vui lòng thử lại.');
+          setErrorMessage('Không thể kết nối máy chủ phòng cờ. Đang thử lại tự động...');
         } else {
           setConnectionStatus('reconnecting');
-          const delay = Math.min(5000, 900 * Math.pow(1.6, attempt));
-          reconnectTimerRef.current = window.setTimeout(() => {
-            void startHttpTransport();
-          }, delay);
         }
+        const delay = attempt >= 3 ? 5000 : Math.min(4500, 800 * Math.pow(1.6, attempt));
+        reconnectTimerRef.current = window.setTimeout(() => {
+          void startHttpTransport();
+        }, delay);
         return;
       }
 
@@ -553,22 +574,124 @@ export function useOnlineBoardMatch({
           wsRef.current = null;
         }
         if (disposed || switchedToHttp) return;
-        if (!wsOpenedWelcome) {
+        if (!wsOpenedWelcome || reconnectAttemptRef.current >= 1) {
           fallbackToHttp();
           return;
         }
         const attempt = reconnectAttemptRef.current;
         reconnectAttemptRef.current += 1;
-        const delay = Math.min(6000, 700 * Math.pow(1.6, attempt));
+        const delay = Math.min(3500, 700 * Math.pow(1.6, attempt));
         setConnectionStatus('reconnecting');
         reconnectTimerRef.current = window.setTimeout(connectWebSocket, delay);
       };
     };
 
-    connectWebSocket();
+    const startRelayTransport = () => {
+      if (disposed) return;
+      clearTimers();
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // Ignore close errors
+        }
+        wsRef.current = null;
+      }
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+      if (relayRef.current) {
+        relayRef.current.destroy();
+        relayRef.current = null;
+      }
+
+      transportKindRef.current = 'relay';
+      setTransportKind('relay');
+
+      const relay = new CloudBoardRelay({
+        playerToken: playerTokenRef.current,
+        playerName: sanitizePlayerName(playerNameRef.current),
+        gameType,
+        onStatusChange: (status) => {
+          if (disposed) return;
+          setConnectionStatus(status);
+          if (status === 'connected') {
+            setErrorMessage((prev) => (prev && prev.includes('máy chủ') ? null : prev));
+          }
+        },
+        onServerMessage: (parsed) => {
+          handleServerMessage(parsed, (reply) => {
+            relay.send(reply);
+          });
+        },
+      });
+      relayRef.current = relay;
+      relay.start();
+    };
+
+    const probeBackendAndConnect = async () => {
+      if (disposed) return;
+      setConnectionStatus((prev) => (prev === 'idle' ? 'connecting' : 'reconnecting'));
+
+      // Probe same-origin JSON API first so static hosts (e.g. Vercel SPA rewrites)
+      // switch cleanly to CloudBoardRelay without logging bogus WebSocket 200 errors.
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const probeTimeout = window.setTimeout(() => controller?.abort(), 2500);
+      try {
+        const qs = new URLSearchParams({
+          playerToken: playerTokenRef.current,
+          playerName: sanitizePlayerName(playerNameRef.current),
+          gameType,
+        });
+        const res = await fetch(`/api/board-online/state?${qs.toString()}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller?.signal,
+          headers: { Accept: 'application/json' },
+        });
+        window.clearTimeout(probeTimeout);
+        if (disposed) return;
+
+        const contentType = res.headers.get('content-type') ?? '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = (await res.json()) as HttpStateResponse;
+          if (typeof data?.serverNow === 'number') {
+            serverOffsetMsRef.current = data.serverNow - Date.now();
+            persistToken(data.playerToken);
+            setLobbyRooms((data.lobbyRooms ?? []).filter((r) => r.gameType === gameType));
+            if (data.snapshot && data.snapshot.gameType === gameType) {
+              setRoomSnapshot(data.snapshot);
+            }
+            connectWebSocket();
+            return;
+          }
+        }
+
+        // Non-JSON (e.g., text/html SPA fallback on Vercel) or 404/405/501 -> static host detected
+        if (!contentType.includes('application/json') || res.status === 404 || res.status === 405 || res.status === 501) {
+          startRelayTransport();
+          return;
+        }
+      } catch {
+        window.clearTimeout(probeTimeout);
+        if (disposed) return;
+      }
+
+      // Transient network error on same origin: still try WS -> HTTP fallback loop
+      connectWebSocket();
+    };
+
+    const handlePageUnload = () => {
+      relayRef.current?.destroy();
+    };
+    window.addEventListener('pagehide', handlePageUnload);
+
+    void probeBackendAndConnect();
 
     return () => {
       disposed = true;
+      window.removeEventListener('pagehide', handlePageUnload);
       clearTimers();
       if (wsRef.current) {
         wsRef.current.close();
@@ -577,6 +700,10 @@ export function useOnlineBoardMatch({
       if (sseRef.current) {
         sseRef.current.close();
         sseRef.current = null;
+      }
+      if (relayRef.current) {
+        relayRef.current.destroy();
+        relayRef.current = null;
       }
       transportKindRef.current = null;
     };

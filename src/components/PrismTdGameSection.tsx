@@ -149,6 +149,18 @@ import {
 } from '../utils/prismTdSound.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { PwaInstallButton } from './PwaInstallControls.tsx';
+import {
+  getPixelFxMeta,
+  PIXEL_FX_PACK_LABELS,
+  PixelFxCanvasEngine,
+  PixelFxPackPreset,
+  pickTdMilestoneFx,
+  pickTdOverheatFx,
+  pickTdTowerFx,
+} from '../utils/pixelFxCanvasEngine.ts';
+
+type TdFxMode = PixelFxPackPreset | 'off';
+const TD_FX_MODES: readonly TdFxMode[] = ['all', 'elemental', 'combat', 'arcane_holy', 'scifi_void', 'off'];
 
 type GameState = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -312,6 +324,7 @@ export function PrismTdGameSection({
   const [selectedVariant, setSelectedVariant] = useState<GunVariant>('alpha');
   const [selectedGunId, setSelectedGunId] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [fxMode, setFxMode] = useState<TdFxMode>('all');
   const [statusNotice, setStatusNotice] = useState<string>('');
   const [arsenalFilter, setArsenalFilter] = useState<GunArsenalFilter>('all');
   const [sidebarTab, setSidebarTab] = useState<'arsenal' | 'inspector'>('arsenal');
@@ -347,6 +360,54 @@ export function PrismTdGameSection({
   useEffect(() => {
     isCompactViewportRef.current = isCompactTheater || isPortraitMobile;
   }, [isCompactTheater, isPortraitMobile]);
+
+  const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
+  if (!pixelFxEngineRef.current) {
+    pixelFxEngineRef.current = new PixelFxCanvasEngine({ maxConcurrent: 16 });
+  }
+  const fxModeRef = useRef<TdFxMode>(fxMode);
+  fxModeRef.current = fxMode;
+  const fxSeqRef = useRef<number>(1);
+
+  const spawnTdPixelFx = useCallback(
+    (
+      effectId: string,
+      x: number,
+      y: number,
+      opts?: {
+        desiredPx?: number;
+        alpha?: number;
+        playbackRate?: number;
+        priority?: number;
+        autoStopAfter?: number;
+        angle?: number;
+      }
+    ) => {
+      const mode = fxModeRef.current;
+      const engine = pixelFxEngineRef.current;
+      if (mode === 'off' || !engine) return;
+      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      const meta = getPixelFxMeta(effectId);
+      const [fw, fh] = meta?.size ?? [128, 128];
+      const desiredPx = opts?.desiredPx ?? 88;
+      const scale = Math.max(0.35, Math.min(2.2, desiredPx / Math.max(48, Math.max(fw, fh))));
+      fxSeqRef.current += 1;
+      engine.spawn(effectId, {
+        x,
+        y,
+        scale,
+        alpha: opts?.alpha ?? 0.92,
+        playbackRate: opts?.playbackRate ?? 1.45,
+        priority: opts?.priority ?? 1,
+        autoStopAfter: opts?.autoStopAfter ?? 1.0,
+        angle: opts?.angle ?? 0,
+        seed: fxSeqRef.current * 29 + Math.round(x + y),
+      });
+    },
+    []
+  );
 
   const filteredArsenalGuns = useMemo(
     () => filterArsenalGuns(availableGuns, arsenalFilter),
@@ -828,6 +889,7 @@ export function PrismTdGameSection({
       s.shockwaves = [];
       s.outcome = null;
       for (const p of s.particles) p.active = false;
+      pixelFxEngineRef.current?.clear();
 
       setSelectedMapIndex(mapIdx);
       setDifficulty(diff);
@@ -920,9 +982,18 @@ export function PrismTdGameSection({
         ? `Gọi sớm Đợt ${waveLabel} (+${earlyBonus}⚡)${surgeSuffix}`
         : `Đợt ${waveLabel} (${GAME_MODE_CONFIGS[s.gameMode].label} · ${DIFFICULTY_CONFIGS[s.difficulty].label})${surgeSuffix}`
     );
+    const startTile = s.map.path[0];
+    if (startTile) {
+      const startPt = gridToWorldCenter(startTile.col, startTile.row);
+      spawnTdPixelFx(pickTdMilestoneFx('wave_start', nextWave), startPt.x, startPt.y, {
+        desiredPx: 112,
+        priority: 3,
+        autoStopAfter: 1.15,
+      });
+    }
     playSynthFx('wave', soundEnabled, audioCtxRef);
     syncHudFromSim();
-  }, [gameState, soundEnabled, syncHudFromSim]);
+  }, [gameState, soundEnabled, spawnTdPixelFx, syncHudFromSim]);
 
   const activateOverdrive = useCallback(() => {
     const s = simRef.current;
@@ -981,6 +1052,11 @@ export function PrismTdGameSection({
       });
       emitParticles(pt.x, pt.y, '#FDE047', 16, 175, 1.3);
     }
+    spawnTdPixelFx(pickTdOverheatFx('overdrive_apex', s.wave + 1), corePt.x, corePt.y, {
+      desiredPx: 152,
+      priority: 3,
+      autoStopAfter: 1.4,
+    });
 
     const liveTargets = s.enemies
       .filter((en) => en.hp > 0 && en.koTimer <= 0)
@@ -1040,7 +1116,7 @@ export function PrismTdGameSection({
     );
     playSynthFx('overdrive', soundEnabled, audioCtxRef);
     triggerTactilePulse('overdrive');
-  }, [gameState, recomputeFirepower, syncHudFromSim, soundEnabled, emitParticles, pushCombatText, triggerTactilePulse]);
+  }, [gameState, recomputeFirepower, syncHudFromSim, soundEnabled, emitParticles, pushCombatText, spawnTdPixelFx, triggerTactilePulse]);
 
   const cycleSelectedPriority = useCallback(() => {
     if (!selectedGunId || (gameState !== 'playing' && gameState !== 'paused')) return;
@@ -1127,6 +1203,11 @@ export function PrismTdGameSection({
       1.25
     );
     if (gameState === 'paused') requestCanvasRedraw();
+    spawnTdPixelFx(pickTdMilestoneFx('upgrade', target.level + target.col), pt.x, pt.y, {
+      desiredPx: target.level === MAX_GUN_LEVEL ? 118 : 90,
+      priority: 3,
+      autoStopAfter: 1.05,
+    });
     playSynthFx('upgrade', soundEnabled, audioCtxRef);
     triggerTactilePulse('upgrade');
 
@@ -1138,7 +1219,7 @@ export function PrismTdGameSection({
     } else {
       setStatusNotice(`Đã nâng ${spec.shortName} lên Lv${target.level}/${MAX_GUN_LEVEL} (×1.8 DMG)!`);
     }
-  }, [selectedGunId, gameState, recomputeFirepower, syncHudFromSim, requestCanvasRedraw, emitParticles, pushCombatText, soundEnabled, triggerTactilePulse]);
+  }, [selectedGunId, gameState, recomputeFirepower, syncHudFromSim, requestCanvasRedraw, emitParticles, pushCombatText, soundEnabled, spawnTdPixelFx, triggerTactilePulse]);
 
   const sellSelectedGun = useCallback(() => {
     if (!selectedGunId || (gameState !== 'playing' && gameState !== 'paused')) return;
@@ -1161,10 +1242,15 @@ export function PrismTdGameSection({
     const pt = gridToWorldCenter(target.col, target.row);
     emitParticles(pt.x, pt.y, '#94A3B8', 12, 85);
     if (gameState === 'paused') requestCanvasRedraw();
+    spawnTdPixelFx(pickTdMilestoneFx('sell', target.col + target.row), pt.x, pt.y, {
+      desiredPx: 82,
+      priority: 2,
+      autoStopAfter: 0.9,
+    });
     playSynthFx('sell', soundEnabled, audioCtxRef);
     triggerTactilePulse('sell');
     setStatusNotice(`Đã thu hồi trụ súng (+${refund}⚡).`);
-  }, [selectedGunId, gameState, recomputeFirepower, syncHudFromSim, requestCanvasRedraw, emitParticles, soundEnabled, triggerTactilePulse]);
+  }, [selectedGunId, gameState, recomputeFirepower, syncHudFromSim, requestCanvasRedraw, emitParticles, soundEnabled, spawnTdPixelFx, triggerTactilePulse]);
 
   const screenToWorld = useCallback((clientX: number, clientY: number): { x: number; y: number } | null => {
     const canvas = canvasRef.current;
@@ -1296,6 +1382,19 @@ export function PrismTdGameSection({
         pushCombatText(pt.x, pt.y - 12, `🛡️ +${placedShieldGrant} KHIÊN LÕI!`, '#38BDF8', 1.1);
       }
       if (gameState === 'paused') requestCanvasRedraw();
+      spawnTdPixelFx(pickTdMilestoneFx('build', col + row), pt.x, pt.y, {
+        desiredPx: 92,
+        priority: 3,
+        autoStopAfter: 0.95,
+      });
+      if (fxModeRef.current !== 'off') {
+        spawnTdPixelFx(pickTdTowerFx(toolType, col * 7 + row, fxModeRef.current), pt.x, pt.y, {
+          desiredPx: 76,
+          alpha: 0.85,
+          priority: 2,
+          autoStopAfter: 0.85,
+        });
+      }
       playSynthFx('place', soundEnabled, audioCtxRef);
       triggerTactilePulse('place');
       setStatusNotice(
@@ -1315,6 +1414,7 @@ export function PrismTdGameSection({
       emitParticles,
       pushCombatText,
       requestCanvasRedraw,
+      spawnTdPixelFx,
       triggerTactilePulse,
     ]
   );
@@ -1928,6 +2028,31 @@ export function PrismTdGameSection({
         en.kind === 'super_boss' ? 230 : en.kind === 'boss' ? 200 : 135,
         en.kind === 'super_boss' ? 1.7 : en.kind === 'boss' ? 1.5 : 1.05
       );
+      if (isBossTier) {
+        spawnTdPixelFx(pickTdMilestoneFx('enemy_death_boss', en.id), en.x, en.y, {
+          desiredPx: en.kind === 'super_boss' ? 156 : 132,
+          priority: 3,
+          autoStopAfter: 1.35,
+        });
+      } else if (
+        en.isElite ||
+        en.kind === 'armored' ||
+        en.kind === 'juggernaut' ||
+        en.kind === 'shieldbearer'
+      ) {
+        spawnTdPixelFx(pickTdMilestoneFx('enemy_death_heavy', en.id), en.x, en.y, {
+          desiredPx: 88,
+          priority: 2,
+          autoStopAfter: 0.9,
+        });
+      } else if (s.speedMult < 3 || en.id % 2 === 0) {
+        spawnTdPixelFx(pickTdMilestoneFx('enemy_death_normal', en.id), en.x, en.y, {
+          desiredPx: 66,
+          alpha: 0.85,
+          priority: 1,
+          autoStopAfter: 0.75,
+        });
+      }
 
       // Splitter splits into 2-3 fast mini cyber-drones strictly inside corridor bounds!
       if (en.kind === 'splitter' && en.radius >= 14) {
@@ -2126,18 +2251,29 @@ export function PrismTdGameSection({
           s.waveElapsed += simDt;
           while (s.spawnQueue.length > 0 && s.spawnQueue[0].delaySec <= s.waveElapsed) {
             const item = s.spawnQueue.shift()!;
-            s.enemies.push(
-              createEnemyForWave(
-                s.nextEnemyId++,
-                item.kind,
-                s.wave,
-                s.map,
-                item.isElite,
-                s.difficulty,
-                s.gameMode,
-                s.totalWaves
-              )
+            const spawnedEnemy = createEnemyForWave(
+              s.nextEnemyId++,
+              item.kind,
+              s.wave,
+              s.map,
+              item.isElite,
+              s.difficulty,
+              s.gameMode,
+              s.totalWaves
             );
+            s.enemies.push(spawnedEnemy);
+            if (item.kind === 'boss' || item.kind === 'super_boss') {
+              spawnTdPixelFx(
+                pickTdMilestoneFx('boss_spawn', spawnedEnemy.id),
+                spawnedEnemy.x,
+                spawnedEnemy.y,
+                {
+                  desiredPx: 138,
+                  priority: 3,
+                  autoStopAfter: 1.35,
+                }
+              );
+            }
           }
         }
 
@@ -2296,6 +2432,13 @@ export function PrismTdGameSection({
           const odSkillDur = overdriveSkillMult;
           pushCombatText(origin.x, origin.y - 18, `⚡ ${oh.name}!`, oh.color, 1.06);
           playOverheatSkillSfx(oh.key, gun.type, soundEnabled, audioCtxRef);
+          const ohFxPos = target ? { x: target.x, y: target.y } : origin;
+          spawnTdPixelFx(pickTdOverheatFx(oh.key, gun.level + s.wave), ohFxPos.x, ohFxPos.y, {
+            desiredPx: 122,
+            priority: 3,
+            autoStopAfter: 1.25,
+            angle: gun.aimAngle,
+          });
 
           if (gun.type === 'gatling') {
             const fanCount = s.overdriveTimer > 0 ? 11 : 7;
@@ -3705,6 +3848,28 @@ export function PrismTdGameSection({
               gun.heat = 0;
               gun.overheatTimer = 3.5;
               triggerGunOverheatSkill(gun, origin, profile, shotDmg, target);
+            }
+          }
+
+          if (fxModeRef.current !== 'off') {
+            const curActive = pixelFxEngineRef.current?.activeCount() ?? 0;
+            const shotRate = profile.cooldownSec >= 0.45 ? 0.85 : 0.28;
+            if (curActive < 13 && Math.random() < shotRate) {
+              const fxTargetX = isSupportGun ? origin.x : target.x;
+              const fxTargetY = isSupportGun ? origin.y : target.y;
+              spawnTdPixelFx(
+                pickTdTowerFx(gun.type, gun.level * 13 + s.nextProjId, fxModeRef.current),
+                fxTargetX,
+                fxTargetY,
+                {
+                  desiredPx: Math.min(108, 62 + gun.level * 6),
+                  alpha: 0.82,
+                  playbackRate: 1.55,
+                  priority: 1,
+                  autoStopAfter: 0.82,
+                  angle: gun.aimAngle,
+                }
+              );
             }
           }
 
@@ -6365,6 +6530,11 @@ export function PrismTdGameSection({
             if (shieldResult.coreLoss > 0) {
               s.shakeTrauma = Math.min(1, s.shakeTrauma + 0.55);
               emitParticles(corePt.x, corePt.y, '#F43F5E', 18, 145, 1.2);
+              spawnTdPixelFx(pickTdMilestoneFx('fortress_hit', s.wave + s.coreHp), corePt.x, corePt.y, {
+                desiredPx: 112,
+                priority: 3,
+                autoStopAfter: 1.05,
+              });
               playSynthFx('hurt', soundEnabled, audioCtxRef);
             } else {
               playSynthFx('variant', soundEnabled, audioCtxRef);
@@ -7081,6 +7251,7 @@ export function PrismTdGameSection({
           qa.alpha -= fxDt * 4.2;
           return qa.alpha > 0.04;
         });
+        pixelFxEngineRef.current?.update(fxDt);
 
         // 6. Wave Clear / Victory / Defeat Check
         if (s.waveActive && s.spawnQueue.length === 0 && s.enemies.length === 0 && s.coreHp > 0) {
@@ -7090,6 +7261,24 @@ export function PrismTdGameSection({
           const waveBonus = computeWaveClearBonus(s.wave, s.difficulty, s.gameMode);
           s.energy += waveBonus;
           s.score += Math.round(s.wave * 240 * diffCfg.scoreMult * modeCfg.scoreMult);
+
+          const clearCoreTile = s.map.path[s.map.path.length - 1];
+          if (clearCoreTile) {
+            const clearCorePt = gridToWorldCenter(clearCoreTile.col, clearCoreTile.row);
+            spawnTdPixelFx(
+              pickTdMilestoneFx(
+                s.gameMode !== 'endless' && s.wave >= s.totalWaves ? 'victory' : 'wave_clear',
+                s.wave
+              ),
+              clearCorePt.x,
+              clearCorePt.y,
+              {
+                desiredPx: 136,
+                priority: 3,
+                autoStopAfter: 1.5,
+              }
+            );
+          }
 
           if (s.gameMode !== 'endless' && s.wave >= s.totalWaves) {
             s.outcome = 'victory';
@@ -7323,6 +7512,7 @@ export function PrismTdGameSection({
             s.animTime,
             areaAlpha
           );
+          pixelFxEngineRef.current?.render(ctx);
 
           // 6. Shockwaves (capped & crisp hairline pulse so road & enemies remain readable)
           for (const sw of s.shockwaves.slice(-clutterBudget.maxShockwaves)) {
@@ -8252,6 +8442,44 @@ export function PrismTdGameSection({
               >
                 <FastForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{hud.speedMult}×</span>
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  const idx = TD_FX_MODES.indexOf(fxMode);
+                  const next = TD_FX_MODES[(idx + 1) % TD_FX_MODES.length];
+                  setFxMode(next);
+                  fxModeRef.current = next;
+                  if (next === 'off') {
+                    pixelFxEngineRef.current?.clear();
+                  } else {
+                    const s = simRef.current;
+                    const coreTile = s.map.path[s.map.path.length - 1];
+                    if (coreTile) {
+                      const pt = gridToWorldCenter(coreTile.col, coreTile.row);
+                      spawnTdPixelFx(pickTdTowerFx(s.selectedTool, idx + 1, next), pt.x, pt.y, {
+                        desiredPx: 112,
+                        priority: 3,
+                        autoStopAfter: 1.0,
+                      });
+                    }
+                  }
+                }}
+                aria-label={`Đổi gói hiệu ứng PixelFX: ${fxMode === 'off' ? 'Tắt' : PIXEL_FX_PACK_LABELS[fxMode]}`}
+                title="Đổi bộ 246 hiệu ứng PixelFX"
+                className={`min-h-[40px] px-2 sm:px-2.5 rounded-lg border text-[11px] font-mono font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                  fxMode === 'off'
+                    ? 'border-slate-700 bg-slate-900 text-slate-400'
+                    : 'border-amber-400/60 bg-amber-500/15 text-amber-300 hover:border-amber-300'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {fxMode === 'off' ? 'FX: Tắt' : PIXEL_FX_PACK_LABELS[fxMode]}
+                </span>
               </button>
 
               <button

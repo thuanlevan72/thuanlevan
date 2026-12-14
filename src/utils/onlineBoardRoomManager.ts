@@ -1,10 +1,10 @@
 import {
-  BoardCoord as ChessBoardCoord,
-  ChessGameResult,
-  ChessMove,
-  ChessPosition,
-  ChessPromotionType,
-  ChessSide,
+  type BoardCoord as ChessBoardCoord,
+  type ChessGameResult,
+  type ChessMove,
+  type ChessPosition,
+  type ChessPromotionType,
+  type ChessSide,
   createInitialPosition,
   evaluateGameResult as evaluateChessResult,
   executeMove as executeChessMove,
@@ -12,29 +12,29 @@ import {
   getPositionRepetitionKey,
 } from './chessEngine.ts';
 import {
-  BoardCoord as XiangqiBoardCoord,
+  type BoardCoord as XiangqiBoardCoord,
   createInitialBoard,
   evaluateGameResult as evaluateXiangqiResult,
   executeMove as executeXiangqiMove,
   getOppositeSide as getOppositeXiangqiSide,
-  XiangqiBoard,
-  XiangqiGameResult,
-  XiangqiMove,
-  XiangqiSide,
+  type XiangqiBoard,
+  type XiangqiGameResult,
+  type XiangqiMove,
+  type XiangqiSide,
 } from './xiangqiEngine.ts';
 import {
   getSeatsForGame,
   getTimeControlConfig,
   normalizeRoomCode,
-  OnlineBoardGameType,
-  OnlineBoardSeat,
-  OnlineChatMessage,
-  OnlinePlayerPublic,
-  OnlineRoomSnapshot,
-  OnlineRoomStatus,
-  OnlineRoomSummary,
-  OnlineSeatPreference,
-  OnlineTimeControlId,
+  type OnlineBoardGameType,
+  type OnlineBoardSeat,
+  type OnlineChatMessage,
+  type OnlinePlayerPublic,
+  type OnlineRoomSnapshot,
+  type OnlineRoomStatus,
+  type OnlineRoomSummary,
+  type OnlineSeatPreference,
+  type OnlineTimeControlId,
   sanitizeChatText,
   sanitizePlayerName,
 } from './onlineBoardProtocol.ts';
@@ -302,6 +302,57 @@ export class OnlineBoardRoomManager {
             result: { ...room.xiangqi.result },
           }
         : undefined,
+    };
+  }
+
+  exportRelayRoomState(roomCode: string): {
+    roomCode: string;
+    hostToken: string;
+    seatTokens: Record<string, string | null>;
+    spectatorTokens: string[];
+    snapshot: OnlineRoomSnapshot;
+    lobbySummary: OnlineRoomSummary | null;
+    heartbeatAt: number;
+  } | null {
+    const room = this.rooms.get(normalizeRoomCode(roomCode));
+    if (!room) return null;
+    const snapshot = this.getSnapshotForToken(room.roomCode, room.hostToken);
+    if (!snapshot) return null;
+
+    const [firstSeat, secondSeat] = getSeatsForGame(room.gameType);
+    const p1 = room.seats[firstSeat];
+    const p2 = room.seats[secondSeat];
+    const seatTokens: Record<string, string | null> = {
+      [firstSeat]: p1?.token ?? null,
+      [secondSeat]: p2?.token ?? null,
+    };
+
+    const playerCount = (p1 && !p1.left ? 1 : 0) + (p2 && !p2.left ? 1 : 0);
+    const openSeat: OnlineBoardSeat | null = !p1 ? firstSeat : !p2 ? secondSeat : null;
+    const lobbySummary: OnlineRoomSummary | null =
+      room.isPublic && room.status !== 'finished' && playerCount > 0
+        ? {
+            roomCode: room.roomCode,
+            gameType: room.gameType,
+            hostName: room.hostName,
+            status: room.status,
+            isPublic: room.isPublic,
+            timeControl: room.timeControl,
+            playerCount,
+            spectatorCount: room.spectators.size,
+            openSeat,
+            createdAt: room.createdAt,
+          }
+        : null;
+
+    return {
+      roomCode: room.roomCode,
+      hostToken: room.hostToken,
+      seatTokens,
+      spectatorTokens: Array.from(room.spectators.keys()),
+      snapshot,
+      lobbySummary,
+      heartbeatAt: this.nowFn(),
     };
   }
 

@@ -58,6 +58,7 @@ const PIANO_SEED_KEY = 'lyric-groove-grand-piano-seed-v2';
 const THANG_TU_SEED_KEY = 'lyric-groove-thang-tu-seed-v4';
 const DI_VANG_SEED_KEY = 'lyric-groove-di-vang-nhat-nhoa-seed-v3';
 const PHIA_SAU_SEED_KEY = 'lyric-groove-phia-sau-seed-v1';
+const HAI_TRINH_SEED_KEY = 'lyric-groove-hai-trinh-tan-vo-seed-v1';
 const REMOVED_TRACKS_CLEANUP_KEY = 'lyric-groove-removed-tracks-v1';
 const REMOVED_DRAFT_IDS = ['draft-khach-vang-lai', 'draft-khoang-cach-hai-ta-am'];
 
@@ -167,6 +168,13 @@ function ensureStarterSeedsOnce(existing: SketchpadDraft[]): {
     if (!phiaSauSeeded && phiaSauStarter) {
       localStorage.setItem(PHIA_SAU_SEED_KEY, '1');
       result = upsertStarterDraft(result, phiaSauStarter, newlyAdded);
+    }
+
+    const haiTrinhSeeded = localStorage.getItem(HAI_TRINH_SEED_KEY);
+    const haiTrinhStarter = starters.find((d) => d.id === 'draft-hai-trinh-tan-vo');
+    if (!haiTrinhSeeded && haiTrinhStarter) {
+      localStorage.setItem(HAI_TRINH_SEED_KEY, '1');
+      result = upsertStarterDraft(result, haiTrinhStarter, newlyAdded);
     }
 
     const lofiStarter = starters.find((d) => d.id === 'draft-mua-ban-cong');

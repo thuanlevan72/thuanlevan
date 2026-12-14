@@ -55,6 +55,17 @@ import {
   XiangqiShockwave,
   XiangqiSlideAnim,
 } from '../utils/xiangqiCanvasRenderer.ts';
+import {
+  BoardFxEventKind,
+  getPixelFxMeta,
+  PIXEL_FX_PACK_LABELS,
+  PixelFxCanvasEngine,
+  PixelFxPackPreset,
+  pickBoardPixelFx,
+} from '../utils/pixelFxCanvasEngine.ts';
+
+type BoardFxMode = PixelFxPackPreset | 'off';
+const BOARD_FX_MODES: readonly BoardFxMode[] = ['all', 'elemental', 'combat', 'arcane_holy', 'scifi_void', 'off'];
 
 type GameState = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -158,6 +169,7 @@ export function XiangqiGameSection({
   const [manualFlip, setManualFlip] = useState<boolean>(false);
   const [boardTheme, setBoardTheme] = useState<XiangqiBoardThemeId>('wood');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [fxMode, setFxMode] = useState<BoardFxMode>('all');
 
   const [board, setBoard] = useState<XiangqiBoard>(() => createInitialBoard());
   const [sideToMove, setSideToMove] = useState<XiangqiSide>('red');
@@ -220,6 +232,13 @@ export function XiangqiGameSection({
     }))
   );
   const shockwavesRef = useRef<XiangqiShockwave[]>([]);
+  const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
+  if (!pixelFxEngineRef.current) {
+    pixelFxEngineRef.current = new PixelFxCanvasEngine({ maxConcurrent: 10 });
+  }
+  const fxModeRef = useRef<BoardFxMode>(fxMode);
+  fxModeRef.current = fxMode;
+  const fxSeqRef = useRef<number>(1);
   const animTimeRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
@@ -414,6 +433,70 @@ export function XiangqiGameSection({
     [boardToCanvasPoint]
   );
 
+  const spawnBoardPixelFx = useCallback(
+    (coord: BoardCoord, kind: BoardFxEventKind, spanMult = 1.65, alpha = 0.94, playbackRate = 1.38) => {
+      const mode = fxModeRef.current;
+      const engine = pixelFxEngineRef.current;
+      if (mode === 'off' || !engine) return;
+      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      fxSeqRef.current += 1;
+      const seed = fxSeqRef.current * 19 + coord.row * 31 + coord.col * 13;
+      const effectId = pickBoardPixelFx(kind, seed, mode);
+      const meta = getPixelFxMeta(effectId);
+      const [fw, fh] = meta?.size ?? [128, 128];
+      const pt = boardToCanvasPoint(coord);
+      const desiredSpan = metricsRef.current.cellSize * spanMult;
+      const scale = Math.max(0.45, Math.min(1.9, desiredSpan / Math.max(48, Math.max(fw, fh))));
+      engine.spawn(effectId, {
+        x: pt.x,
+        y: pt.y,
+        scale,
+        alpha,
+        playbackRate,
+        priority: kind === 'victory' || kind === 'check' ? 3 : kind.startsWith('capture') ? 2 : 1,
+        autoStopAfter: kind === 'victory' || kind === 'draw' ? 1.8 : 1.05,
+        seed,
+      });
+    },
+    [boardToCanvasPoint]
+  );
+
+  const spawnXiangqiMoveEffects = useCallback(
+    (move: XiangqiMove, boardAfter: XiangqiBoard, resultStatus: XiangqiGameResult) => {
+      if (move.captured) {
+        const capKind: BoardFxEventKind =
+          move.captured.type === 'R' || move.captured.type === 'C' || move.captured.type === 'K'
+            ? 'capture_heavy'
+            : move.captured.type === 'H' || move.captured.type === 'A' || move.captured.type === 'E'
+            ? 'capture_medium'
+            : 'capture_light';
+        spawnBoardPixelFx(move.to, capKind, capKind === 'capture_heavy' ? 2.3 : 1.85, 0.98, 1.45);
+      } else {
+        spawnBoardPixelFx(move.to, 'move', 1.2, 0.8, 1.6);
+      }
+
+      if (move.isCheck) {
+        const defenderSide = getOppositeSide(move.piece.side);
+        const kingCoord = findKingPosition(boardAfter, defenderSide);
+        if (kingCoord) {
+          spawnBoardPixelFx(kingCoord, 'check', 2.35, 0.98, 1.3);
+        }
+      }
+
+      if (resultStatus.status !== 'ongoing') {
+        if (resultStatus.winner) {
+          spawnBoardPixelFx({ row: 4, col: 4 }, 'victory', 2.8, 1, 1.2);
+          spawnBoardPixelFx({ row: 5, col: 4 }, 'victory', 2.6, 0.95, 1.15);
+        } else {
+          spawnBoardPixelFx({ row: 4, col: 4 }, 'draw', 2.4, 0.92, 1.2);
+        }
+      }
+    },
+    [spawnBoardPixelFx]
+  );
+
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -433,6 +516,7 @@ export function XiangqiGameSection({
       particles: particlesRef.current,
       shockwaves: shockwavesRef.current,
       animTime: animTimeRef.current,
+      pixelFxEngine: pixelFxEngineRef.current,
     });
   }, [
     activeBoard,
@@ -498,6 +582,13 @@ export function XiangqiGameSection({
         shockwavesRef.current = alive;
       }
 
+      if (pixelFxEngineRef.current && pixelFxEngineRef.current.activeCount() > 0) {
+        pixelFxEngineRef.current.update(dt);
+        if (pixelFxEngineRef.current.activeCount() > 0) {
+          keepRunning = true;
+        }
+      }
+
       if (dragStateRef.current.active && dragStateRef.current.hasMoved) {
         keepRunning = true;
       }
@@ -545,6 +636,7 @@ export function XiangqiGameSection({
   useEffect(() => {
     return () => {
       clearAiTimer();
+      pixelFxEngineRef.current?.clear();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
       }
@@ -607,6 +699,7 @@ export function XiangqiGameSection({
           spawnShockwave(kingCoord, '#EF4444');
         }
       }
+      spawnXiangqiMoveEffects(move, nextBoard, nextResult);
 
       if (nextResult.status !== 'ongoing') {
         const soundType =
@@ -654,7 +747,15 @@ export function XiangqiGameSection({
       scheduleAnimationLoop();
       return true;
     },
-    [gameMode, playerSide, scheduleAnimationLoop, soundEnabled, spawnBurstParticles, spawnShockwave]
+    [
+      gameMode,
+      playerSide,
+      scheduleAnimationLoop,
+      soundEnabled,
+      spawnBurstParticles,
+      spawnShockwave,
+      spawnXiangqiMoveEffects,
+    ]
   );
 
   const prevOnlineSyncRef = useRef<{
@@ -718,6 +819,7 @@ export function XiangqiGameSection({
           spawnShockwave(kingCoord, '#EF4444');
         }
       }
+      spawnXiangqiMoveEffects(m, onlineXq.board, onlineXq.result);
 
       if (onlineXq.result.status !== 'ongoing') {
         const soundType = onlineXq.result.winner
@@ -765,6 +867,7 @@ export function XiangqiGameSection({
     soundEnabled,
     spawnBurstParticles,
     spawnShockwave,
+    spawnXiangqiMoveEffects,
   ]);
 
   // Start / Restart fresh match
@@ -792,6 +895,7 @@ export function XiangqiGameSection({
       setIsAiThinking(activeMode === 'ai' && activePlayerSide === 'black');
       setGameState('playing');
       slideAnimRef.current = null;
+      pixelFxEngineRef.current?.clear();
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
@@ -1177,6 +1281,33 @@ export function XiangqiGameSection({
           >
             <ArrowUpDown className="w-4 h-4 text-[#0284C7]" />
             <span className="hidden sm:inline">Xoay Bàn</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const idx = BOARD_FX_MODES.indexOf(fxMode);
+              const nextMode = BOARD_FX_MODES[(idx + 1) % BOARD_FX_MODES.length];
+              setFxMode(nextMode);
+              if (nextMode === 'off') {
+                pixelFxEngineRef.current?.clear();
+                renderCanvas();
+              } else {
+                fxModeRef.current = nextMode;
+                spawnBoardPixelFx({ row: 4, col: 4 }, 'promotion', 1.85, 0.9, 1.35);
+                scheduleAnimationLoop();
+              }
+            }}
+            aria-label={`Chuyển gói hiệu ứng PixelFX: ${fxMode === 'off' ? 'Tắt' : PIXEL_FX_PACK_LABELS[fxMode]}`}
+            title="Đổi bộ 246 hiệu ứng PixelFX"
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              fxMode === 'off'
+                ? 'border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#64748B]'
+                : 'border-amber-400/60 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:border-amber-500'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>{fxMode === 'off' ? 'FX: Tắt' : `FX: ${PIXEL_FX_PACK_LABELS[fxMode]}`}</span>
           </button>
 
           <button

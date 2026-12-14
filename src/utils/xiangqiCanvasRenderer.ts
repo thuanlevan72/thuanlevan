@@ -9,6 +9,7 @@ import {
   XiangqiPiece,
   XiangqiSide,
 } from './xiangqiEngine.ts';
+import type { PixelFxCanvasEngine } from './pixelFxCanvasEngine.ts';
 
 export type XiangqiBoardThemeId = 'wood' | 'ink' | 'jade';
 
@@ -460,6 +461,7 @@ export function renderXiangqiBoardCanvas(params: {
   particles: XiangqiParticle[];
   shockwaves: XiangqiShockwave[];
   animTime: number;
+  pixelFxEngine?: PixelFxCanvasEngine | null;
 }): void {
   const {
     canvas,
@@ -477,6 +479,7 @@ export function renderXiangqiBoardCanvas(params: {
     particles,
     shockwaves,
     animTime,
+    pixelFxEngine = null,
   } = params;
 
   const ctx = canvas.getContext('2d');
@@ -844,6 +847,9 @@ export function renderXiangqiBoardCanvas(params: {
     ctx.fill();
     ctx.restore();
   }
+
+  // 12. PixelFX Sprite Overlay (246 effects engine)
+  pixelFxEngine?.render(ctx);
 
   ctx.restore();
 }

@@ -4480,6 +4480,408 @@ export function createStarterDrafts(): SketchpadDraft[] {
         { id: 'ns6', sectionId: 'sec-ns-chorus', midi: 74, startBeat: 6, durationBeats: 2, velocity: 0.88 },
       ],
     },
+    {
+      id: 'draft-hai-trinh-tan-vo',
+      title: 'Hải Trình Tan Vỡ — Phạm Anh Duy & Trungg I.U (Tone Am)',
+      keyRoot: 'A',
+      scaleMode: 'minor',
+      timeSignature: '4/4',
+      mood: 'pop-ballad',
+      bpm: 70,
+      backingInstrument: 'piano-ballad',
+      backingPattern: 'auto-song',
+      sustainPedal: true,
+      metronomeEnabled: false,
+      drumPattern: 'ballad',
+      melodyInstrument: 'piano',
+      melodyMuted: false,
+      melodyPlaybackMode: 'all',
+      mutedMelodySectionIds: [],
+      scaleSnap: true,
+      updatedAt: now + 45_000,
+      sections: [
+        {
+          id: 'sec-httv-intro',
+          kind: 'Intro',
+          label: 'Intro — Piano Tự Sự (Tone Am · 4/4)',
+          bars: 4,
+          text: '[Dm7](Dạo Piano) [G]... [Cmaj7]... [Fmaj7]... [E7]... [Am]...',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'Cmaj7', startBeat: 8, durationBeats: 2, arpPattern: 'ballad-wave' },
+            { symbol: 'Fmaj7', startBeat: 10, durationBeats: 2, arpPattern: 'falling-arp' },
+            { symbol: 'E7', startBeat: 12, durationBeats: 2, arpPattern: 'pinch-plucked' },
+            { symbol: 'Am', startBeat: 14, durationBeats: 2, arpPattern: 'falling-arp' },
+          ],
+        },
+        {
+          id: 'sec-httv-v1',
+          kind: 'Verse',
+          label: 'Verse 1 — Mỗi Khi Người Hối Hận',
+          bars: 8,
+          text:
+            '[Dm7]Mỗi khi người hối hận vì mọi việc không vui xảy [G]ra\n' +
+            '[C]Lúc ấy nhắm mắt, lau đôi mi khô, [F]tất cả sẽ qua\n' +
+            '[Dm7]Đừng thấy khó xử, cũng dễ hiểu [E7]thôi\n' +
+            '[Am]Cứ dần rời xa, [A7]sao phải khóc?',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'C', startBeat: 8, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'F', startBeat: 12, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'A7', startBeat: 28, durationBeats: 4, arpPattern: 'rising-arp' },
+          ],
+        },
+        {
+          id: 'sec-httv-pre',
+          kind: 'Pre-Chorus',
+          label: 'Verse 1B — Anh Đã Biết Trước',
+          bars: 8,
+          text:
+            '[Dm7]Anh đã biết trước rằng chuyện tụi mình ra [G]nông nỗi này\n' +
+            '[C]Chắc do hai ta chẳng [A7]gặp may\n' +
+            '[Dm7]Gặp nhau, yêu nhau đến [E7]vậy…\n' +
+            '[Am]Giờ đành phải ôm [E7]đớn đau này',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-2' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'C', startBeat: 8, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'A7', startBeat: 12, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'E7', startBeat: 28, durationBeats: 4, arpPattern: 'rich-block' },
+          ],
+        },
+        {
+          id: 'sec-httv-v2',
+          kind: 'Verse',
+          label: 'Verse 2 — Chiều Dần Buông, Bão Lòng',
+          bars: 8,
+          text:
+            '[Dm7]Chiều dần buông, chiều vương, vương [G]theo bóng người\n' +
+            '[C]Bỗng mưa rơi nặng hạt trong [F]đôi mắt anh\n' +
+            '[Dm7]Đại dương gập ghềnh, sóng [E7]vỗ lênh đênh\n' +
+            '[Am]Những cơn bão [A7]lòng...',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'lofi-broken' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'C', startBeat: 8, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'F', startBeat: 12, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'arp-ballad-2' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'A7', startBeat: 28, durationBeats: 4, arpPattern: 'rich-block' },
+          ],
+        },
+        {
+          id: 'sec-httv-chorus-1',
+          kind: 'Chorus',
+          label: 'Điệp Khúc 1 — Hải Trình Tan Vỡ',
+          bars: 8,
+          text:
+            '[Dm7]Dòng đời như giông tố, nối tiếp, nối tiếp từng [G]chặng đau\n' +
+            '[C]Hải trình tan vỡ, sao ta viết tiếp đoạn [F]đường sau?\n' +
+            '[Dm7]Để lại cho nhau nụ cười kèm theo hối [E7]tiếc một thời\n' +
+            '[Am]Chìm vào vực sâu [A7]cô đơn',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-3' },
+            { symbol: 'C', startBeat: 8, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'F', startBeat: 12, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'arp-ballad-drive' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'A7', startBeat: 28, durationBeats: 4, arpPattern: 'rich-block' },
+          ],
+        },
+        {
+          id: 'sec-httv-chorus-2',
+          kind: 'Chorus',
+          label: 'Điệp Khúc 2 — Con Thuyền Nhỏ Chênh Vênh',
+          bars: 8,
+          text:
+            '[Dm7]Anh trên con thuyền nhỏ chênh vênh đuổi [G]bóng em\n' +
+            '[C]Đang rời khỏi thế giới chúng ta [A7]đã từng\n' +
+            '[Dm7]Nhìn xem ai đang cố [E7]bơi về nơi\n' +
+            '[Am]Vết thương chưa [E7]lành...',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-3' },
+            { symbol: 'C', startBeat: 8, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'A7', startBeat: 12, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'arp-ballad-drive' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'E7', startBeat: 28, durationBeats: 4, arpPattern: 'falling-arp' },
+          ],
+        },
+        {
+          id: 'sec-httv-outro',
+          kind: 'Outro',
+          label: 'Bridge & Outro — Con Thuyền Nhỏ Ngoài Khơi',
+          bars: 8,
+          text:
+            '[Dm7]Những cơn sóng lớn vẫn [G]giày vò\n' +
+            '[Cmaj7]Con thuyền nhỏ ngoài [Fmaj7]khơi...\n' +
+            '[Dm7]Về nơi vết [E7]thương\n' +
+            '[Am]Chưa lành...',
+          chordSchedule: [
+            { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'ballad-wave' },
+            { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'rising-arp' },
+            { symbol: 'Cmaj7', startBeat: 8, durationBeats: 4, arpPattern: 'arp-ballad-2' },
+            { symbol: 'Fmaj7', startBeat: 12, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Dm7', startBeat: 16, durationBeats: 4, arpPattern: 'pinch-plucked' },
+            { symbol: 'E7', startBeat: 20, durationBeats: 4, arpPattern: 'falling-arp' },
+            { symbol: 'Am', startBeat: 24, durationBeats: 8, arpPattern: 'ballad-wave' },
+          ],
+        },
+      ],
+      melodyNotes: [
+        // 1. Intro (4 bars = 16 beats)
+        { id: 'httvi-1', sectionId: 'sec-httv-intro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.76 },
+        { id: 'httvi-2', sectionId: 'sec-httv-intro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.78 },
+        { id: 'httvi-3', sectionId: 'sec-httv-intro', midi: 74, startBeat: 1.5, durationBeats: 1.5, velocity: 0.82 },
+        { id: 'httvi-4', sectionId: 'sec-httv-intro', midi: 72, startBeat: 3.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'httvi-5', sectionId: 'sec-httv-intro', midi: 71, startBeat: 4.0, durationBeats: 1.5, velocity: 0.8 },
+        { id: 'httvi-6', sectionId: 'sec-httv-intro', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.75 },
+        { id: 'httvi-7', sectionId: 'sec-httv-intro', midi: 69, startBeat: 6.5, durationBeats: 1.5, velocity: 0.78 },
+        { id: 'httvi-8', sectionId: 'sec-httv-intro', midi: 72, startBeat: 8.0, durationBeats: 1.0, velocity: 0.8 },
+        { id: 'httvi-9', sectionId: 'sec-httv-intro', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvi-10', sectionId: 'sec-httv-intro', midi: 74, startBeat: 10.0, durationBeats: 1.0, velocity: 0.8 },
+        { id: 'httvi-11', sectionId: 'sec-httv-intro', midi: 72, startBeat: 11.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'httvi-12', sectionId: 'sec-httv-intro', midi: 71, startBeat: 12.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'httvi-13', sectionId: 'sec-httv-intro', midi: 68, startBeat: 13.0, durationBeats: 1.0, velocity: 0.74 },
+        { id: 'httvi-14', sectionId: 'sec-httv-intro', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.78 },
+
+        // 2. Verse 1 (8 bars = 32 beats)
+        // [Dm7]Mỗi khi người hối hận vì mọi việc không vui xảy [G]ra
+        { id: 'httvv1-1', sectionId: 'sec-httv-v1', midi: 64, startBeat: 0.0, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'httvv1-2', sectionId: 'sec-httv-v1', midi: 64, startBeat: 0.4, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'httvv1-3', sectionId: 'sec-httv-v1', midi: 65, startBeat: 0.8, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvv1-4', sectionId: 'sec-httv-v1', midi: 69, startBeat: 1.2, durationBeats: 0.6, velocity: 0.84 },
+        { id: 'httvv1-5', sectionId: 'sec-httv-v1', midi: 67, startBeat: 1.8, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvv1-6', sectionId: 'sec-httv-v1', midi: 65, startBeat: 2.2, durationBeats: 0.3, velocity: 0.76 },
+        { id: 'httvv1-7', sectionId: 'sec-httv-v1', midi: 65, startBeat: 2.5, durationBeats: 0.3, velocity: 0.76 },
+        { id: 'httvv1-8', sectionId: 'sec-httv-v1', midi: 67, startBeat: 2.8, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'httvv1-9', sectionId: 'sec-httv-v1', midi: 69, startBeat: 3.2, durationBeats: 0.3, velocity: 0.8 },
+        { id: 'httvv1-10', sectionId: 'sec-httv-v1', midi: 67, startBeat: 3.5, durationBeats: 0.25, velocity: 0.78 },
+        { id: 'httvv1-11', sectionId: 'sec-httv-v1', midi: 65, startBeat: 3.75, durationBeats: 0.25, velocity: 0.78 },
+        { id: 'httvv1-12', sectionId: 'sec-httv-v1', midi: 67, startBeat: 4.0, durationBeats: 2.5, velocity: 0.82 },
+        // [C]Lúc ấy nhắm mắt, lau đôi mi khô, [F]tất cả sẽ qua
+        { id: 'httvv1-13', sectionId: 'sec-httv-v1', midi: 67, startBeat: 8.0, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvv1-14', sectionId: 'sec-httv-v1', midi: 69, startBeat: 8.4, durationBeats: 0.4, velocity: 0.82 },
+        { id: 'httvv1-15', sectionId: 'sec-httv-v1', midi: 67, startBeat: 8.8, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvv1-16', sectionId: 'sec-httv-v1', midi: 64, startBeat: 9.2, durationBeats: 0.8, velocity: 0.78 },
+        { id: 'httvv1-17', sectionId: 'sec-httv-v1', midi: 64, startBeat: 10.0, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'httvv1-18', sectionId: 'sec-httv-v1', midi: 65, startBeat: 10.4, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvv1-19', sectionId: 'sec-httv-v1', midi: 67, startBeat: 10.8, durationBeats: 0.4, velocity: 0.82 },
+        { id: 'httvv1-20', sectionId: 'sec-httv-v1', midi: 64, startBeat: 11.2, durationBeats: 0.8, velocity: 0.78 },
+        { id: 'httvv1-21', sectionId: 'sec-httv-v1', midi: 65, startBeat: 12.0, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv1-22', sectionId: 'sec-httv-v1', midi: 64, startBeat: 12.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv1-23', sectionId: 'sec-httv-v1', midi: 62, startBeat: 13.0, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'httvv1-24', sectionId: 'sec-httv-v1', midi: 65, startBeat: 13.5, durationBeats: 2.0, velocity: 0.82 },
+        // [Dm7]Đừng thấy khó xử, cũng dễ hiểu [E7]thôi
+        { id: 'httvv1-25', sectionId: 'sec-httv-v1', midi: 62, startBeat: 16.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv1-26', sectionId: 'sec-httv-v1', midi: 65, startBeat: 16.5, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv1-27', sectionId: 'sec-httv-v1', midi: 69, startBeat: 17.0, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'httvv1-28', sectionId: 'sec-httv-v1', midi: 67, startBeat: 17.5, durationBeats: 1.0, velocity: 0.8 },
+        { id: 'httvv1-29', sectionId: 'sec-httv-v1', midi: 65, startBeat: 18.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv1-30', sectionId: 'sec-httv-v1', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv1-31', sectionId: 'sec-httv-v1', midi: 65, startBeat: 19.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv1-32', sectionId: 'sec-httv-v1', midi: 68, startBeat: 20.0, durationBeats: 3.0, velocity: 0.82 },
+        // [Am]Cứ dần rời xa, [A7]sao phải khóc?
+        { id: 'httvv1-33', sectionId: 'sec-httv-v1', midi: 69, startBeat: 24.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'httvv1-34', sectionId: 'sec-httv-v1', midi: 67, startBeat: 24.5, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv1-35', sectionId: 'sec-httv-v1', midi: 65, startBeat: 25.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv1-36', sectionId: 'sec-httv-v1', midi: 69, startBeat: 25.5, durationBeats: 2.0, velocity: 0.84 },
+        { id: 'httvv1-37', sectionId: 'sec-httv-v1', midi: 69, startBeat: 28.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvv1-38', sectionId: 'sec-httv-v1', midi: 67, startBeat: 28.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvv1-39', sectionId: 'sec-httv-v1', midi: 73, startBeat: 29.5, durationBeats: 2.0, velocity: 0.86 },
+
+        // 3. Verse 1B / Pre-Chorus (8 bars = 32 beats)
+        // [Dm7]Anh đã biết trước rằng chuyện tụi mình ra [G]nông nỗi này
+        { id: 'httvp-1', sectionId: 'sec-httv-pre', midi: 69, startBeat: 0.0, durationBeats: 0.4, velocity: 0.82 },
+        { id: 'httvp-2', sectionId: 'sec-httv-pre', midi: 72, startBeat: 0.4, durationBeats: 0.4, velocity: 0.84 },
+        { id: 'httvp-3', sectionId: 'sec-httv-pre', midi: 74, startBeat: 0.8, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'httvp-4', sectionId: 'sec-httv-pre', midi: 72, startBeat: 1.2, durationBeats: 0.8, velocity: 0.84 },
+        { id: 'httvp-5', sectionId: 'sec-httv-pre', midi: 69, startBeat: 2.0, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvp-6', sectionId: 'sec-httv-pre', midi: 67, startBeat: 2.4, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'httvp-7', sectionId: 'sec-httv-pre', midi: 69, startBeat: 2.8, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvp-8', sectionId: 'sec-httv-pre', midi: 72, startBeat: 3.2, durationBeats: 0.4, velocity: 0.84 },
+        { id: 'httvp-9', sectionId: 'sec-httv-pre', midi: 69, startBeat: 3.6, durationBeats: 0.4, velocity: 0.8 },
+        { id: 'httvp-10', sectionId: 'sec-httv-pre', midi: 71, startBeat: 4.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvp-11', sectionId: 'sec-httv-pre', midi: 69, startBeat: 4.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvp-12', sectionId: 'sec-httv-pre', midi: 67, startBeat: 5.5, durationBeats: 2.0, velocity: 0.82 },
+        // [C]Chắc do hai ta chẳng [A7]gặp may
+        { id: 'httvp-13', sectionId: 'sec-httv-pre', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvp-14', sectionId: 'sec-httv-pre', midi: 69, startBeat: 8.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvp-15', sectionId: 'sec-httv-pre', midi: 67, startBeat: 9.5, durationBeats: 0.75, velocity: 0.8 },
+        { id: 'httvp-16', sectionId: 'sec-httv-pre', midi: 67, startBeat: 10.25, durationBeats: 0.75, velocity: 0.8 },
+        { id: 'httvp-17', sectionId: 'sec-httv-pre', midi: 65, startBeat: 11.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'httvp-18', sectionId: 'sec-httv-pre', midi: 67, startBeat: 12.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'httvp-19', sectionId: 'sec-httv-pre', midi: 69, startBeat: 13.0, durationBeats: 2.5, velocity: 0.84 },
+        // [Dm7]Gặp nhau, yêu nhau đến [E7]vậy…
+        { id: 'httvp-20', sectionId: 'sec-httv-pre', midi: 69, startBeat: 16.0, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvp-21', sectionId: 'sec-httv-pre', midi: 72, startBeat: 16.75, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvp-22', sectionId: 'sec-httv-pre', midi: 71, startBeat: 17.75, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvp-23', sectionId: 'sec-httv-pre', midi: 72, startBeat: 18.5, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvp-24', sectionId: 'sec-httv-pre', midi: 74, startBeat: 19.25, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvp-25', sectionId: 'sec-httv-pre', midi: 71, startBeat: 20.0, durationBeats: 3.5, velocity: 0.86 },
+        // [Am]Giờ đành phải ôm [E7]đớn đau này
+        { id: 'httvp-26', sectionId: 'sec-httv-pre', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvp-27', sectionId: 'sec-httv-pre', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.8 },
+        { id: 'httvp-28', sectionId: 'sec-httv-pre', midi: 69, startBeat: 25.5, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvp-29', sectionId: 'sec-httv-pre', midi: 72, startBeat: 26.25, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'httvp-30', sectionId: 'sec-httv-pre', midi: 74, startBeat: 28.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvp-31', sectionId: 'sec-httv-pre', midi: 71, startBeat: 29.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvp-32', sectionId: 'sec-httv-pre', midi: 69, startBeat: 30.0, durationBeats: 2.0, velocity: 0.84 },
+
+        // 4. Verse 2 (8 bars = 32 beats)
+        // [Dm7]Chiều dần buông, chiều vương, vương [G]theo bóng người
+        { id: 'httvv2-1', sectionId: 'sec-httv-v2', midi: 65, startBeat: 0.0, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv2-2', sectionId: 'sec-httv-v2', midi: 64, startBeat: 0.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'httvv2-3', sectionId: 'sec-httv-v2', midi: 65, startBeat: 1.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'httvv2-4', sectionId: 'sec-httv-v2', midi: 67, startBeat: 2.0, durationBeats: 0.5, velocity: 0.8 },
+        { id: 'httvv2-5', sectionId: 'sec-httv-v2', midi: 69, startBeat: 2.5, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvv2-6', sectionId: 'sec-httv-v2', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'httvv2-7', sectionId: 'sec-httv-v2', midi: 67, startBeat: 4.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'httvv2-8', sectionId: 'sec-httv-v2', midi: 71, startBeat: 5.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvv2-9', sectionId: 'sec-httv-v2', midi: 67, startBeat: 6.0, durationBeats: 2.0, velocity: 0.82 },
+        // [C]Bỗng mưa rơi nặng hạt trong [F]đôi mắt anh
+        { id: 'httvv2-10', sectionId: 'sec-httv-v2', midi: 67, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'httvv2-11', sectionId: 'sec-httv-v2', midi: 69, startBeat: 8.5, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'httvv2-12', sectionId: 'sec-httv-v2', midi: 72, startBeat: 9.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvv2-13', sectionId: 'sec-httv-v2', midi: 71, startBeat: 9.75, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvv2-14', sectionId: 'sec-httv-v2', midi: 69, startBeat: 10.5, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvv2-15', sectionId: 'sec-httv-v2', midi: 67, startBeat: 11.25, durationBeats: 0.75, velocity: 0.8 },
+        { id: 'httvv2-16', sectionId: 'sec-httv-v2', midi: 69, startBeat: 12.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvv2-17', sectionId: 'sec-httv-v2', midi: 72, startBeat: 13.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvv2-18', sectionId: 'sec-httv-v2', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.84 },
+        // [Dm7]Đại dương gập ghềnh, sóng [E7]vỗ lênh đênh
+        { id: 'httvv2-19', sectionId: 'sec-httv-v2', midi: 69, startBeat: 16.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'httvv2-20', sectionId: 'sec-httv-v2', midi: 74, startBeat: 16.5, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvv2-21', sectionId: 'sec-httv-v2', midi: 72, startBeat: 17.25, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvv2-22', sectionId: 'sec-httv-v2', midi: 74, startBeat: 18.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvv2-23', sectionId: 'sec-httv-v2', midi: 72, startBeat: 19.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvv2-24', sectionId: 'sec-httv-v2', midi: 71, startBeat: 20.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'httvv2-25', sectionId: 'sec-httv-v2', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvv2-26', sectionId: 'sec-httv-v2', midi: 71, startBeat: 22.0, durationBeats: 2.0, velocity: 0.84 },
+        // [Am]Những cơn bão [A7]lòng...
+        { id: 'httvv2-27', sectionId: 'sec-httv-v2', midi: 72, startBeat: 24.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvv2-28', sectionId: 'sec-httv-v2', midi: 71, startBeat: 25.0, durationBeats: 1.5, velocity: 0.84 },
+        { id: 'httvv2-29', sectionId: 'sec-httv-v2', midi: 74, startBeat: 26.5, durationBeats: 1.5, velocity: 0.86 },
+        { id: 'httvv2-30', sectionId: 'sec-httv-v2', midi: 69, startBeat: 28.0, durationBeats: 3.5, velocity: 0.86 },
+
+        // 5. Chorus 1 (8 bars = 32 beats)
+        // [Dm7]Dòng đời như giông tố, nối tiếp, nối tiếp từng [G]chặng đau
+        { id: 'httvc1-1', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 0.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc1-2', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc1-3', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc1-4', sectionId: 'sec-httv-chorus-1', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'httvc1-5', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 2.0, durationBeats: 0.75, velocity: 0.9 },
+        { id: 'httvc1-6', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 2.75, durationBeats: 0.4, velocity: 0.88 },
+        { id: 'httvc1-7', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 3.15, durationBeats: 0.45, velocity: 0.9 },
+        { id: 'httvc1-8', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 3.6, durationBeats: 0.4, velocity: 0.88 },
+        { id: 'httvc1-9', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.9 },
+        { id: 'httvc1-10', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 5.0, durationBeats: 0.75, velocity: 0.88 },
+        { id: 'httvc1-11', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 5.75, durationBeats: 2.0, velocity: 0.88 },
+        // [C]Hải trình tan vỡ, sao ta viết tiếp đoạn [F]đường sau?
+        { id: 'httvc1-12', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc1-13', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc1-14', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'httvc1-15', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 9.5, durationBeats: 0.75, velocity: 0.88 },
+        { id: 'httvc1-16', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 10.25, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'httvc1-17', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 10.65, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'httvc1-18', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 11.05, durationBeats: 0.45, velocity: 0.88 },
+        { id: 'httvc1-19', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 11.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc1-20', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 12.0, durationBeats: 0.75, velocity: 0.88 },
+        { id: 'httvc1-21', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 12.75, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvc1-22', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 13.5, durationBeats: 2.0, velocity: 0.9 },
+        // [Dm7]Để lại cho nhau nụ cười kèm theo hối [E7]tiếc một thời
+        { id: 'httvc1-23', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 16.0, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'httvc1-24', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 16.4, durationBeats: 0.4, velocity: 0.88 },
+        { id: 'httvc1-25', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 16.8, durationBeats: 0.4, velocity: 0.9 },
+        { id: 'httvc1-26', sectionId: 'sec-httv-chorus-1', midi: 77, startBeat: 17.2, durationBeats: 0.8, velocity: 0.92 },
+        { id: 'httvc1-27', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 18.0, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc1-28', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 18.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc1-29', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 19.0, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'httvc1-30', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 19.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc1-31', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 20.0, durationBeats: 1.0, velocity: 0.9 },
+        { id: 'httvc1-32', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.88 },
+        { id: 'httvc1-33', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.86 },
+        // [Am]Chìm vào vực sâu [A7]cô đơn
+        { id: 'httvc1-34', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvc1-35', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 24.75, durationBeats: 0.75, velocity: 0.88 },
+        { id: 'httvc1-36', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 25.5, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvc1-37', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 26.25, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'httvc1-38', sectionId: 'sec-httv-chorus-1', midi: 73, startBeat: 28.0, durationBeats: 1.0, velocity: 0.88 },
+        { id: 'httvc1-39', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 29.0, durationBeats: 2.5, velocity: 0.9 },
+
+        // 6. Chorus 2 (8 bars = 32 beats)
+        // [Dm7]Anh trên con thuyền nhỏ chênh vênh đuổi [G]bóng em
+        { id: 'httvc2-1', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 0.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-2', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'httvc2-3', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-4', sectionId: 'sec-httv-chorus-2', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'httvc2-5', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 2.0, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc2-6', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 2.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-7', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 3.0, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'httvc2-8', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 3.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-9', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.9 },
+        { id: 'httvc2-10', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 5.0, durationBeats: 2.5, velocity: 0.88 },
+        // [C]Đang rời khỏi thế giới chúng ta [A7]đã từng
+        { id: 'httvc2-11', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-12', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'httvc2-13', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc2-14', sectionId: 'sec-httv-chorus-2', midi: 79, startBeat: 9.5, durationBeats: 0.75, velocity: 0.94 },
+        { id: 'httvc2-15', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 10.25, durationBeats: 0.5, velocity: 0.9 },
+        { id: 'httvc2-16', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 10.75, durationBeats: 0.6, velocity: 0.88 },
+        { id: 'httvc2-17', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 11.35, durationBeats: 0.65, velocity: 0.86 },
+        { id: 'httvc2-18', sectionId: 'sec-httv-chorus-2', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.88 },
+        { id: 'httvc2-19', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 13.0, durationBeats: 2.5, velocity: 0.9 },
+        // [Dm7]Nhìn xem ai đang cố [E7]bơi về nơi
+        { id: 'httvc2-20', sectionId: 'sec-httv-chorus-2', midi: 69, startBeat: 16.0, durationBeats: 0.65, velocity: 0.86 },
+        { id: 'httvc2-21', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 16.65, durationBeats: 0.65, velocity: 0.88 },
+        { id: 'httvc2-22', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 17.3, durationBeats: 0.7, velocity: 0.9 },
+        { id: 'httvc2-23', sectionId: 'sec-httv-chorus-2', midi: 77, startBeat: 18.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'httvc2-24', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 19.0, durationBeats: 1.0, velocity: 0.9 },
+        { id: 'httvc2-25', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 20.0, durationBeats: 1.0, velocity: 0.88 },
+        { id: 'httvc2-26', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 21.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'httvc2-27', sectionId: 'sec-httv-chorus-2', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.86 },
+        // [Am]Vết thương chưa [E7]lành...
+        { id: 'httvc2-28', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 24.0, durationBeats: 1.25, velocity: 0.88 },
+        { id: 'httvc2-29', sectionId: 'sec-httv-chorus-2', midi: 71, startBeat: 25.25, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'httvc2-30', sectionId: 'sec-httv-chorus-2', midi: 69, startBeat: 26.5, durationBeats: 1.5, velocity: 0.86 },
+        { id: 'httvc2-31', sectionId: 'sec-httv-chorus-2', midi: 68, startBeat: 28.0, durationBeats: 3.5, velocity: 0.84 },
+
+        // 7. Bridge & Outro (8 bars = 32 beats)
+        // [Dm7]Những cơn sóng lớn vẫn [G]giày vò
+        { id: 'httvo-1', sectionId: 'sec-httv-outro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'httvo-2', sectionId: 'sec-httv-outro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvo-3', sectionId: 'sec-httv-outro', midi: 74, startBeat: 1.5, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'httvo-4', sectionId: 'sec-httv-outro', midi: 76, startBeat: 2.75, durationBeats: 1.25, velocity: 0.88 },
+        { id: 'httvo-5', sectionId: 'sec-httv-outro', midi: 74, startBeat: 4.0, durationBeats: 1.5, velocity: 0.84 },
+        { id: 'httvo-6', sectionId: 'sec-httv-outro', midi: 71, startBeat: 5.5, durationBeats: 2.0, velocity: 0.82 },
+        // [Cmaj7]Con thuyền nhỏ ngoài [Fmaj7]khơi...
+        { id: 'httvo-7', sectionId: 'sec-httv-outro', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'httvo-8', sectionId: 'sec-httv-outro', midi: 74, startBeat: 8.75, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'httvo-9', sectionId: 'sec-httv-outro', midi: 76, startBeat: 9.5, durationBeats: 1.25, velocity: 0.88 },
+        { id: 'httvo-10', sectionId: 'sec-httv-outro', midi: 72, startBeat: 10.75, durationBeats: 1.25, velocity: 0.84 },
+        { id: 'httvo-11', sectionId: 'sec-httv-outro', midi: 69, startBeat: 12.0, durationBeats: 3.5, velocity: 0.82 },
+        // [Dm7]Về nơi vết [E7]thương / [Am]Chưa lành...
+        { id: 'httvo-12', sectionId: 'sec-httv-outro', midi: 69, startBeat: 16.0, durationBeats: 1.0, velocity: 0.8 },
+        { id: 'httvo-13', sectionId: 'sec-httv-outro', midi: 72, startBeat: 17.0, durationBeats: 1.5, velocity: 0.82 },
+        { id: 'httvo-14', sectionId: 'sec-httv-outro', midi: 71, startBeat: 18.5, durationBeats: 1.5, velocity: 0.8 },
+        { id: 'httvo-15', sectionId: 'sec-httv-outro', midi: 68, startBeat: 20.0, durationBeats: 3.5, velocity: 0.78 },
+        { id: 'httvo-16', sectionId: 'sec-httv-outro', midi: 69, startBeat: 24.0, durationBeats: 2.0, velocity: 0.8 },
+        { id: 'httvo-17', sectionId: 'sec-httv-outro', midi: 69, startBeat: 26.0, durationBeats: 6.0, velocity: 0.78 },
+      ],
+    },
   ];
 }
 
@@ -4619,6 +5021,7 @@ export function resolvePairedInstrumentsForMelody(
 const STARTER_PLAYLIST_PRIORITY: Record<string, number> = {
   'draft-phia-sau-mot-co-gai': 9,
   'draft-di-vang-nhat-nhoa': 8,
+  'draft-hai-trinh-tan-vo': 7,
   'draft-thang-tu-la-loi-noi-doi-cua-em': 6,
   'draft-dem-pho-mua-piano': 4,
   'draft-mua-ban-cong': 3,

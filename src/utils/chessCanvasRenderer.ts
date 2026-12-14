@@ -8,6 +8,7 @@ import {
   ChessSide,
   FILE_LABELS,
 } from './chessEngine.ts';
+import type { PixelFxCanvasEngine } from './pixelFxCanvasEngine.ts';
 
 export type ChessBoardThemeId = 'wood' | 'marble' | 'emerald';
 
@@ -548,6 +549,7 @@ export function renderChessBoardCanvas(params: {
   dragState: ChessDragRenderState;
   particles: ChessParticle[];
   shockwaves?: ChessShockwave[];
+  pixelFxEngine?: PixelFxCanvasEngine | null;
 }): void {
   const {
     canvas,
@@ -564,6 +566,7 @@ export function renderChessBoardCanvas(params: {
     dragState,
     particles,
     shockwaves = [],
+    pixelFxEngine = null,
   } = params;
 
   const ctx = canvas.getContext('2d');
@@ -800,6 +803,9 @@ export function renderChessBoardCanvas(params: {
     ctx.fill();
     ctx.restore();
   }
+
+  // 14. PixelFX Sprite Overlay (246 effects engine)
+  pixelFxEngine?.render(ctx);
 
   ctx.restore();
 }

@@ -9,9 +9,9 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { OnlineBoardRoomManager } from './src/utils/onlineBoardRoomManager.ts';
 import {
   BOARD_WS_PATH,
-  OnlineBoardGameType,
-  OnlineClientMessage,
-  OnlineServerMessage,
+  type OnlineBoardGameType,
+  type OnlineClientMessage,
+  type OnlineServerMessage,
 } from './src/utils/onlineBoardProtocol.ts';
 import type { ChronosDatabase } from './src/utils/chronosTypes.ts';
 import { createInitialChronosDatabase } from './src/utils/chronosSeed.ts';
@@ -966,6 +966,10 @@ self.addEventListener('activate', (event) => {
     set.add(ws);
   };
 
+  wss.on('error', (err) => {
+    console.error('[OnlineBoard WS] Server error:', err);
+  });
+
   wss.on('connection', (ws) => {
     const initialToken = `pl-${crypto.randomBytes(8).toString('hex')}`;
     const meta: WsClientMeta = {
@@ -974,6 +978,10 @@ self.addEventListener('activate', (event) => {
     };
     socketToClient.set(ws, meta);
     bindTokenToSocket(ws, meta, initialToken);
+
+    ws.on('error', () => {
+      // Prevent unhandled socket error from crashing the server process
+    });
 
     ws.on('pong', () => {
       meta.isAlive = true;

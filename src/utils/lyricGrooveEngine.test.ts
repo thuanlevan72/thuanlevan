@@ -464,6 +464,7 @@ test('All flagship songs maintain 1:1 chord-to-syllable synchronization and unhu
   const starters = createStarterDrafts();
   const targets = [
     'draft-phia-sau-mot-co-gai',
+    'draft-hai-trinh-tan-vo',
     'draft-di-vang-nhat-nhoa',
     'draft-thang-tu-la-loi-noi-doi-cua-em',
   ];
@@ -643,8 +644,9 @@ test('buildProfilePlaylist orders latest flagship tracks first and includes cust
   assert.ok(defaultPlaylist.length >= 7);
   assert.equal(defaultPlaylist[0].id, 'draft-phia-sau-mot-co-gai');
   assert.equal(defaultPlaylist[1].id, 'draft-di-vang-nhat-nhoa');
-  assert.equal(defaultPlaylist[2].id, 'draft-thang-tu-la-loi-noi-doi-cua-em');
-  assert.equal(defaultPlaylist[3].id, 'draft-dem-pho-mua-piano');
+  assert.equal(defaultPlaylist[2].id, 'draft-hai-trinh-tan-vo');
+  assert.equal(defaultPlaylist[3].id, 'draft-thang-tu-la-loi-noi-doi-cua-em');
+  assert.equal(defaultPlaylist[4].id, 'draft-dem-pho-mua-piano');
   assert.equal(defaultPlaylist[0].drumPattern, 'ballad');
   assert.equal(defaultPlaylist[0].melodyMuted, false);
   assert.equal(defaultPlaylist[1].drumPattern, 'ballad');
@@ -930,6 +932,56 @@ test('buildDraftVersionEntry and restoreDraftFromVersion archive immutable versi
   rolledBack.title = 'Thay đổi sau khi rollback';
   assert.equal(v1.snapshot.title, starter.title);
 });
+
+test('draft-hai-trinh-tan-vo transcribes Tone Am 4/4 sections, chords, lyrics, and beat-aligned vocal melody', () => {
+  const starters = createStarterDrafts();
+  const song = starters.find((d) => d.id === 'draft-hai-trinh-tan-vo');
+  assert.ok(song, 'Expected draft-hai-trinh-tan-vo starter draft');
+  assert.equal(song.keyRoot, 'A');
+  assert.equal(song.scaleMode, 'minor');
+  assert.equal(song.timeSignature, '4/4');
+  assert.equal(song.bpm, 70);
+  assert.equal(song.sections.length, 7);
+
+  const totalBars = song.sections.reduce((sum, sec) => sum + sec.bars, 0);
+  assert.equal(totalBars, 52);
+
+  const timeline = buildChordTimeline(song.sections, {
+    backingPattern: song.backingPattern,
+    chordArpStyles: song.chordArpStyles,
+    songMood: song.mood,
+    melodyNotes: song.melodyNotes,
+  });
+  assert.equal(timeline.totalBeats, 208);
+
+  const chordSet = new Set(timeline.events.map((ev) => ev.symbol));
+  for (const required of ['Dm7', 'G', 'C', 'F', 'E7', 'Am', 'A7', 'Cmaj7', 'Fmaj7']) {
+    assert.ok(chordSet.has(required), `Missing chord ${required} in draft-hai-trinh-tan-vo`);
+    assert.equal(resolveChordVoicingNotes(required).valid, true, `Invalid chord ${required}`);
+  }
+
+  const allText = song.sections.map((s) => s.text).join('\n');
+  assert.ok(allText.includes('Mỗi khi người hối hận'));
+  assert.ok(allText.includes('Hải trình tan vỡ'));
+  assert.ok(allText.includes('Anh trên con thuyền nhỏ'));
+  assert.ok(allText.includes('Chưa lành'));
+
+  const sectionBounds = new Map(song.sections.map((s) => [s.id, s.bars * 4]));
+  assert.ok(song.melodyNotes.length >= 160);
+  for (const note of song.melodyNotes) {
+    const limit = sectionBounds.get(note.sectionId);
+    assert.ok(limit !== undefined, `Unknown sectionId ${note.sectionId}`);
+    assert.ok(
+      note.startBeat >= 0 && note.startBeat + note.durationBeats <= limit + 0.001,
+      `Note ${note.id} exceeds section bounds ${limit}`
+    );
+    assert.ok(
+      note.midi >= PIANO_MIN_MIDI && note.midi <= PIANO_MAX_MIDI,
+      `Note ${note.id} MIDI ${note.midi} out of piano bounds`
+    );
+  }
+});
+
 
 
 
