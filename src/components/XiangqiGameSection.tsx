@@ -5,9 +5,14 @@ import {
   Bot,
   Flag,
   Globe,
+  Handshake,
   Lightbulb,
+  LogOut,
+  MessageSquare,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -206,12 +211,15 @@ export function XiangqiGameSection({
 
   const slideAnimRef = useRef<XiangqiSlideAnim | null>(null);
   const dragStateRef = useRef<
-    XiangqiDragRenderState & { startClientX: number; startClientY: number }
+    XiangqiDragRenderState & { startClientX: number; startClientY: number; legalTargets: BoardCoord[] }
   >({
     active: false,
     hasMoved: false,
+    isTouch: false,
     from: null,
     piece: null,
+    hoverTarget: null,
+    legalTargets: [],
     startClientX: 0,
     startClientY: 0,
     canvasX: 0,
@@ -367,13 +375,20 @@ export function XiangqiGameSection({
   );
 
   const screenToBoard = useCallback(
-    (clientX: number, clientY: number): { coord: BoardCoord | null; cx: number; cy: number } => {
+    (
+      clientX: number,
+      clientY: number,
+      liftCssPx = 0,
+      snapMultiplier = 0.56
+    ): { coord: BoardCoord | null; cx: number; cy: number } => {
       const canvas = canvasRef.current;
       if (!canvas) return { coord: null, cx: 0, cy: 0 };
       const rect = canvas.getBoundingClientRect();
-      const cx = clientX - rect.left;
-      const cy = clientY - rect.top;
-      const { padX, padY, cellSize } = metricsRef.current;
+      const rw = Math.max(1, rect.width);
+      const rh = Math.max(1, rect.height);
+      const { width, height, padX, padY, cellSize } = metricsRef.current;
+      const cx = ((clientX - rect.left) / rw) * width;
+      const cy = ((clientY - rect.top - liftCssPx) / rh) * height;
       const dc = Math.round((cx - padX) / cellSize);
       const dr = Math.round((cy - padY) / cellSize);
       if (dc < 0 || dc >= BOARD_COLS || dr < 0 || dr >= BOARD_ROWS) {
@@ -382,7 +397,7 @@ export function XiangqiGameSection({
       const px = padX + dc * cellSize;
       const py = padY + dr * cellSize;
       const dist = Math.hypot(cx - px, cy - py);
-      if (dist > cellSize * 0.56) {
+      if (dist > cellSize * snapMultiplier) {
         return { coord: null, cx, cy };
       }
       const coord: BoardCoord = isFlipped
@@ -612,7 +627,7 @@ export function XiangqiGameSection({
 
     const updateMetrics = () => {
       const rect = container.getBoundingClientRect();
-      const width = Math.max(280, Math.round(rect.width));
+      const width = Math.max(150, Math.round(rect.width));
       const height = Math.round((width * 10) / 9);
       const cellSize = (width * 0.86) / (BOARD_COLS - 1);
       const padX = (width - (BOARD_COLS - 1) * cellSize) / 2;
@@ -649,7 +664,10 @@ export function XiangqiGameSection({
       if (dragStateRef.current.active) {
         dragStateRef.current.active = false;
         dragStateRef.current.hasMoved = false;
+        dragStateRef.current.isTouch = false;
         dragStateRef.current.piece = null;
+        dragStateRef.current.from = null;
+        dragStateRef.current.hoverTarget = null;
         renderCanvas();
       }
     };
@@ -1070,7 +1088,8 @@ export function XiangqiGameSection({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!isHumanTurn) return;
-    const { coord, cx, cy } = screenToBoard(e.clientX, e.clientY);
+    const isTouch = e.pointerType === 'touch';
+    const { coord, cx, cy } = screenToBoard(e.clientX, e.clientY, 0, isTouch ? 0.62 : 0.56);
     if (!coord) return;
 
     const clickedPiece = activeBoard[coord.row][coord.col];
@@ -1094,8 +1113,11 @@ export function XiangqiGameSection({
       dragStateRef.current = {
         active: true,
         hasMoved: false,
+        isTouch,
         from: coord,
         piece: clickedPiece,
+        hoverTarget: null,
+        legalTargets: moves,
         startClientX: e.clientX,
         startClientY: e.clientY,
         canvasX: cx,
@@ -1115,13 +1137,28 @@ export function XiangqiGameSection({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    drag.canvasX = e.clientX - rect.left;
-    drag.canvasY = e.clientY - rect.top;
+    const liftCssPx = drag.isTouch && drag.hasMoved ? Math.min(30, rect.height * 0.075) : 0;
+    const snapMult = drag.isTouch ? 0.62 : 0.56;
+    const { coord, cx, cy } = screenToBoard(e.clientX, e.clientY, liftCssPx, snapMult);
+    drag.canvasX = cx;
+    drag.canvasY = cy;
+    drag.hoverTarget =
+      coord && drag.legalTargets.some((t) => t.row === coord.row && t.col === coord.col) ? coord : null;
 
     if (!drag.hasMoved) {
       const dist = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
-      if (dist > 6) {
+      const dragThreshold = drag.isTouch ? 9 : 6;
+      if (dist > dragThreshold) {
         drag.hasMoved = true;
+        const lifted = drag.isTouch ? Math.min(30, rect.height * 0.075) : 0;
+        const liftedPos = screenToBoard(e.clientX, e.clientY, lifted, snapMult);
+        drag.canvasX = liftedPos.cx;
+        drag.canvasY = liftedPos.cy;
+        drag.hoverTarget =
+          liftedPos.coord &&
+          drag.legalTargets.some((t) => t.row === liftedPos.coord!.row && t.col === liftedPos.coord!.col)
+            ? liftedPos.coord
+            : null;
         scheduleAnimationLoop();
       }
     }
@@ -1133,15 +1170,22 @@ export function XiangqiGameSection({
 
     const wasDragged = drag.hasMoved;
     const origin = drag.from;
+    const isTouch = Boolean(drag.isTouch);
+    const activeMoves = drag.legalTargets;
 
     drag.active = false;
     drag.hasMoved = false;
+    drag.isTouch = false;
     drag.piece = null;
     drag.from = null;
+    drag.hoverTarget = null;
+    drag.legalTargets = [];
 
     if (wasDragged && origin) {
-      const { coord } = screenToBoard(e.clientX, e.clientY);
-      if (coord && legalTargets.some((t) => t.row === coord.row && t.col === coord.col)) {
+      const canvas = canvasRef.current;
+      const liftCssPx = isTouch && canvas ? Math.min(30, canvas.getBoundingClientRect().height * 0.075) : 0;
+      const { coord } = screenToBoard(e.clientX, e.clientY, liftCssPx, isTouch ? 0.62 : 0.56);
+      if (coord && activeMoves.some((t) => t.row === coord.row && t.col === coord.col)) {
         submitBoardMove(origin, coord, false);
         return;
       }
@@ -1236,32 +1280,32 @@ export function XiangqiGameSection({
       data-online-room={onlineSnap?.roomCode ?? ''}
       data-online-seat={onlineSeat ?? ''}
       data-online-status={onlineSnap?.status ?? (isOnlineMode ? 'lobby' : 'offline')}
-      className="pt-1 sm:pt-2 pb-6 space-y-3 sm:space-y-3.5 mobile-ls:py-1 mobile-ls:pb-2 mobile-ls:space-y-2"
+      className="scroll-mt-24 pt-1 sm:pt-2 pb-6 space-y-2 sm:space-y-3.5 mobile-ls:py-0.5 mobile-ls:pb-1 mobile-ls:space-y-1.5"
     >
       {/* Top Game Utility Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#DCE6F2] dark:border-[#1E2E4A] pb-3 mobile-ls:pb-1.5 mobile-ls:gap-2">
-        <div className="space-y-0.5">
-          <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0284C7] dark:text-[#38BDF8] mobile-ls:hidden">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2 border-b border-[#DCE6F2] dark:border-[#1E2E4A] pb-1.5 sm:pb-3 mobile-ls:flex-row mobile-ls:items-center mobile-ls:justify-end mobile-ls:pb-1 mobile-ls:gap-1.5">
+        <div className="space-y-0.5 mobile-ls:hidden">
+          <p className="hidden sm:block text-[11px] font-mono uppercase tracking-[0.16em] text-[#0284C7] dark:text-[#38BDF8]">
             Khu Giải Trí Chiến Thuật · 2D Canvas · Online WebSocket
           </p>
-          <h1 className="font-display text-xl sm:text-3xl mobile-ls:text-lg font-bold text-[#070B14] dark:text-[#F1F5F9]">
+          <h1 className="font-display text-lg sm:text-3xl font-bold text-[#070B14] dark:text-[#F1F5F9] leading-tight">
             Cờ Tướng Đối Kháng Online &amp; AI
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap">
           {/* Board Material Selector */}
           <div
             role="group"
             aria-label="Chọn chất liệu bàn cờ"
-            className="inline-flex items-center p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]"
+            className="inline-flex items-center p-0.5 sm:p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] shrink-0"
           >
             {(Object.keys(XIANGQI_BOARD_THEMES) as XiangqiBoardThemeId[]).map((tid) => (
               <button
                 key={tid}
                 type="button"
                 onClick={() => setBoardTheme(tid)}
-                className={`min-h-[38px] px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[34px] sm:min-h-[38px] mobile-ls:min-h-[28px] px-1.5 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                   boardTheme === tid
                     ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
@@ -1277,10 +1321,10 @@ export function XiangqiGameSection({
             onClick={() => setManualFlip((prev) => !prev)}
             aria-label="Xoay chiều bàn cờ tướng"
             title="Xoay chiều bàn cờ"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors cursor-pointer"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors shrink-0 cursor-pointer touch-manipulation"
           >
             <ArrowUpDown className="w-4 h-4 text-[#0284C7]" />
-            <span className="hidden sm:inline">Xoay Bàn</span>
+            <span className="hidden sm:inline mobile-ls:hidden">Xoay Bàn</span>
           </button>
 
           <button
@@ -1300,46 +1344,52 @@ export function XiangqiGameSection({
             }}
             aria-label={`Chuyển gói hiệu ứng PixelFX: ${fxMode === 'off' ? 'Tắt' : PIXEL_FX_PACK_LABELS[fxMode]}`}
             title="Đổi bộ 246 hiệu ứng PixelFX"
-            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-3 py-1 text-[10.5px] sm:text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
               fxMode === 'off'
                 ? 'border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#64748B]'
                 : 'border-amber-400/60 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:border-amber-500'
             }`}
           >
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>{fxMode === 'off' ? 'FX: Tắt' : `FX: ${PIXEL_FX_PACK_LABELS[fxMode]}`}</span>
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="sm:hidden">
+              {fxMode === 'off' ? 'FX' : '246'}
+            </span>
+            <span className="hidden sm:inline mobile-ls:hidden">
+              {fxMode === 'off' ? 'FX: Tắt' : `FX: ${PIXEL_FX_PACK_LABELS[fxMode]}`}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setSoundEnabled((prev) => !prev)}
             aria-label={soundEnabled ? 'Tắt âm thanh bàn cờ' : 'Bật âm thanh bàn cờ'}
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors cursor-pointer"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors shrink-0 cursor-pointer touch-manipulation"
           >
             {soundEnabled ? <Volume2 className="w-4 h-4 text-[#0284C7]" /> : <VolumeX className="w-4 h-4 text-[#64748B]" />}
-            <span className="hidden sm:inline">{soundEnabled ? 'Âm Bật' : 'Tắt Tiếng'}</span>
+            <span className="hidden sm:inline mobile-ls:hidden">{soundEnabled ? 'Âm Bật' : 'Tắt Tiếng'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleTheme}
-            className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] px-2 sm:px-3 py-1 text-[10.5px] sm:text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
           >
-            {theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}
+            <span className="sm:hidden">{theme === 'dark' ? 'Tối' : 'Sáng'}</span>
+            <span className="hidden sm:inline">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
           </button>
         </div>
       </div>
 
       {/* Main 2-Column Game Shell */}
-      <div className="grid grid-cols-1 mobile-ls:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-12 gap-4 mobile-ls:gap-2.5 lg:gap-6 items-start">
+      <div className="grid grid-cols-1 mobile-ls:grid-cols-[minmax(0,1fr)_316px] lg:grid-cols-12 gap-3 sm:gap-4 mobile-ls:gap-2.5 lg:gap-6 items-start">
         {/* Board Column */}
-        <div className="mobile-ls:min-w-0 lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-2.5 mobile-ls:gap-1.5">
+        <div className="mobile-ls:min-w-0 lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-1.5 sm:gap-2.5 mobile-ls:gap-1">
           {/* Top Compact Opponent Strip */}
-          <div className="w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-106px)*0.9))] flex items-center justify-between gap-2 px-3 py-2 mobile-ls:px-2 mobile-ls:py-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-full max-w-[min(100%,calc((100dvh-410px)*0.9))] sm:max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[360px] flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 mobile-ls:px-2 mobile-ls:py-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div
                 aria-hidden="true"
-                className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
+                className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
                   topSide === 'black'
                     ? 'bg-[#F4F2EE] text-[#0F172A] border-[#1E293B]'
                     : 'bg-[#FFF8EC] text-[#B91C1C] border-[#B91C1C]'
@@ -1351,7 +1401,7 @@ export function XiangqiGameSection({
                 <p className="text-xs sm:text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate">
                   {getPlayerLabel(topSide)}
                 </p>
-                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
                   {gameMode === 'ai' && isAiThinking && activeSideToMove === topSide
                     ? `Đang tính nước đi (${activeLevelInfo.badge})...`
                     : activeSideToMove === topSide && effectiveGameState === 'playing'
@@ -1363,7 +1413,7 @@ export function XiangqiGameSection({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {inCheckSide === topSide && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
@@ -1371,7 +1421,7 @@ export function XiangqiGameSection({
                 </span>
               )}
               <span
-                className={`font-mono text-xs sm:text-sm font-semibold tabular-nums px-2.5 py-1 rounded-lg ${
+                className={`font-mono text-xs sm:text-sm font-semibold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                   isOnlineMode && online.displayClocksMs && activeSideToMove === topSide && effectiveGameState === 'playing'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
@@ -1387,10 +1437,10 @@ export function XiangqiGameSection({
           {/* Interactive 2D Board Stage + Overlays */}
           <div
             ref={containerRef}
-            className={`relative w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-106px)*0.9))] ${
+            className={`relative w-full ${
               isOnlineMode && (!onlineSnap || onlineSnap.status === 'waiting')
-                ? 'min-h-[470px] sm:min-h-0 sm:aspect-[9/10]'
-                : 'aspect-[9/10]'
+                ? 'max-w-[500px] xl:max-w-[520px] min-h-[480px] sm:min-h-0 sm:aspect-[9/10] mobile-ls:max-w-[440px] mobile-ls:min-h-[265px] mobile-ls:aspect-auto'
+                : 'max-w-[min(100%,calc((100dvh-410px)*0.9))] sm:max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-174px)*0.9))] aspect-[9/10]'
             } mx-auto rounded-2xl overflow-hidden shadow-[0_20px_50px_-18px_rgba(7,11,20,0.38)] border-2 border-[#3E2718] dark:border-[#2B3E5E] select-none touch-none`}
           >
             <canvas
@@ -1429,15 +1479,15 @@ export function XiangqiGameSection({
               <div
                 role="region"
                 aria-label="Màn hình bắt đầu Cờ Tướng"
-                className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center mobile-ls:justify-center p-3 sm:p-5 mobile-ls:p-2 text-center overflow-y-auto"
+                className="absolute inset-0 flex flex-col items-center p-3 sm:p-5 mobile-ls:p-2 text-center overflow-y-auto overscroll-contain"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.88)' }}
               >
-                <div className="w-full max-w-md space-y-2 sm:space-y-3 mobile-ls:space-y-1.5 text-white">
+                <div className="w-full max-w-md my-auto space-y-2 sm:space-y-3 mobile-ls:space-y-1.5 text-white">
                   {/* Sculpted Lacquer Token Emblem */}
-                  <div className="flex flex-col items-center gap-1.5 sm:gap-2 mobile-ls:gap-0">
+                  <div className="flex flex-col items-center gap-1 sm:gap-2 mobile-ls:gap-0">
                     <svg
                       viewBox="0 0 144 66"
-                      className="w-24 h-11 sm:w-32 sm:h-14 mobile-ls:hidden"
+                      className="hidden sm:block w-32 h-14 mobile-ls:hidden"
                       aria-hidden="true"
                     >
                       <defs>
@@ -1494,8 +1544,8 @@ export function XiangqiGameSection({
                   </div>
 
                   {/* Mode Selection */}
-                  <div className="space-y-1 text-left">
-                    <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300">
+                  <div className="space-y-1 text-left mobile-ls:hidden">
+                    <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-amber-300">
                       1. Chọn Chế Độ Chơi
                     </p>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -1542,37 +1592,37 @@ export function XiangqiGameSection({
 
                   {/* Difficulty Selection (10 Levels) */}
                   {gameMode === 'ai' && (
-                    <div className="space-y-1.5 mobile-ls:space-y-1 text-left">
+                    <div className="space-y-1.5 text-left mobile-ls:hidden">
                       <div className="flex items-center justify-between gap-1.5">
-                        <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300 truncate">
+                        <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-amber-300 truncate">
                           2. Chọn Cấp AI
                         </p>
-                        <span className="text-[10px] sm:text-xs mobile-ls:text-[9px] font-semibold text-amber-200 whitespace-nowrap">
+                        <span className="text-[10px] sm:text-xs font-semibold text-amber-200 whitespace-nowrap">
                           {activeLevelInfo.badge} · {activeLevelInfo.name}
                         </span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1.5 mobile-ls:gap-1">
+                      <div className="grid grid-cols-5 gap-1.5">
                         {XIANGQI_LEVELS.map((cfg) => (
                           <button
                             key={cfg.level}
                             type="button"
                             aria-label={`Chọn ${cfg.badge} ${cfg.name}`}
                             onClick={() => setDifficulty(cfg.level)}
-                            className={`min-h-[34px] mobile-ls:min-h-[28px] py-1 sm:py-1.5 mobile-ls:py-1 rounded-lg border text-center transition-all cursor-pointer ${
+                            className={`min-h-[34px] py-1 sm:py-1.5 rounded-lg border text-center transition-all cursor-pointer ${
                               difficulty === cfg.level
                                 ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-sm'
                                 : 'bg-slate-900/90 text-slate-200 border-slate-700 hover:border-slate-500'
                             }`}
                           >
-                            <div className="text-[11px] sm:text-xs mobile-ls:text-[10px] font-mono leading-tight whitespace-nowrap">
-                              <span className="mobile-ls:hidden">Cấp </span>
-                              <span className="hidden mobile-ls:inline">C</span>
+                            <div className="text-[11px] sm:text-xs font-mono leading-tight whitespace-nowrap">
+                              <span className="sm:inline hidden">Cấp </span>
+                              <span className="sm:hidden">C</span>
                               {cfg.level}
                             </div>
                           </button>
                         ))}
                       </div>
-                      <p className="hidden sm:block mobile-ls:hidden text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700/80 rounded-lg px-2.5 py-1 leading-snug truncate">
+                      <p className="hidden sm:block text-[11px] text-slate-300 bg-slate-900/80 border border-slate-700/80 rounded-lg px-2.5 py-1 leading-snug truncate">
                         <strong className="text-amber-300">{activeLevelInfo.name}:</strong>{' '}
                         {activeLevelInfo.summary}
                       </p>
@@ -1582,31 +1632,31 @@ export function XiangqiGameSection({
                   {/* Side Selection */}
                   {gameMode === 'ai' && (
                     <div className="space-y-1 text-left">
-                      <p className="text-[10px] sm:text-[11px] mobile-ls:text-[9px] font-mono uppercase tracking-wider text-amber-300">
+                      <p className="text-[10px] sm:text-[11px] mobile-ls:hidden font-mono uppercase tracking-wider text-amber-300">
                         3. Chọn Phe Thi Đấu
                       </p>
                       <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mobile-ls:gap-1">
                         <button
                           type="button"
                           onClick={() => setPlayerSide('red')}
-                          className={`min-h-[38px] mobile-ls:min-h-[30px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
+                          className={`min-h-[38px] mobile-ls:min-h-[28px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                             playerIsRed
                               ? 'bg-red-700 text-white border-red-400'
                               : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
                           }`}
                         >
-                          Quân Đỏ <span className="mobile-ls:hidden">(Đi Trước)</span>
+                          <span className="mobile-ls:hidden">Quân </span>Đỏ <span className="hidden sm:inline mobile-ls:hidden">(Đi Trước)</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPlayerSide('black')}
-                          className={`min-h-[38px] mobile-ls:min-h-[30px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer ${
+                          className={`min-h-[38px] mobile-ls:min-h-[28px] px-2 py-1.5 sm:px-3 sm:py-2 mobile-ls:py-1 rounded-xl border text-[11px] sm:text-sm mobile-ls:text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                             !playerIsRed
                               ? 'bg-slate-100 text-slate-950 border-white'
                               : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
                           }`}
                         >
-                          Quân Đen <span className="mobile-ls:hidden">(Đi Sau)</span>
+                          <span className="mobile-ls:hidden">Quân </span>Đen <span className="hidden sm:inline mobile-ls:hidden">(Đi Sau)</span>
                         </button>
                       </div>
                     </div>
@@ -1616,12 +1666,16 @@ export function XiangqiGameSection({
                     type="button"
                     data-start="true"
                     onClick={() => startNewGame()}
-                    className="w-full py-2.5 sm:py-3 mobile-ls:py-2 px-5 mobile-ls:px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base mobile-ls:text-xs inline-flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.98] cursor-pointer"
+                    className="w-full py-2.5 sm:py-3 mobile-ls:py-1.5 px-5 mobile-ls:px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base mobile-ls:text-xs inline-flex items-center justify-center gap-1.5 shadow-lg transition-transform active:scale-[0.98] cursor-pointer"
                   >
-                    <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
-                    Bắt Đầu Ván Đấu
+                    <Play className="w-4 h-4 sm:w-5 sm:h-5 mobile-ls:w-3.5 mobile-ls:h-3.5 fill-current shrink-0" />
+                    <span className="mobile-ls:hidden">Bắt Đầu Ván Đấu</span>
+                    <span className="hidden mobile-ls:inline">Bắt Đầu</span>
                   </button>
 
+                  <p className="hidden mobile-ls:block text-[9.5px] text-slate-300/90 leading-tight">
+                    Đổi chế độ &amp; cấp AI ở bảng bên phải →
+                  </p>
                   <p className="hidden sm:block mobile-ls:hidden text-[10px] sm:text-[11px] text-slate-300/90">
                     Chạm hoặc kéo thả quân · Enter Bắt đầu · Z Đi lại · H Gợi ý
                   </p>
@@ -1635,40 +1689,40 @@ export function XiangqiGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Trò chơi đang tạm dừng"
-                className="absolute inset-0 flex items-center justify-center p-5"
+                className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.82)' }}
               >
-                <div className="w-full max-w-xs rounded-2xl bg-[#111827] border border-slate-700 p-6 text-center space-y-4 text-white shadow-2xl">
-                  <p className="text-xs font-mono uppercase tracking-widest text-amber-400">
+                <div className="w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-slate-700 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                  <p className="text-[11px] font-mono uppercase tracking-widest text-amber-400">
                     Tạm Dừng Ván Cờ
                   </p>
-                  <h3 className="font-display text-2xl font-bold">Đang Nghỉ Giữa Hiệp</h3>
-                  <div className="grid grid-cols-2 gap-2 text-left bg-slate-900 rounded-xl p-3 border border-slate-800">
+                  <h3 className="font-display text-xl sm:text-2xl mobile-ls:text-base font-bold">Đang Nghỉ Giữa Hiệp</h3>
+                  <div className="grid grid-cols-2 gap-2 text-left bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-800">
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Tổng Nước</div>
-                      <div className="font-mono text-base font-bold tabular-nums">
+                      <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
                         {moveHistory.length}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
-                      <div className="font-mono text-base font-bold tabular-nums">
+                      <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
                         {formatDuration(elapsedSeconds)}
                       </div>
                     </div>
                   </div>
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-1.5 sm:space-y-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() => setGameState('playing')}
-                      className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
+                      className="w-full min-h-[42px] mobile-ls:min-h-[34px] py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer touch-manipulation"
                     >
                       Tiếp Tục Đánh (P)
                     </button>
                     <button
                       type="button"
                       onClick={() => startNewGame()}
-                      className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
+                      className="w-full min-h-[42px] mobile-ls:min-h-[34px] py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm cursor-pointer touch-manipulation"
                     >
                       Chơi Lại Từ Đầu
                     </button>
@@ -1678,7 +1732,7 @@ export function XiangqiGameSection({
                         clearAiTimer();
                         setGameState('title');
                       }}
-                      className="w-full py-2 px-4 rounded-xl text-slate-300 hover:text-white text-xs cursor-pointer"
+                      className="w-full min-h-[34px] py-1.5 px-4 rounded-xl text-slate-300 hover:text-white text-xs cursor-pointer"
                     >
                       Về Màn Hình Cấu Hình
                     </button>
@@ -1693,43 +1747,43 @@ export function XiangqiGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Kết quả ván Cờ Tướng"
-                className="absolute inset-0 flex items-center justify-center p-5"
+                className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.85)' }}
               >
-                <div className="w-full max-w-sm rounded-2xl bg-[#111827] border border-amber-500/40 p-6 text-center space-y-4 text-white shadow-2xl">
-                  <div className="mx-auto w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                    <Trophy className="w-6 h-6" />
+                <div className="w-full max-w-sm my-auto rounded-2xl bg-[#111827] border border-amber-500/40 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                  <div className="mx-auto w-10 h-10 sm:w-12 sm:h-12 mobile-ls:hidden rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                    <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
-                  <div className="space-y-1">
-                    <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                  <div className="space-y-0.5 sm:space-y-1">
+                    <h3 className="font-display text-xl sm:text-3xl mobile-ls:text-base font-bold text-white">
                       {resultHeadline}
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-300">{resultSubtext}</p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 bg-slate-900 rounded-xl p-3 border border-slate-800 text-center">
+                  <div className="grid grid-cols-3 gap-2 bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-800 text-center">
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Số Nước</div>
-                      <div className="font-mono text-base font-bold tabular-nums">
+                      <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
                         {activeMoveHistory.length}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
-                      <div className="font-mono text-base font-bold tabular-nums">
+                      <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
                         {formatDuration(elapsedSeconds)}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Quân Ăn</div>
-                      <div className="font-mono text-base font-bold tabular-nums">
+                      <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
                         {capturedStats.bottomCaptured.length}
                       </div>
                     </div>
                   </div>
 
                   {isOnlineMode && onlineSnap ? (
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
                       {isOnlinePlayer &&
                         !onlineSnap.players.red?.left &&
                         !onlineSnap.players.black?.left && (
@@ -1737,7 +1791,7 @@ export function XiangqiGameSection({
                             type="button"
                             disabled={onlineSnap.rematchRequests.includes(onlineSeat)}
                             onClick={online.requestRematch}
-                            className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-65 text-slate-950 font-bold text-sm cursor-pointer"
+                            className="flex-1 min-h-[42px] mobile-ls:min-h-[34px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-65 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer touch-manipulation"
                           >
                             {onlineSnap.rematchRequests.includes(onlineSeat)
                               ? 'Đang Chờ Đấu Lại...'
@@ -1747,25 +1801,25 @@ export function XiangqiGameSection({
                       <button
                         type="button"
                         onClick={online.leaveRoom}
-                        className="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
+                        className="flex-1 min-h-[42px] mobile-ls:min-h-[34px] py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm cursor-pointer touch-manipulation"
                       >
                         Về Sảnh Online
                       </button>
                     </div>
                   ) : (
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
                       <button
                         type="button"
                         data-start="true"
                         onClick={() => startNewGame()}
-                        className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
+                        className="flex-1 min-h-[42px] mobile-ls:min-h-[34px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer touch-manipulation"
                       >
                         Chơi Ván Mới
                       </button>
                       <button
                         type="button"
                         onClick={() => setGameState('title')}
-                        className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer"
+                        className="min-h-[42px] mobile-ls:min-h-[34px] py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm cursor-pointer touch-manipulation"
                       >
                         Đổi Chế Độ
                       </button>
@@ -1777,11 +1831,11 @@ export function XiangqiGameSection({
           </div>
 
           {/* Bottom Compact Player Strip */}
-          <div className="w-full max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[min(100%,calc((100dvh-132px)*0.9))] flex items-center justify-between gap-2 px-3 py-2 mobile-ls:px-2 mobile-ls:py-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-full max-w-[min(100%,calc((100dvh-410px)*0.9))] sm:max-w-[500px] xl:max-w-[520px] mobile-ls:max-w-[360px] flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 mobile-ls:px-2 mobile-ls:py-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div
                 aria-hidden="true"
-                className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
+                className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-display font-bold text-xs sm:text-sm border-2 shrink-0 ${
                   bottomSide === 'red'
                     ? 'bg-[#FFF8EC] text-[#B91C1C] border-[#B91C1C]'
                     : 'bg-[#F4F2EE] text-[#0F172A] border-[#1E293B]'
@@ -1790,10 +1844,10 @@ export function XiangqiGameSection({
                 {bottomSide === 'red' ? '帥' : '將'}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate">
+                <p className="text-xs sm:text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate">
                   {getPlayerLabel(bottomSide)}
                 </p>
-                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
                   {effectiveGameState === 'playing' && activeSideToMove === bottomSide
                     ? 'Đến lượt đi'
                     : `Đã ăn ${capturedStats.bottomCaptured.length} quân${
@@ -1805,16 +1859,16 @@ export function XiangqiGameSection({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {inCheckSide === bottomSide && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-600 text-white text-xs font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
                   Chiếu Tướng!
                 </span>
               )}
               {isOnlineMode && online.displayClocksMs && (
                 <span
-                  className={`font-mono text-xs sm:text-sm font-bold tabular-nums px-2.5 py-1 rounded-lg ${
+                  className={`font-mono text-xs sm:text-sm font-bold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                     activeSideToMove === bottomSide && effectiveGameState === 'playing'
                       ? 'bg-emerald-600 text-white'
                       : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
@@ -1824,7 +1878,7 @@ export function XiangqiGameSection({
                 </span>
               )}
               <span
-                className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${
+                className={`text-[11px] sm:text-xs font-semibold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg whitespace-nowrap ${
                   activeSideToMove === bottomSide && effectiveGameState === 'playing'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8]'
@@ -1846,23 +1900,262 @@ export function XiangqiGameSection({
               </span>
             </div>
           </div>
+
+          {/* Mobile Portrait Thumb-Zone Quick Command Dock (Hidden on Desktop lg+ and Mobile Landscape) */}
+          <div
+            data-testid="xiangqi-mobile-thumb-dock"
+            className="lg:hidden mobile-ls:hidden w-full max-w-[520px] space-y-1.5 pt-0.5"
+          >
+            {/* Row 1: Quick Mode Switch + Compact AI Level Stepper */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex-1 min-w-[205px] grid grid-cols-3 gap-1 p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (gameMode !== 'ai') {
+                      if (isOnlineMode && onlineSnap) online.leaveRoom();
+                      setGameMode('ai');
+                      startNewGame(playerSide, 'ai');
+                    }
+                  }}
+                  className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
+                    gameMode === 'ai'
+                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      : 'text-[#475569] dark:text-[#CBD5E1]'
+                  }`}
+                >
+                  <Bot className="w-3.5 h-3.5 shrink-0" />
+                  Đấu AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (gameMode !== 'pvp') {
+                      if (isOnlineMode && onlineSnap) online.leaveRoom();
+                      setGameMode('pvp');
+                      startNewGame(playerSide, 'pvp');
+                    }
+                  }}
+                  className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
+                    gameMode === 'pvp'
+                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      : 'text-[#475569] dark:text-[#CBD5E1]'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  2 Người
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isOnlineMode) {
+                      clearAiTimer();
+                      setGameMode('online');
+                    }
+                  }}
+                  className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
+                    isOnlineMode
+                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      : 'text-[#475569] dark:text-[#CBD5E1]'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0" />
+                  Online
+                </button>
+              </div>
+
+              {gameMode === 'ai' && (
+                <div
+                  role="group"
+                  aria-label="Điều chỉnh cấp độ AI nhanh"
+                  className="inline-flex items-center p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] shrink-0"
+                >
+                  <button
+                    type="button"
+                    aria-label="Giảm cấp độ AI"
+                    disabled={difficulty <= 1}
+                    onClick={() => setDifficulty((prev) => Math.max(1, prev - 1) as XiangqiDifficulty)}
+                    className="min-w-[36px] min-h-[38px] rounded-lg inline-flex items-center justify-center text-[#070B14] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#13203A] disabled:opacity-35 cursor-pointer touch-manipulation"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2 font-mono text-xs font-bold tabular-nums text-[#0284C7] dark:text-[#38BDF8] whitespace-nowrap">
+                    AI C{difficulty}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Tăng cấp độ AI"
+                    disabled={difficulty >= 10}
+                    onClick={() => setDifficulty((prev) => Math.min(10, prev + 1) as XiangqiDifficulty)}
+                    className="min-w-[36px] min-h-[38px] rounded-lg inline-flex items-center justify-center text-[#070B14] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#13203A] disabled:opacity-35 cursor-pointer touch-manipulation"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Urgent Online Draw Offer Banner in Thumb Zone */}
+            {isOnlineMode &&
+              onlineSnap &&
+              onlineSnap.status === 'playing' &&
+              isOnlinePlayer &&
+              onlineSnap.drawOfferBy !== null &&
+              onlineSnap.drawOfferBy !== onlineSeat && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-amber-900 dark:text-amber-200">
+                    Đối thủ cầu hòa
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => online.respondDraw(true)}
+                      className="min-h-[36px] px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer touch-manipulation"
+                    >
+                      Đồng Ý
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => online.respondDraw(false)}
+                      className="min-h-[36px] px-3 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold cursor-pointer touch-manipulation"
+                    >
+                      Từ Chối
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            {/* Row 2: 44px Thumb Action Strip */}
+            {isOnlineMode ? (
+              onlineSnap && (
+                <div className="grid grid-cols-4 gap-1.5">
+                  {onlineSnap.status === 'finished' && isOnlinePlayer ? (
+                    <button
+                      type="button"
+                      disabled={onlineSnap.rematchRequests.includes(onlineSeat)}
+                      onClick={online.requestRematch}
+                      className="col-span-2 min-h-[44px] px-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-60 whitespace-nowrap cursor-pointer touch-manipulation"
+                    >
+                      <RotateCcw className="w-4 h-4 shrink-0" />
+                      {onlineSnap.rematchRequests.includes(onlineSeat) ? 'Chờ Đấu Lại' : 'Đấu Lại'}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!isOnlinePlayer || onlineSnap.status !== 'playing' || onlineSnap.drawOfferBy === onlineSeat}
+                        onClick={online.offerDraw}
+                        className="min-h-[44px] px-2 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                      >
+                        <Handshake className="w-4 h-4 text-amber-500 shrink-0" />
+                        Cầu Hòa
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!isOnlinePlayer || onlineSnap.status !== 'playing'}
+                        onClick={online.resign}
+                        className="min-h-[44px] px-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 disabled:opacity-45 text-xs font-semibold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                      >
+                        <Flag className="w-4 h-4 shrink-0" />
+                        Xin Thua
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById('online-chat-section-xiangqi')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
+                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  >
+                    <MessageSquare className="w-4 h-4 text-[#0284C7] shrink-0" />
+                    Chat{onlineSnap.chat.length > 0 ? ` (${onlineSnap.chat.length})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={online.leaveRoom}
+                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    Rời
+                  </button>
+                </div>
+              )
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleUndoMove}
+                  disabled={snapshots.length <= 1 || gameState === 'title'}
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                >
+                  <Undo2 className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <span>Đi Lại</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShowHint}
+                  disabled={!isHumanTurn}
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                >
+                  <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>Gợi Ý</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (gameState === 'playing') {
+                      clearAiTimer();
+                      setGameState('paused');
+                    } else if (gameState === 'paused') {
+                      setGameState('playing');
+                    }
+                  }}
+                  disabled={gameState !== 'playing' && gameState !== 'paused'}
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                >
+                  {gameState === 'paused' ? (
+                    <>
+                      <Play className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span>Tiếp</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-4 h-4 text-[#475569] dark:text-[#94A3B8] shrink-0" />
+                      <span>Tạm Dừng</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startNewGame()}
+                  className="min-h-[44px] px-1.5 rounded-xl bg-[#0A192F] dark:bg-[#0284C7] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  <span>Ván Mới</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right Side Control Dock & Live Match Log */}
-        <aside className="lg:col-span-5 xl:col-span-5 space-y-4 mobile-ls:max-h-[calc(100dvh-64px)] mobile-ls:overflow-y-auto mobile-ls:pr-1 mobile-ls:space-y-2">
+        <aside className="lg:col-span-5 xl:col-span-5 space-y-3 sm:space-y-4 mobile-ls:max-h-[calc(100dvh-100px)] mobile-ls:overflow-y-auto mobile-ls:pr-1 mobile-ls:space-y-2">
           {/* Action Toolbar */}
-          <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] p-4 sm:p-5 mobile-ls:p-2.5 space-y-4 mobile-ls:space-y-2">
+          <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] p-3.5 sm:p-5 mobile-ls:p-2.5 space-y-3 sm:space-y-4 mobile-ls:space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#070B14] dark:text-[#F1F5F9]">
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#070B14] dark:text-[#F1F5F9] whitespace-nowrap truncate">
                 Bảng Điều Khiển Ván Đấu
               </h2>
-              <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+              <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap shrink-0">
                 Nước #{activeMoveHistory.length}
               </span>
             </div>
 
-            {/* Mode Quick Switch */}
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Chuyển chế độ chơi">
+            {/* Mode Quick Switch (Hidden on Portrait Mobile where Thumb Dock sits above) */}
+            <div className="hidden lg:grid mobile-ls:grid grid-cols-3 gap-1.5" role="group" aria-label="Chuyển chế độ chơi">
               <button
                 type="button"
                 onClick={() => {
@@ -1872,7 +2165,7 @@ export function XiangqiGameSection({
                     startNewGame(playerSide, 'ai');
                   }
                 }}
-                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   gameMode === 'ai'
                     ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
                     : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
@@ -1890,7 +2183,7 @@ export function XiangqiGameSection({
                     startNewGame(playerSide, 'pvp');
                   }
                 }}
-                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   gameMode === 'pvp'
                     ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
                     : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
@@ -1908,7 +2201,7 @@ export function XiangqiGameSection({
                     setGameMode('online');
                   }
                 }}
-                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   isOnlineMode
                     ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
                     : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
@@ -1941,8 +2234,8 @@ export function XiangqiGameSection({
               )
             ) : (
               <>
-                {/* 44px+ Tactile Controls Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 mobile-ls:grid-cols-2 gap-2.5 mobile-ls:gap-1.5">
+                {/* 44px+ Tactile Controls Grid (Hidden on Portrait Mobile where Thumb Dock sits above) */}
+                <div className="hidden lg:grid mobile-ls:grid grid-cols-2 gap-2.5 mobile-ls:gap-1.5">
                   <button
                     type="button"
                     onClick={handleUndoMove}

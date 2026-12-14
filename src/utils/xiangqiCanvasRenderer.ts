@@ -160,8 +160,10 @@ export interface XiangqiSlideAnim {
 export interface XiangqiDragRenderState {
   active: boolean;
   hasMoved: boolean;
+  isTouch?: boolean;
   from: BoardCoord | null;
   piece: XiangqiPiece | null;
+  hoverTarget?: BoardCoord | null;
   canvasX: number;
   canvasY: number;
 }
@@ -680,10 +682,13 @@ export function renderXiangqiBoardCanvas(params: {
   ctx.globalAlpha = 0.88;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const riverFontSize = Math.max(12, Math.round(cellSize * 0.34));
+  const riverFontSize = Math.max(8, Math.round(cellSize * 0.32));
   ctx.font = `700 ${riverFontSize}px "Noto Serif Display", "Noto Serif", "Plus Jakarta Sans", serif`;
-  ctx.fillText(isFlipped ? '漢 界 · HÁN GIỚI' : '楚 河 · SỞ HÀ', gridLeft + cellSize * 2, riverCenterY);
-  ctx.fillText(isFlipped ? '楚 河 · SỞ HÀ' : '漢 界 · HÁN GIỚI', gridLeft + cellSize * 6, riverCenterY);
+  const useCompactRiver = cellSize < 26;
+  const leftRiverText = useCompactRiver ? (isFlipped ? '漢 界' : '楚 河') : isFlipped ? '漢 界 · HÁN GIỚI' : '楚 河 · SỞ HÀ';
+  const rightRiverText = useCompactRiver ? (isFlipped ? '楚 河' : '漢 界') : isFlipped ? '楚 河 · SỞ HÀ' : '漢 界 · HÁN GIỚI';
+  ctx.fillText(leftRiverText, gridLeft + cellSize * 2, riverCenterY);
+  ctx.fillText(rightRiverText, gridLeft + cellSize * 6, riverCenterY);
 
   // Subtle central diamond seal ornament on river
   ctx.strokeStyle = palette.riverText;
@@ -791,14 +796,26 @@ export function renderXiangqiBoardCanvas(params: {
     });
   }
 
-  // 9. Dragged piece
+  // 9. Drag hover intersection reticle + Dragged piece
   if (dragState.active && dragState.hasMoved && dragState.piece) {
+    if (dragState.hoverTarget) {
+      const hpt = boardToCanvasPoint(dragState.hoverTarget);
+      ctx.save();
+      ctx.strokeStyle = palette.highlightSelected;
+      ctx.lineWidth = 2.6;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+      ctx.beginPath();
+      ctx.arc(hpt.x, hpt.y, pieceRadius * 1.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     drawTactileXiangqiPiece(
       ctx,
       dragState.piece,
       dragState.canvasX,
       dragState.canvasY,
-      pieceRadius * 1.12,
+      pieceRadius * (dragState.isTouch ? 1.22 : 1.12),
       palette,
       { isSelected: true, isLifted: true }
     );

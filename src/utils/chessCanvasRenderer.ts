@@ -119,8 +119,10 @@ export interface ChessSlideAnim {
 export interface ChessDragRenderState {
   active: boolean;
   hasMoved: boolean;
+  isTouch?: boolean;
   from: BoardCoord | null;
   piece: ChessPiece | null;
+  hoverTarget?: BoardCoord | null;
   canvasX: number;
   canvasY: number;
 }
@@ -747,15 +749,27 @@ export function renderChessBoardCanvas(params: {
     });
   }
 
-  // 11. Dragged piece
+  // 11. Drag hover square highlight + Dragged piece
   if (dragState.active && dragState.hasMoved && dragState.piece) {
+    if (dragState.hoverTarget) {
+      const { dr, dc } = toDisplay(dragState.hoverTarget);
+      const hx = pad + dc * cellSize;
+      const hy = pad + dr * cellSize;
+      ctx.save();
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+      ctx.fillRect(hx + 1, hy + 1, cellSize - 2, cellSize - 2);
+      ctx.strokeStyle = palette.highlightSelected;
+      ctx.lineWidth = Math.max(2.5, cellSize * 0.065);
+      ctx.strokeRect(hx + 2, hy + 2, cellSize - 4, cellSize - 4);
+      ctx.restore();
+    }
     drawStauntonPiece(
       ctx,
       dragState.piece.type,
       dragState.piece.side,
       dragState.canvasX,
       dragState.canvasY,
-      pieceSize * 1.14,
+      pieceSize * (dragState.isTouch ? 1.24 : 1.14),
       { isLifted: true }
     );
   }

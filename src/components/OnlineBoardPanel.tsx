@@ -100,8 +100,8 @@ export function OnlineBoardLobbyOverlay({
     }
   };
 
-  const firstSeatLabel = gameType === 'chess' ? 'Trắng (Đi Trước)' : 'Đỏ (Đi Trước)';
-  const secondSeatLabel = 'Đen (Đi Sau)';
+  const firstSeatShort = gameType === 'chess' ? 'Trắng' : 'Đỏ';
+  const secondSeatShort = 'Đen';
 
   // Waiting Room View inside overlay
   if (roomSnapshot && roomSnapshot.status === 'waiting') {
@@ -221,7 +221,7 @@ export function OnlineBoardLobbyOverlay({
       role="region"
       aria-label={`Sảnh Chơi Online ${gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}`}
       data-testid="online-lobby-overlay"
-      className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-4 text-white overflow-y-auto"
+      className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-4 text-white overflow-y-auto overscroll-contain"
       style={{ backgroundColor: 'rgba(10, 15, 28, 0.92)' }}
     >
       <div className="w-full max-w-md space-y-2.5 text-left">
@@ -229,14 +229,14 @@ export function OnlineBoardLobbyOverlay({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Globe className="w-4 h-4 text-sky-400 shrink-0" />
-            <h3 className="font-display text-base sm:text-lg font-bold truncate">
+            <h3 className="font-display text-sm sm:text-lg font-bold truncate">
               Đấu Trường Online · {gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}
             </h3>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               data-testid="online-connection-badge"
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap ${
                 connectionStatus === 'connected'
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                   : connectionStatus === 'error'
@@ -268,9 +268,9 @@ export function OnlineBoardLobbyOverlay({
                 onClick={onRetryConnection}
                 title="Thử kết nối lại"
                 aria-label="Thử kết nối lại"
-                className="p-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 cursor-pointer"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 cursor-pointer touch-manipulation"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -310,7 +310,7 @@ export function OnlineBoardLobbyOverlay({
             value={playerName}
             onChange={(e) => onChangePlayerName(e.target.value)}
             placeholder="Nhập tên của bạn..."
-            className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:outline-none text-xs sm:text-sm text-white"
+            className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:outline-none text-base sm:text-sm text-white"
           />
         </div>
 
@@ -319,13 +319,13 @@ export function OnlineBoardLobbyOverlay({
           <span className="block text-[10px] font-mono uppercase tracking-wider text-amber-300">
             Thời Gian Thi Đấu
           </span>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1.5">
             {ONLINE_TIME_CONTROLS.map((tc) => (
               <button
                 key={tc.id}
                 type="button"
                 onClick={() => setTimeControl(tc.id)}
-                className={`min-h-[32px] px-1.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-1.5 py-1 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer touch-manipulation ${
                   timeControl === tc.id
                     ? 'bg-sky-500 text-slate-950 border-sky-300 font-bold'
                     : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
@@ -339,38 +339,39 @@ export function OnlineBoardLobbyOverlay({
 
         {/* Quick Match + Create Room Controls */}
         <div className="rounded-xl bg-slate-900/90 border border-slate-700/90 p-2.5 space-y-2">
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-1.5">
             {(
               [
-                { id: 'first', label: firstSeatLabel },
-                { id: 'second', label: secondSeatLabel },
-                { id: 'random', label: 'Ngẫu Nhiên' },
+                { id: 'first', short: firstSeatShort, sub: 'Đi Trước' },
+                { id: 'second', short: secondSeatShort, sub: 'Đi Sau' },
+                { id: 'random', short: 'Ngẫu Nhiên', sub: '' },
               ] as const
             ).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setSeatPref(opt.id)}
-                className={`min-h-[30px] px-1.5 py-1 rounded-lg border text-[10px] sm:text-[11px] font-medium cursor-pointer truncate ${
+                className={`min-h-[38px] px-1.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer whitespace-nowrap truncate touch-manipulation ${
                   seatPref === opt.id
                     ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                     : 'bg-slate-800 text-slate-300 border-slate-700'
                 }`}
               >
-                {opt.label}
+                <span>{opt.short}</span>
+                {opt.sub && <span className="hidden sm:inline opacity-80"> ({opt.sub})</span>}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
+            <label className="inline-flex items-center gap-2 min-h-[32px] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={isPublic}
                 onChange={(e) => setIsPublic(e.target.checked)}
-                className="rounded border-slate-600 accent-sky-500"
+                className="w-4 h-4 rounded border-slate-600 accent-sky-500"
               />
-              Hiện phòng trong danh sách công khai
+              Hiện phòng công khai
             </label>
           </div>
 
@@ -380,9 +381,9 @@ export function OnlineBoardLobbyOverlay({
               data-testid="online-quick-match-btn"
               disabled={connectionStatus !== 'connected'}
               onClick={() => onQuickMatch(timeControl)}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
-              <Zap className="w-4 h-4 fill-current" />
+              <Zap className="w-4 h-4 fill-current shrink-0" />
               Ghép Nhanh
             </button>
 
@@ -391,9 +392,9 @@ export function OnlineBoardLobbyOverlay({
               data-testid="online-create-room-btn"
               disabled={connectionStatus !== 'connected'}
               onClick={() => onCreateRoom({ seatPref, isPublic, timeControl })}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
-              <Swords className="w-4 h-4" />
+              <Swords className="w-4 h-4 shrink-0" />
               Tạo Phòng
             </button>
           </div>
@@ -422,14 +423,14 @@ export function OnlineBoardLobbyOverlay({
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(normalizeRoomCode(e.target.value))}
               placeholder="VD: K7M9P2"
-              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:outline-none font-mono uppercase tracking-widest text-xs sm:text-sm text-white"
+              className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:outline-none font-mono uppercase tracking-widest text-base sm:text-sm text-white"
             />
           </div>
           <button
             type="submit"
             data-testid="online-join-code-btn"
             disabled={connectionStatus !== 'connected' || joinCodeInput.length < 4}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-45 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0"
+            className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-45 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 touch-manipulation"
           >
             Vào Phòng
           </button>
@@ -709,8 +710,7 @@ export function OnlineMatchSidebarPanel({
         </button>
       </div>
 
-      {/* Compact In-Room Chat */}
-      <div className="rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] p-2.5 space-y-2">
+        <div id={`online-chat-section-${gameType}`} className="rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] inline-flex items-center gap-1 whitespace-nowrap">
             <MessageSquare className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
@@ -722,7 +722,7 @@ export function OnlineMatchSidebarPanel({
                 key={phrase}
                 type="button"
                 onClick={() => onSendChat(phrase)}
-                className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1E293B] border border-[#DCE6F2] dark:border-[#334155] text-[10px] text-[#334155] dark:text-[#CBD5E1] hover:border-[#0284C7] whitespace-nowrap cursor-pointer"
+                className="min-h-[30px] px-2 py-0.5 rounded bg-white dark:bg-[#1E293B] border border-[#DCE6F2] dark:border-[#334155] text-[11px] text-[#334155] dark:text-[#CBD5E1] hover:border-[#0284C7] whitespace-nowrap cursor-pointer touch-manipulation"
               >
                 {phrase}
               </button>
@@ -764,15 +764,15 @@ export function OnlineMatchSidebarPanel({
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Nhắn tin với đối thủ..."
-            className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#0B1222] border border-[#DCE6F2] dark:border-[#1E2E4A] text-xs text-[#070B14] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0284C7]"
+            className="flex-1 min-h-[40px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#0B1222] border border-[#DCE6F2] dark:border-[#1E2E4A] text-base sm:text-xs text-[#070B14] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0284C7]"
           />
           <button
             type="submit"
             aria-label="Gửi tin nhắn"
             disabled={!chatInput.trim()}
-            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 text-white cursor-pointer"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 text-white cursor-pointer touch-manipulation"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-4 h-4" />
           </button>
         </form>
       </div>
