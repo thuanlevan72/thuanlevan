@@ -94,29 +94,88 @@ function drawPolygon(
   ctx.closePath();
 }
 
+const MAX_RADIAL_GLOW_CACHE = 28;
+const radialGlowStampCache = new Map<string, HTMLCanvasElement>();
+
+function getRadialGlowStamp(stops: readonly [number, string][]): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = stops.map(([offset, color]) => `${offset}:${color}`).join('|');
+  const cached = radialGlowStampCache.get(key);
+  if (cached) return cached;
+
+  if (radialGlowStampCache.size >= MAX_RADIAL_GLOW_CACHE) {
+    const oldest = radialGlowStampCache.keys().next().value;
+    if (oldest) radialGlowStampCache.delete(oldest);
+  }
+
+  const size = 96;
+  const half = size * 0.5;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  const grad = octx.createRadialGradient(half, half, 2, half, half, half);
+  for (const [offset, color] of stops) {
+    grad.addColorStop(offset, color);
+  }
+  octx.fillStyle = grad;
+  octx.beginPath();
+  octx.arc(half, half, half, 0, Math.PI * 2);
+  octx.fill();
+
+  radialGlowStampCache.set(key, off);
+  return off;
+}
+
+export function drawCachedRadialGlow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  stops: readonly [number, string][]
+) {
+  const safeR = Math.max(2, Number.isFinite(radius) ? radius : 2);
+  const stamp = getRadialGlowStamp(stops);
+  if (stamp) {
+    ctx.drawImage(stamp, x - safeR, y - safeR, safeR * 2, safeR * 2);
+    return;
+  }
+  const grad = ctx.createRadialGradient(x, y, Math.min(4, safeR * 0.1), x, y, safeR);
+  for (const [offset, color] of stops) {
+    grad.addColorStop(offset, color);
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, safeR, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+const CRATER_STOPS: Record<GroundCraterFx['kind'], readonly [number, string][]> = {
+  frost: [
+    [0, 'rgba(186, 230, 253, 0.45)'],
+    [0.6, 'rgba(56, 189, 248, 0.2)'],
+    [1, 'rgba(14, 116, 144, 0)'],
+  ],
+  plasma: [
+    [0, 'rgba(244, 114, 182, 0.45)'],
+    [0.55, 'rgba(139, 92, 246, 0.25)'],
+    [1, 'rgba(15, 23, 42, 0)'],
+  ],
+  scorch: [
+    [0, 'rgba(9, 9, 11, 0.85)'],
+    [0.55, 'rgba(69, 26, 3, 0.48)'],
+    [1, 'rgba(0, 0, 0, 0)'],
+  ],
+};
+
 export function drawGroundCraters(ctx: CanvasRenderingContext2D, craters: readonly GroundCraterFx[]) {
   for (const cr of craters) {
     const fade = Math.max(0, Math.min(1, cr.life / cr.maxLife));
     ctx.save();
     ctx.globalAlpha = fade * 0.52;
-    const grad = ctx.createRadialGradient(cr.x, cr.y, 1, cr.x, cr.y, cr.radius);
-    if (cr.kind === 'frost') {
-      grad.addColorStop(0, 'rgba(186, 230, 253, 0.45)');
-      grad.addColorStop(0.6, 'rgba(56, 189, 248, 0.2)');
-      grad.addColorStop(1, 'rgba(14, 116, 144, 0)');
-    } else if (cr.kind === 'plasma') {
-      grad.addColorStop(0, 'rgba(244, 114, 182, 0.45)');
-      grad.addColorStop(0.55, 'rgba(139, 92, 246, 0.25)');
-      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    } else {
-      grad.addColorStop(0, 'rgba(9, 9, 11, 0.85)');
-      grad.addColorStop(0.55, 'rgba(69, 26, 3, 0.48)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cr.x, cr.y, cr.radius, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, cr.x, cr.y, cr.radius, CRATER_STOPS[cr.kind] ?? CRATER_STOPS.scorch);
 
     ctx.strokeStyle =
       cr.kind === 'frost' ? 'rgba(224, 242, 254, 0.45)' : 'rgba(251, 146, 60, 0.32)';
@@ -261,15 +320,12 @@ export function drawOverheatSpecialFx(
     } else if (fx.kind === 'vortex') {
       ctx.translate(fx.x, fx.y);
       ctx.globalAlpha = t * 0.92;
-      const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, fxR);
-      halo.addColorStop(0, '#020617');
-      halo.addColorStop(0.32, '#581C87');
-      halo.addColorStop(0.65, 'rgba(192, 132, 252, 0.55)');
-      halo.addColorStop(1, 'rgba(192, 132, 252, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, fxR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, fxR, [
+        [0, '#020617'],
+        [0.32, '#581C87'],
+        [0.65, 'rgba(192, 132, 252, 0.55)'],
+        [1, 'rgba(192, 132, 252, 0)'],
+      ]);
 
       ctx.strokeStyle = '#E879F9';
       ctx.lineWidth = 2.2;
@@ -289,14 +345,11 @@ export function drawOverheatSpecialFx(
     } else if (fx.kind === 'cyclone') {
       ctx.translate(fx.x, fx.y);
       ctx.globalAlpha = t * 0.88;
-      const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, fxR);
-      cg.addColorStop(0, 'rgba(224, 231, 255, 0.5)');
-      cg.addColorStop(0.5, 'rgba(129, 140, 248, 0.45)');
-      cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(0, 0, fxR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, fxR, [
+        [0, 'rgba(224, 231, 255, 0.5)'],
+        [0.5, 'rgba(129, 140, 248, 0.45)'],
+        [1, 'rgba(56, 189, 248, 0)'],
+      ]);
 
       ctx.rotate(-animTime * 11);
       ctx.strokeStyle = '#A5B4FC';
@@ -397,15 +450,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.22 + (1 - t) * 0.78;
       const curR = Math.max(8, fxR * expand);
       ctx.globalAlpha = t * 0.92;
-      const ng = ctx.createRadialGradient(0, 0, 4, 0, 0, curR);
-      ng.addColorStop(0, '#FFFFFF');
-      ng.addColorStop(0.28, '#FEF08A');
-      ng.addColorStop(0.65, 'rgba(250, 204, 21, 0.42)');
-      ng.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = ng;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.28, '#FEF08A'],
+        [0.65, 'rgba(250, 204, 21, 0.42)'],
+        [1, 'rgba(56, 189, 248, 0)'],
+      ]);
 
       ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 3.2;
@@ -427,15 +477,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.25 + (1 - t) * 0.75;
       const curR = Math.max(10, fxR * expand);
       ctx.globalAlpha = t * 0.92;
-      const cg = ctx.createRadialGradient(0, 0, 5, 0, 0, curR);
-      cg.addColorStop(0, '#FFFFFF');
-      cg.addColorStop(0.25, '#67E8F9');
-      cg.addColorStop(0.65, 'rgba(192, 132, 252, 0.35)');
-      cg.addColorStop(1, 'rgba(34, 211, 238, 0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.25, '#67E8F9'],
+        [0.65, 'rgba(192, 132, 252, 0.35)'],
+        [1, 'rgba(34, 211, 238, 0)'],
+      ]);
 
       ctx.strokeStyle = '#67E8F9';
       ctx.lineWidth = 3;
@@ -457,16 +504,13 @@ export function drawOverheatSpecialFx(
       const expand = 0.18 + (1 - t) * 0.85;
       const curR = Math.max(12, fxR * expand);
       ctx.globalAlpha = Math.min(0.95, t * 1.15);
-      const og = ctx.createRadialGradient(0, 0, 6, 0, 0, curR);
-      og.addColorStop(0, '#FFFFFF');
-      og.addColorStop(0.22, '#FDE047');
-      og.addColorStop(0.55, 'rgba(244, 63, 94, 0.38)');
-      og.addColorStop(0.82, 'rgba(56, 189, 248, 0.2)');
-      og.addColorStop(1, 'rgba(244, 63, 94, 0)');
-      ctx.fillStyle = og;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.22, '#FDE047'],
+        [0.55, 'rgba(244, 63, 94, 0.38)'],
+        [0.82, 'rgba(56, 189, 248, 0.2)'],
+        [1, 'rgba(244, 63, 94, 0)'],
+      ]);
 
       ctx.strokeStyle = '#FDE047';
       ctx.lineWidth = 3.5;
@@ -496,15 +540,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.25 + (1 - t) * 0.75;
       const curR = Math.max(10, fxR * expand);
       ctx.globalAlpha = t * 0.88;
-      const vg = ctx.createRadialGradient(0, 0, 5, 0, 0, curR);
-      vg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-      vg.addColorStop(0.28, 'rgba(240, 171, 252, 0.45)');
-      vg.addColorStop(0.68, 'rgba(168, 85, 247, 0.22)');
-      vg.addColorStop(1, 'rgba(88, 28, 135, 0)');
-      ctx.fillStyle = vg;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, 'rgba(255, 255, 255, 0.85)'],
+        [0.28, 'rgba(240, 171, 252, 0.45)'],
+        [0.68, 'rgba(168, 85, 247, 0.22)'],
+        [1, 'rgba(88, 28, 135, 0)'],
+      ]);
 
       ctx.strokeStyle = '#F0ABFC';
       ctx.lineWidth = 2.6;
@@ -556,15 +597,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.2 + (1 - t) * 0.85;
       const curR = Math.max(8, fxR * expand);
       ctx.globalAlpha = t * 0.92;
-      const dg = ctx.createRadialGradient(0, 0, 4, 0, 0, curR);
-      dg.addColorStop(0, '#FFFFFF');
-      dg.addColorStop(0.28, fx.kind === 'phase2_surge' ? '#FDE047' : '#FB7185');
-      dg.addColorStop(0.66, fx.kind === 'phase2_surge' ? 'rgba(239, 68, 68, 0.42)' : 'rgba(225, 29, 72, 0.36)');
-      dg.addColorStop(1, 'rgba(225, 29, 72, 0)');
-      ctx.fillStyle = dg;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.28, fx.kind === 'phase2_surge' ? '#FDE047' : '#FB7185'],
+        [0.66, fx.kind === 'phase2_surge' ? 'rgba(239, 68, 68, 0.42)' : 'rgba(225, 29, 72, 0.36)'],
+        [1, 'rgba(225, 29, 72, 0)'],
+      ]);
       ctx.strokeStyle = fx.color || '#F43F5E';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -575,15 +613,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.24 + (1 - t) * 0.78;
       const curR = Math.max(10, fxR * expand);
       ctx.globalAlpha = t * 0.92;
-      const ag = ctx.createRadialGradient(0, 0, 5, 0, 0, curR);
-      ag.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-      ag.addColorStop(0.28, 'rgba(56, 189, 248, 0.44)');
-      ag.addColorStop(0.66, 'rgba(250, 204, 21, 0.22)');
-      ag.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = ag;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, 'rgba(255, 255, 255, 0.85)'],
+        [0.28, 'rgba(56, 189, 248, 0.44)'],
+        [0.66, 'rgba(250, 204, 21, 0.22)'],
+        [1, 'rgba(56, 189, 248, 0)'],
+      ]);
       ctx.strokeStyle = '#FDE047';
       ctx.lineWidth = 3;
       drawPolygon(ctx, 0, 0, 6, curR * 0.92, animTime * 1.3);
@@ -639,15 +674,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.22 + (1 - t) * 0.8;
       const curR = Math.max(8, fxR * expand);
       ctx.globalAlpha = t * 0.9;
-      const ng = ctx.createRadialGradient(0, 0, 4, 0, 0, curR);
-      ng.addColorStop(0, '#FFFFFF');
-      ng.addColorStop(0.32, '#F0ABFC');
-      ng.addColorStop(0.7, 'rgba(56, 189, 248, 0.28)');
-      ng.addColorStop(1, 'rgba(139, 92, 246, 0)');
-      ctx.fillStyle = ng;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.32, '#F0ABFC'],
+        [0.7, 'rgba(56, 189, 248, 0.28)'],
+        [1, 'rgba(139, 92, 246, 0)'],
+      ]);
       ctx.strokeStyle = '#F0ABFC';
       ctx.lineWidth = 2.4;
       drawPolygon(ctx, 0, 0, 5, curR * 0.84, animTime * 2);
@@ -657,15 +689,12 @@ export function drawOverheatSpecialFx(
       const expand = 0.22 + (1 - t) * 0.8;
       const curR = Math.max(10, fxR * expand);
       ctx.globalAlpha = t * 0.94;
-      const tg = ctx.createRadialGradient(0, 0, 5, 0, 0, curR);
-      tg.addColorStop(0, '#FFFFFF');
-      tg.addColorStop(0.28, '#93C5FD');
-      tg.addColorStop(0.62, 'rgba(96, 165, 250, 0.34)');
-      tg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = tg;
-      ctx.beginPath();
-      ctx.arc(0, 0, curR, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedRadialGlow(ctx, 0, 0, curR, [
+        [0, '#FFFFFF'],
+        [0.28, '#93C5FD'],
+        [0.62, 'rgba(96, 165, 250, 0.34)'],
+        [1, 'rgba(56, 189, 248, 0)'],
+      ]);
 
       ctx.strokeStyle = '#60A5FA';
       ctx.lineWidth = 2.6;
@@ -795,11 +824,7 @@ export function drawProjectileEnhanced(
 
   if (pr.kind === 'sawblade') {
     ctx.rotate(animTime * 22);
-    const bladeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 12);
-    bladeGrad.addColorStop(0, '#FFFFFF');
-    bladeGrad.addColorStop(0.45, pr.color);
-    bladeGrad.addColorStop(1, '#881337');
-    ctx.fillStyle = bladeGrad;
+    ctx.fillStyle = pr.color;
     ctx.strokeStyle = pr.visualTier === 4 ? '#FDE047' : '#FECDD3';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -814,9 +839,13 @@ export function drawProjectileEnhanced(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#881337';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;
@@ -824,15 +853,12 @@ export function drawProjectileEnhanced(
 
   if (pr.kind === 'tempest_orb') {
     const spin = animTime * 15 + pr.id;
-    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 10 + pr.visualTier);
-    g.addColorStop(0, '#FFFFFF');
-    g.addColorStop(0.4, '#818CF8');
-    g.addColorStop(0.8, '#38BDF8');
-    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10 + pr.visualTier, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, 10 + pr.visualTier, [
+      [0, '#FFFFFF'],
+      [0.4, '#818CF8'],
+      [0.8, '#38BDF8'],
+      [1, 'rgba(56, 189, 248, 0)'],
+    ]);
 
     ctx.strokeStyle = '#E0E7FF';
     ctx.lineWidth = 1.6;
@@ -851,15 +877,12 @@ export function drawProjectileEnhanced(
   if (pr.kind === 'supernova_orb') {
     const spin = animTime * 16 + pr.id;
     const orbR = 13 + pr.visualTier * 1.4;
-    const g = ctx.createRadialGradient(0, 0, 1.5, 0, 0, orbR);
-    g.addColorStop(0, '#FFFFFF');
-    g.addColorStop(0.38, '#FEF08A');
-    g.addColorStop(0.75, pr.color || '#F59E0B');
-    g.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, orbR, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, orbR, [
+      [0, '#FFFFFF'],
+      [0.38, '#FEF08A'],
+      [0.75, pr.color || '#F59E0B'],
+      [1, 'rgba(250, 204, 21, 0)'],
+    ]);
 
     ctx.strokeStyle = '#38BDF8';
     ctx.lineWidth = 1.8;
@@ -903,15 +926,12 @@ export function drawProjectileEnhanced(
 
   if (pr.kind === 'nebula_meteor') {
     const mR = 12 + pr.visualTier * 1.4;
-    const mg = ctx.createRadialGradient(0, 0, 1.5, 0, 0, mR);
-    mg.addColorStop(0, '#FFFFFF');
-    mg.addColorStop(0.35, '#F0ABFC');
-    mg.addColorStop(0.78, pr.color || '#A855F7');
-    mg.addColorStop(1, 'rgba(168, 85, 247, 0)');
-    ctx.fillStyle = mg;
-    ctx.beginPath();
-    ctx.arc(0, 0, mR, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, mR, [
+      [0, '#FFFFFF'],
+      [0.35, '#F0ABFC'],
+      [0.78, pr.color || '#A855F7'],
+      [1, 'rgba(168, 85, 247, 0)'],
+    ]);
 
     ctx.rotate(animTime * 14 + pr.id);
     ctx.strokeStyle = '#38BDF8';
@@ -928,11 +948,7 @@ export function drawProjectileEnhanced(
   if (pr.kind === 'hyperion_shell') {
     const s = 1 + pr.visualTier * 0.1;
     ctx.scale(s, s);
-    const hg = ctx.createLinearGradient(-16, 0, 14, 0);
-    hg.addColorStop(0, 'rgba(244, 63, 94, 0)');
-    hg.addColorStop(0.45, '#F43F5E');
-    hg.addColorStop(1, '#FEF08A');
-    ctx.fillStyle = hg;
+    ctx.fillStyle = '#F43F5E';
     ctx.beginPath();
     ctx.moveTo(15, 0);
     ctx.lineTo(-10, -6.5);
@@ -943,6 +959,14 @@ export function drawProjectileEnhanced(
     ctx.strokeStyle = '#FDE047';
     ctx.lineWidth = 1.6;
     ctx.stroke();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(-4, -3.2);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-4, 3.2);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
     return;
   }
@@ -1024,15 +1048,19 @@ export function drawProjectileEnhanced(
   } else if (pr.kind === 'missile' || pr.kind === 'bomblet') {
     const sc = pr.kind === 'bomblet' ? 0.74 : pr.visualTier === 4 ? 1.18 : 1.04;
     ctx.scale(sc, sc);
-    const flameG = ctx.createLinearGradient(-5, 0, -21, 0);
-    flameG.addColorStop(0, '#FFFFFF');
-    flameG.addColorStop(0.35, '#FDE047');
-    flameG.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = flameG;
+    const tipX = -19 - (Math.sin(animTime * 38 + pr.id) + 1) * 2;
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.75)';
     ctx.beginPath();
     ctx.moveTo(-5, -3.5);
-    ctx.lineTo(-20 - Math.random() * 5, 0);
+    ctx.lineTo(tipX, 0);
     ctx.lineTo(-5, 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.moveTo(-5, -2.1);
+    ctx.lineTo(tipX * 0.72, 0);
+    ctx.lineTo(-5, 2.1);
     ctx.closePath();
     ctx.fill();
 
@@ -1063,22 +1091,74 @@ export function drawProjectileEnhanced(
     ctx.arc(2, 0, 1.5, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // High-energy Gatling AP tracer
-    const bg = ctx.createLinearGradient(-16, 0, 8, 0);
-    bg.addColorStop(0, 'rgba(56, 189, 248, 0)');
-    bg.addColorStop(0.45, pr.isCrit ? '#FDE047' : pr.color);
-    bg.addColorStop(1, '#FFFFFF');
-    ctx.fillStyle = bg;
+    // High-energy Gatling AP tracer (zero per-bullet gradient allocation)
+    ctx.fillStyle = pr.isCrit ? '#FDE047' : pr.color;
     ctx.beginPath();
     ctx.moveTo(8 + pr.visualTier, 0);
-    ctx.lineTo(-16, -2.8);
-    ctx.lineTo(-11, 0);
-    ctx.lineTo(-16, 2.8);
+    ctx.lineTo(-15, -2.6);
+    ctx.lineTo(-10, 0);
+    ctx.lineTo(-15, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(8 + pr.visualTier, 0);
+    ctx.lineTo(-5, -1.3);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-5, 1.3);
     ctx.closePath();
     ctx.fill();
   }
 
   ctx.restore();
+}
+
+const turretBaseStampCache = new Map<string, HTMLCanvasElement>();
+
+function getTurretBaseStamp(
+  baseRadius: number,
+  useOctagon: boolean,
+  gradTop: string,
+  gradBot: string,
+  strokeCol: string,
+  strokeW: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${baseRadius}:${useOctagon ? 1 : 0}:${gradTop}:${gradBot}:${strokeCol}:${strokeW}`;
+  const hit = turretBaseStampCache.get(key);
+  if (hit) return hit;
+
+  if (turretBaseStampCache.size >= 36) {
+    const oldest = turretBaseStampCache.keys().next().value;
+    if (oldest) turretBaseStampCache.delete(oldest);
+  }
+
+  const padHalf = Math.ceil(baseRadius + 5);
+  const size = padHalf * 2;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  octx.translate(padHalf, padHalf);
+  const baseGrad = octx.createLinearGradient(-baseRadius, -baseRadius, baseRadius, baseRadius);
+  baseGrad.addColorStop(0, gradTop);
+  baseGrad.addColorStop(1, gradBot);
+  octx.fillStyle = baseGrad;
+  octx.strokeStyle = strokeCol;
+  octx.lineWidth = strokeW;
+  if (useOctagon) {
+    drawPolygon(octx, 0, 0, 8, baseRadius, Math.PI / 8);
+  } else {
+    octx.beginPath();
+    octx.arc(0, 0, baseRadius, 0, Math.PI * 2);
+  }
+  octx.fill();
+  octx.stroke();
+
+  turretBaseStampCache.set(key, off);
+  return off;
 }
 
 export function drawGunTurretSprite(
@@ -1103,13 +1183,10 @@ export function drawGunTurretSprite(
   ctx.ellipse(1.5, 4.5, baseRadius + 2.5, (baseRadius + 2.2) * 0.9, 0, 0, Math.PI * 2);
   ctx.fill();
   if (tier === 4) {
-    const auraGrad = ctx.createRadialGradient(0, 0, baseRadius * 0.4, 0, 0, baseRadius + 12);
-    auraGrad.addColorStop(0, isOmega ? 'rgba(251, 146, 60, 0.34)' : 'rgba(250, 204, 21, 0.32)');
-    auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = auraGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, baseRadius + 12, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, baseRadius + 12, [
+      [0, isOmega ? 'rgba(251, 146, 60, 0.34)' : 'rgba(250, 204, 21, 0.32)'],
+      [1, 'rgba(0, 0, 0, 0)'],
+    ]);
   }
   ctx.restore();
 
@@ -1171,31 +1248,23 @@ export function drawGunTurretSprite(
     ctx.restore();
   }
 
-  const baseGrad = ctx.createLinearGradient(-baseRadius, -baseRadius, baseRadius, baseRadius);
+  let gradTop = tier >= 3 ? '#1E3A8A' : '#1E293B';
+  let gradBot = '#090D16';
   if (type === 'tesla' || type === 'tempest' || type === 'aurora_spire' || type === 'thunder_loom') {
-    baseGrad.addColorStop(0, '#0C4A6E');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = '#0C4A6E';
   } else if (type === 'beacon' || type === 'cryo' || type === 'radar' || type === 'quantum_prism') {
-    baseGrad.addColorStop(0, '#064E3B');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = '#064E3B';
   } else if (type === 'astral_ark' || type === 'nebula_core') {
-    baseGrad.addColorStop(0, '#4A044E');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = '#4A044E';
   } else if (type === 'aurelia_cannon') {
-    baseGrad.addColorStop(0, '#422006');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = '#422006';
   } else if (type === 'paradox_scythe') {
-    baseGrad.addColorStop(0, '#083344');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = '#083344';
   } else if (isOmega) {
-    baseGrad.addColorStop(0, tier >= 3 ? '#4C0519' : '#271222');
-    baseGrad.addColorStop(1, '#0F172A');
-  } else {
-    baseGrad.addColorStop(0, tier >= 3 ? '#1E3A8A' : '#1E293B');
-    baseGrad.addColorStop(1, '#090D16');
+    gradTop = tier >= 3 ? '#4C0519' : '#271222';
+    gradBot = '#0F172A';
   }
-  ctx.fillStyle = baseGrad;
-  ctx.strokeStyle = isOmega
+  const strokeCol = isOmega
     ? tier >= 3
       ? '#FB923C'
       : '#F43F5E'
@@ -1206,15 +1275,25 @@ export function drawGunTurretSprite(
         : tier === 2
           ? '#38BDF8'
           : '#64748B';
-  ctx.lineWidth = tier >= 3 ? 2.5 : 2;
-  if (tier >= 3 || isOmega) {
-    drawPolygon(ctx, 0, 0, 8, baseRadius, Math.PI / 8);
+  const strokeW = tier >= 3 ? 2.5 : 2;
+  const useOctagon = tier >= 3 || isOmega;
+  const baseStamp = getTurretBaseStamp(baseRadius, useOctagon, gradTop, gradBot, strokeCol, strokeW);
+  if (baseStamp) {
+    const padHalf = Math.ceil(baseRadius + 5);
+    ctx.drawImage(baseStamp, -padHalf, -padHalf);
   } else {
-    ctx.beginPath();
-    ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
+    ctx.fillStyle = gradTop;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = strokeW;
+    if (useOctagon) {
+      drawPolygon(ctx, 0, 0, 8, baseRadius, Math.PI / 8);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.stroke();
   }
-  ctx.fill();
-  ctx.stroke();
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
   ctx.lineWidth = 1.2;
@@ -2909,15 +2988,12 @@ export function drawOrbitalBeamsAndZones(
     const zr = Math.max(8, Number.isFinite(z.radius) ? z.radius : 8);
     ctx.save();
     ctx.globalAlpha = fade * 0.62 * safeScale;
-    const grad = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, zr);
-    grad.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
-    grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.42)');
-    grad.addColorStop(0.82, 'rgba(220, 38, 38, 0.22)');
-    grad.addColorStop(1, 'rgba(127, 29, 29, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(z.x, z.y, zr, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, z.x, z.y, zr, [
+      [0, 'rgba(254, 240, 138, 0.58)'],
+      [0.45, 'rgba(249, 115, 22, 0.42)'],
+      [0.82, 'rgba(220, 38, 38, 0.22)'],
+      [1, 'rgba(127, 29, 29, 0)'],
+    ]);
 
     // Bubbling radiation crust perimeter
     ctx.strokeStyle = 'rgba(251, 146, 60, 0.68)';
@@ -2938,13 +3014,9 @@ export function drawOrbitalBeamsAndZones(
     const skyTop = -40;
 
     // Outer solar column bloom
-    ctx.globalAlpha = t * 0.38;
-    const colGrad = ctx.createLinearGradient(bm.x - beamHalfW * 2.2, 0, bm.x + beamHalfW * 2.2, 0);
-    colGrad.addColorStop(0, 'rgba(249, 115, 22, 0)');
-    colGrad.addColorStop(0.5, bm.color);
-    colGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = colGrad;
-    ctx.fillRect(bm.x - beamHalfW * 2.2, skyTop, beamHalfW * 4.4, bm.y - skyTop);
+    ctx.globalAlpha = t * 0.24;
+    ctx.fillStyle = bm.color;
+    ctx.fillRect(bm.x - beamHalfW * 1.8, skyTop, beamHalfW * 3.6, bm.y - skyTop);
 
     // Mid plasma sheath
     ctx.globalAlpha = t * 0.78;
@@ -2957,15 +3029,12 @@ export function drawOrbitalBeamsAndZones(
     ctx.fillRect(bm.x - beamHalfW * 0.24, skyTop, beamHalfW * 0.48, bm.y - skyTop);
 
     // Ground flare disc
-    const hitGrad = ctx.createRadialGradient(bm.x, bm.y, 2, bm.x, bm.y, br * 1.05);
-    hitGrad.addColorStop(0, '#FFFFFF');
-    hitGrad.addColorStop(0.35, '#FDE047');
-    hitGrad.addColorStop(0.7, bm.color);
-    hitGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = hitGrad;
-    ctx.beginPath();
-    ctx.ellipse(bm.x, bm.y, br * 1.05, br * 0.65, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, bm.x, bm.y, br * 1.05, [
+      [0, '#FFFFFF'],
+      [0.35, '#FDE047'],
+      [0.7, bm.color],
+      [1, 'rgba(249, 115, 22, 0)'],
+    ]);
     ctx.restore();
   }
 }
@@ -2993,15 +3062,12 @@ export function drawSingularityHoles(
 
     // Gravitational pull field boundary
     ctx.globalAlpha = visAlpha * 0.46;
-    const wellGrad = ctx.createRadialGradient(0, 0, coreRadius * 0.6, 0, 0, hr);
-    wellGrad.addColorStop(0, 'rgba(2, 6, 23, 0.96)');
-    wellGrad.addColorStop(0.32, 'rgba(88, 28, 135, 0.56)');
-    wellGrad.addColorStop(0.72, 'rgba(168, 85, 247, 0.22)');
-    wellGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-    ctx.fillStyle = wellGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, hr, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, hr, [
+      [0, 'rgba(2, 6, 23, 0.96)'],
+      [0.32, 'rgba(88, 28, 135, 0.56)'],
+      [0.72, 'rgba(168, 85, 247, 0.22)'],
+      [1, 'rgba(168, 85, 247, 0)'],
+    ]);
 
     // Swirling accretion spiral arms
     ctx.globalAlpha = visAlpha * 0.85;
@@ -3184,14 +3250,11 @@ export function drawChronoFieldsAndSlashes(
 
     // Subtle translucent time-dilation dome (kept transparent so road & enemies remain crisp)
     ctx.globalAlpha = visAlpha * 0.42;
-    const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, fr);
-    grad.addColorStop(0, isOmega ? 'rgba(192, 132, 252, 0.24)' : 'rgba(34, 211, 238, 0.22)');
-    grad.addColorStop(0.68, 'rgba(56, 189, 248, 0.14)');
-    grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, fr, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, fr, [
+      [0, isOmega ? 'rgba(192, 132, 252, 0.24)' : 'rgba(34, 211, 238, 0.22)'],
+      [0.68, 'rgba(56, 189, 248, 0.14)'],
+      [1, 'rgba(34, 211, 238, 0)'],
+    ]);
 
     // Outer astral dial ring + 12 clock ticks
     ctx.globalAlpha = visAlpha * 0.85;
@@ -3288,14 +3351,11 @@ export function drawVoidRifts(
 
     // Subtle void fissure floor field so roads & enemies stay crisp
     ctx.globalAlpha = visAlpha * 0.34;
-    const vg = ctx.createRadialGradient(0, 0, 5, 0, 0, rr);
-    vg.addColorStop(0, isOmega ? 'rgba(244, 63, 94, 0.42)' : 'rgba(232, 121, 249, 0.36)');
-    vg.addColorStop(0.65, 'rgba(139, 92, 246, 0.16)');
-    vg.addColorStop(1, 'rgba(88, 28, 135, 0)');
-    ctx.fillStyle = vg;
-    ctx.beginPath();
-    ctx.arc(0, 0, rr, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, rr, [
+      [0, isOmega ? 'rgba(244, 63, 94, 0.42)' : 'rgba(232, 121, 249, 0.36)'],
+      [0.65, 'rgba(139, 92, 246, 0.16)'],
+      [1, 'rgba(88, 28, 135, 0)'],
+    ]);
 
     // Crisp spinning tri-prism perimeter + fracture rays
     ctx.globalAlpha = visAlpha * 0.88;
@@ -3360,14 +3420,11 @@ export function drawAuroraPylons(
 
     // Subtle electromagnetic storm aura
     ctx.globalAlpha = visAlpha * 0.34;
-    const ag = ctx.createRadialGradient(0, 0, 4, 0, 0, pr);
-    ag.addColorStop(0, isOmega ? 'rgba(56, 189, 248, 0.35)' : 'rgba(45, 212, 191, 0.32)');
-    ag.addColorStop(0.68, 'rgba(34, 211, 238, 0.14)');
-    ag.addColorStop(1, 'rgba(45, 212, 191, 0)');
-    ctx.fillStyle = ag;
-    ctx.beginPath();
-    ctx.arc(0, 0, pr, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedRadialGlow(ctx, 0, 0, pr, [
+      [0, isOmega ? 'rgba(56, 189, 248, 0.35)' : 'rgba(45, 212, 191, 0.32)'],
+      [0.68, 'rgba(34, 211, 238, 0.14)'],
+      [1, 'rgba(45, 212, 191, 0)'],
+    ]);
 
     // Pulsing magnetic perimeter ring
     ctx.globalAlpha = visAlpha * 0.85;

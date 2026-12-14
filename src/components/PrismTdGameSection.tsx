@@ -117,6 +117,7 @@ import {
 import { PrismTdGunGlyph } from './PrismTdGunGlyph.tsx';
 import {
   drawAuroraPylons,
+  drawCachedRadialGlow,
   drawCarrierDrones,
   drawChronoFieldsAndSlashes,
   drawEnemySprite,
@@ -363,7 +364,11 @@ export function PrismTdGameSection({
 
   const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
   if (!pixelFxEngineRef.current) {
-    pixelFxEngineRef.current = new PixelFxCanvasEngine({ maxConcurrent: 16 });
+    pixelFxEngineRef.current = new PixelFxCanvasEngine({
+      maxConcurrent: 8,
+      targetFps: 22,
+      maxRasterPerFrame: 3,
+    });
   }
   const fxModeRef = useRef<TdFxMode>(fxMode);
   fxModeRef.current = fxMode;
@@ -389,6 +394,15 @@ export function PrismTdGameSection({
       if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
       }
+      const s = simRef.current;
+      const crowded = isCompactViewportRef.current || s.speedMult >= 2 || s.enemies.length > 14;
+      engine.setRenderProfile({
+        maxConcurrent: s.speedMult >= 3 || isCompactViewportRef.current ? 5 : 8,
+        targetFps: s.speedMult >= 3 ? 16 : crowded ? 20 : 24,
+        maxRasterPerFrame: crowded ? 2 : 3,
+        lowPowerMode: crowded,
+      });
+
       const meta = getPixelFxMeta(effectId);
       const [fw, fh] = meta?.size ?? [128, 128];
       const desiredPx = opts?.desiredPx ?? 88;
@@ -724,41 +738,100 @@ export function PrismTdGameSection({
         liveBoss = en;
       }
     }
-    setHud({
-      difficulty: s.difficulty,
-      gameMode: s.gameMode,
-      energy: Math.round(s.energy),
-      coreHp: Math.max(0, Math.round(s.coreHp)),
-      maxCoreHp: s.maxCoreHp,
-      coreShield: Math.max(0, Math.round(s.coreShield)),
-      maxCoreShield: s.maxCoreShield,
-      wave: s.wave,
-      totalWaves: s.totalWaves,
-      score: Math.round(s.score),
-      bestScore: Math.round(s.bestScore),
-      kills: s.kills,
-      totalDamage: Math.round(s.totalDamage),
-      totalDps: Math.round(s.totalDps),
-      waveActive: s.waveActive,
-      nextWaveCountdown: Math.max(0, Math.ceil(s.nextWaveTimer)),
-      remainingEnemies: s.spawnQueue.length + s.enemies.filter((e) => e.hp > 0 && e.koTimer <= 0).length,
-      overdrivePct: Math.min(100, Math.round(s.overdriveCharge)),
-      overdriveActive: s.overdriveTimer > 0,
-      speedMult: s.speedMult,
-      outcome: s.outcome,
-      selectedGunVersion: s.selectedGunVersion,
-      activeBoss: liveBoss
-        ? {
-            title: liveBoss.bossTitle ?? s.map.bossSpec.title,
-            hp: Math.max(0, Math.round(liveBoss.hp)),
-            maxHp: Math.max(1, Math.round(liveBoss.maxHp)),
-            shield: Math.max(0, Math.round(liveBoss.shield)),
-            maxShield: Math.max(0, Math.round(liveBoss.maxShield)),
-            phase: liveBoss.bossPhase ?? 1,
-            color: liveBoss.bossColor ?? s.map.bossSpec.color,
-            isSuper: liveBoss.kind === 'super_boss',
-          }
-        : null,
+    const nextEnergy = Math.round(s.energy);
+    const nextCoreHp = Math.max(0, Math.round(s.coreHp));
+    const nextCoreShield = Math.max(0, Math.round(s.coreShield));
+    const nextScore = Math.round(s.score);
+    const nextBestScore = Math.round(s.bestScore);
+    const nextTotalDamage = Math.round(s.totalDamage);
+    const nextTotalDps = Math.round(s.totalDps);
+    const nextWaveCountdown = Math.max(0, Math.ceil(s.nextWaveTimer));
+    let activeEnemies = 0;
+    for (const en of s.enemies) {
+      if (en.hp > 0 && en.koTimer <= 0) activeEnemies++;
+    }
+    const nextRemaining = s.spawnQueue.length + activeEnemies;
+    const nextOverdrivePct = Math.min(100, Math.round(s.overdriveCharge));
+    const nextOverdriveActive = s.overdriveTimer > 0;
+    const nextBoss = liveBoss
+      ? {
+          title: liveBoss.bossTitle ?? s.map.bossSpec.title,
+          hp: Math.max(0, Math.round(liveBoss.hp)),
+          maxHp: Math.max(1, Math.round(liveBoss.maxHp)),
+          shield: Math.max(0, Math.round(liveBoss.shield)),
+          maxShield: Math.max(0, Math.round(liveBoss.maxShield)),
+          phase: liveBoss.bossPhase ?? 1,
+          color: liveBoss.bossColor ?? s.map.bossSpec.color,
+          isSuper: liveBoss.kind === 'super_boss',
+        }
+      : null;
+
+    setHud((prev) => {
+      const bossSame =
+        prev.activeBoss === null && nextBoss === null
+          ? true
+          : prev.activeBoss !== null &&
+            nextBoss !== null &&
+            prev.activeBoss.title === nextBoss.title &&
+            prev.activeBoss.hp === nextBoss.hp &&
+            prev.activeBoss.maxHp === nextBoss.maxHp &&
+            prev.activeBoss.shield === nextBoss.shield &&
+            prev.activeBoss.maxShield === nextBoss.maxShield &&
+            prev.activeBoss.phase === nextBoss.phase;
+
+      if (
+        bossSame &&
+        prev.difficulty === s.difficulty &&
+        prev.gameMode === s.gameMode &&
+        prev.energy === nextEnergy &&
+        prev.coreHp === nextCoreHp &&
+        prev.maxCoreHp === s.maxCoreHp &&
+        prev.coreShield === nextCoreShield &&
+        prev.maxCoreShield === s.maxCoreShield &&
+        prev.wave === s.wave &&
+        prev.totalWaves === s.totalWaves &&
+        prev.score === nextScore &&
+        prev.bestScore === nextBestScore &&
+        prev.kills === s.kills &&
+        prev.totalDamage === nextTotalDamage &&
+        prev.totalDps === nextTotalDps &&
+        prev.waveActive === s.waveActive &&
+        prev.nextWaveCountdown === nextWaveCountdown &&
+        prev.remainingEnemies === nextRemaining &&
+        prev.overdrivePct === nextOverdrivePct &&
+        prev.overdriveActive === nextOverdriveActive &&
+        prev.speedMult === s.speedMult &&
+        prev.outcome === s.outcome &&
+        prev.selectedGunVersion === s.selectedGunVersion
+      ) {
+        return prev;
+      }
+
+      return {
+        difficulty: s.difficulty,
+        gameMode: s.gameMode,
+        energy: nextEnergy,
+        coreHp: nextCoreHp,
+        maxCoreHp: s.maxCoreHp,
+        coreShield: nextCoreShield,
+        maxCoreShield: s.maxCoreShield,
+        wave: s.wave,
+        totalWaves: s.totalWaves,
+        score: nextScore,
+        bestScore: nextBestScore,
+        kills: s.kills,
+        totalDamage: nextTotalDamage,
+        totalDps: nextTotalDps,
+        waveActive: s.waveActive,
+        nextWaveCountdown,
+        remainingEnemies: nextRemaining,
+        overdrivePct: nextOverdrivePct,
+        overdriveActive: nextOverdriveActive,
+        speedMult: s.speedMult,
+        outcome: s.outcome,
+        selectedGunVersion: s.selectedGunVersion,
+        activeBoss: nextBoss,
+      };
     });
   }, []);
 
@@ -2028,6 +2101,7 @@ export function PrismTdGameSection({
         en.kind === 'super_boss' ? 230 : en.kind === 'boss' ? 200 : 135,
         en.kind === 'super_boss' ? 1.7 : en.kind === 'boss' ? 1.5 : 1.05
       );
+      const curActiveFx = pixelFxEngineRef.current?.activeCount() ?? 0;
       if (isBossTier) {
         spawnTdPixelFx(pickTdMilestoneFx('enemy_death_boss', en.id), en.x, en.y, {
           desiredPx: en.kind === 'super_boss' ? 156 : 132,
@@ -2035,17 +2109,18 @@ export function PrismTdGameSection({
           autoStopAfter: 1.35,
         });
       } else if (
-        en.isElite ||
-        en.kind === 'armored' ||
-        en.kind === 'juggernaut' ||
-        en.kind === 'shieldbearer'
+        curActiveFx < 6 &&
+        (en.isElite ||
+          en.kind === 'armored' ||
+          en.kind === 'juggernaut' ||
+          en.kind === 'shieldbearer')
       ) {
         spawnTdPixelFx(pickTdMilestoneFx('enemy_death_heavy', en.id), en.x, en.y, {
           desiredPx: 88,
           priority: 2,
           autoStopAfter: 0.9,
         });
-      } else if (s.speedMult < 3 || en.id % 2 === 0) {
+      } else if (curActiveFx < 4 && s.speedMult === 1 && s.enemies.length <= 16 && en.id % 2 === 0) {
         spawnTdPixelFx(pickTdMilestoneFx('enemy_death_normal', en.id), en.x, en.y, {
           desiredPx: 66,
           alpha: 0.85,
@@ -3853,8 +3928,9 @@ export function PrismTdGameSection({
 
           if (fxModeRef.current !== 'off') {
             const curActive = pixelFxEngineRef.current?.activeCount() ?? 0;
-            const shotRate = profile.cooldownSec >= 0.45 ? 0.85 : 0.28;
-            if (curActive < 13 && Math.random() < shotRate) {
+            const shotRate = profile.cooldownSec >= 0.55 ? 0.45 : 0.14;
+            const allowSpeed = s.speedMult < 3 || profile.cooldownSec >= 0.65;
+            if (curActive < 4 && allowSpeed && s.enemies.length <= 22 && Math.random() < shotRate) {
               const fxTargetX = isSupportGun ? origin.x : target.x;
               const fxTargetY = isSupportGun ? origin.y : target.y;
               spawnTdPixelFx(
@@ -3862,11 +3938,11 @@ export function PrismTdGameSection({
                 fxTargetX,
                 fxTargetY,
                 {
-                  desiredPx: Math.min(108, 62 + gun.level * 6),
+                  desiredPx: Math.min(104, 62 + gun.level * 5),
                   alpha: 0.82,
                   playbackRate: 1.55,
                   priority: 1,
-                  autoStopAfter: 0.82,
+                  autoStopAfter: 0.78,
                   angle: gun.aimAngle,
                 }
               );
@@ -7314,7 +7390,7 @@ export function PrismTdGameSection({
         }
 
         hudSyncAccum += dt;
-        if (hudSyncAccum >= 0.15) {
+        if (hudSyncAccum >= 0.25) {
           hudSyncAccum = 0;
           syncHudFromSim();
         }
@@ -7564,20 +7640,15 @@ export function PrismTdGameSection({
           }
           drawQuantumEchoArcs(ctx, s.quantumArcs, vfxDamp.beamAlphaScale);
 
-          for (const fc of s.flameCones) {
+          for (const fc of s.flameCones.slice(-8)) {
             const fTier = fc.visualTier;
             const safeRange = Math.max(10, Number.isFinite(fc.range) ? fc.range : 10);
             ctx.save();
             ctx.translate(fc.x, fc.y);
             if (fc.isNova360) {
-              // Lv10 360° Swirling Blue-White Plasma Nova Petals
-              ctx.globalAlpha = fc.alpha * 0.44 * vfxDamp.effectAlphaScale;
-              const novaGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, safeRange);
-              novaGrad.addColorStop(0, '#FFFFFF');
-              novaGrad.addColorStop(0.35, '#38BDF8');
-              novaGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.35)');
-              novaGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
-              ctx.fillStyle = novaGrad;
+              // Lv10 360° Swirling Blue-White Plasma Nova Petals (layered translucent vector fills, zero gradient alloc)
+              ctx.globalAlpha = fc.alpha * 0.26 * vfxDamp.effectAlphaScale;
+              ctx.fillStyle = '#38BDF8';
               for (let p = 0; p < 6; p++) {
                 const pa = fc.angle + (p * Math.PI) / 3 + s.animTime * 2.5;
                 ctx.beginPath();
@@ -7586,37 +7657,41 @@ export function PrismTdGameSection({
                 ctx.closePath();
                 ctx.fill();
               }
+              ctx.globalAlpha = fc.alpha * 0.4 * vfxDamp.effectAlphaScale;
+              ctx.fillStyle = '#E0F2FE';
+              for (let p = 0; p < 6; p++) {
+                const pa = fc.angle + (p * Math.PI) / 3 + s.animTime * 2.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, safeRange * 0.56, pa - 0.28, pa + 0.28);
+                ctx.closePath();
+                ctx.fill();
+              }
               ctx.restore();
               continue;
             }
             ctx.rotate(fc.angle);
-            ctx.globalAlpha = fc.alpha * 0.52 * vfxDamp.effectAlphaScale;
-            const outerGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, safeRange);
-            if (fTier >= 3) {
-              outerGrad.addColorStop(0, '#E0F2FE');
-              outerGrad.addColorStop(0.45, '#38BDF8');
-              outerGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
-            } else {
-              outerGrad.addColorStop(0, '#FDBA74');
-              outerGrad.addColorStop(0.5, '#EA580C');
-              outerGrad.addColorStop(1, 'rgba(190, 18, 60, 0)');
-            }
-            ctx.fillStyle = outerGrad;
+            ctx.globalAlpha = fc.alpha * 0.34 * vfxDamp.effectAlphaScale;
+            ctx.fillStyle = fTier >= 3 ? '#38BDF8' : '#EA580C';
             ctx.beginPath();
             ctx.moveTo(0, 0);
             ctx.arc(0, 0, safeRange, -fc.halfArc, fc.halfArc);
             ctx.closePath();
             ctx.fill();
 
-            ctx.globalAlpha = fc.alpha * 0.78 * vfxDamp.effectAlphaScale;
-            const innerGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, safeRange * 0.68);
-            innerGrad.addColorStop(0, '#FFFFFF');
-            innerGrad.addColorStop(0.45, fTier >= 3 ? '#7DD3FC' : '#FEF08A');
-            innerGrad.addColorStop(1, fTier >= 3 ? 'rgba(56, 189, 248, 0)' : 'rgba(249, 115, 22, 0)');
-            ctx.fillStyle = innerGrad;
+            ctx.globalAlpha = fc.alpha * 0.54 * vfxDamp.effectAlphaScale;
+            ctx.fillStyle = fTier >= 3 ? '#7DD3FC' : '#FDBA74';
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.arc(0, 0, safeRange * 0.68, -fc.halfArc * 0.5, fc.halfArc * 0.5);
+            ctx.arc(0, 0, safeRange * 0.72, -fc.halfArc * 0.65, fc.halfArc * 0.65);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.globalAlpha = fc.alpha * 0.72 * vfxDamp.effectAlphaScale;
+            ctx.fillStyle = fTier >= 3 ? '#FFFFFF' : '#FEF08A';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, safeRange * 0.42, -fc.halfArc * 0.42, fc.halfArc * 0.42);
             ctx.closePath();
             ctx.fill();
             ctx.restore();
@@ -7847,14 +7922,11 @@ export function PrismTdGameSection({
               ctx.fill();
               ctx.globalAlpha = im.alpha * 0.85 * vfxDamp.flashAlphaScale;
             } else {
-              const bloom = ctx.createRadialGradient(0, 0, 1, 0, 0, safeImR);
-              bloom.addColorStop(0, '#FFFFFF');
-              bloom.addColorStop(0.35, im.color);
-              bloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              ctx.fillStyle = bloom;
-              ctx.beginPath();
-              ctx.arc(0, 0, safeImR, 0, Math.PI * 2);
-              ctx.fill();
+              drawCachedRadialGlow(ctx, 0, 0, safeImR, [
+                [0, '#FFFFFF'],
+                [0.35, im.color],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ]);
             }
 
             ctx.fillStyle = '#FFFFFF';

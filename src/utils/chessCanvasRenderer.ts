@@ -175,13 +175,17 @@ export function drawStauntonPiece(
   }
 
   if (options?.isLifted) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 8;
-  } else {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 2;
+    // Fast layered contact/hover shadow instead of expensive Gaussian shadowBlur
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.44, s * 0.34, s * 0.085, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.43, s * 0.27, s * 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   const drawBody = () => {
@@ -503,13 +507,21 @@ function drawChessHintArrow(
   const shaftEndY = toPt.y - Math.sin(angle) * (headLen * 0.65);
 
   ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
+  ctx.lineCap = 'round';
+  const shaftW = Math.max(3.5, cellSize * 0.085);
+
+  // Soft outer glow pass without slow shadowBlur
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(3.5, cellSize * 0.085);
+  ctx.globalAlpha = 0.24;
+  ctx.lineWidth = shaftW * 2.1;
+  ctx.beginPath();
+  ctx.moveTo(fromPt.x, fromPt.y);
+  ctx.lineTo(shaftEndX, shaftEndY);
+  ctx.stroke();
 
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = shaftW;
   ctx.beginPath();
   ctx.moveTo(fromPt.x, fromPt.y);
   ctx.lineTo(shaftEndX, shaftEndY);
@@ -528,12 +540,161 @@ function drawChessHintArrow(
   ctx.closePath();
   ctx.fill();
 
-  ctx.shadowBlur = 0;
   ctx.globalAlpha = 0.24;
   ctx.beginPath();
   ctx.arc(toPt.x, toPt.y, cellSize * 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+const MAX_CHESS_BOARD_CACHE = 4;
+const chessBoardCache = new Map<string, HTMLCanvasElement>();
+
+interface ChessPieceSpriteEntry {
+  canvas: HTMLCanvasElement;
+  logicalSpan: number;
+}
+const MAX_CHESS_PIECE_CACHE = 40;
+const chessPieceSpriteCache = new Map<string, ChessPieceSpriteEntry>();
+
+function getCachedChessStaticBoard(
+  width: number,
+  height: number,
+  pad: number,
+  cellSize: number,
+  dpr: number,
+  palette: ChessBoardThemePalette,
+  isFlipped: boolean
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `v1:${width}x${height}:${dpr.toFixed(2)}:${palette.id}:${isFlipped ? 1 : 0}`;
+  const existing = chessBoardCache.get(key);
+  if (existing) return existing;
+
+  if (chessBoardCache.size >= MAX_CHESS_BOARD_CACHE) {
+    const oldest = chessBoardCache.keys().next().value;
+    if (oldest) chessBoardCache.delete(oldest);
+  }
+
+  const off = document.createElement('canvas');
+  off.width = Math.round(width * dpr);
+  off.height = Math.round(height * dpr);
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  octx.scale(dpr, dpr);
+
+  // 1. Beveled Cabinet Outer Frame
+  const frameGrad = octx.createLinearGradient(0, 0, width, height);
+  frameGrad.addColorStop(0, palette.outerFrameLight);
+  frameGrad.addColorStop(0.55, palette.outerFrame);
+  frameGrad.addColorStop(1, palette.outerFrame);
+  octx.fillStyle = frameGrad;
+  octx.fillRect(0, 0, width, height);
+
+  // Fine brass/gold inlay border around playing field
+  const boardSpan = cellSize * BOARD_SIZE;
+  octx.strokeStyle = palette.frameInlay;
+  octx.globalAlpha = 0.55;
+  octx.lineWidth = 1.25;
+  octx.strokeRect(pad - 2.5, pad - 2.5, boardSpan + 5, boardSpan + 5);
+  octx.globalAlpha = 1;
+
+  // 2. 8x8 Textured Squares
+  for (let dr = 0; dr < BOARD_SIZE; dr++) {
+    for (let dc = 0; dc < BOARD_SIZE; dc++) {
+      const boardRow = isFlipped ? BOARD_SIZE - 1 - dr : dr;
+      const boardCol = isFlipped ? BOARD_SIZE - 1 - dc : dc;
+      const isLight = (boardRow + boardCol) % 2 === 0;
+      const x = pad + dc * cellSize;
+      const y = pad + dr * cellSize;
+
+      drawSquareTexture(octx, palette.id, x, y, cellSize, isLight, boardRow, boardCol, palette);
+    }
+  }
+
+  // Subtle recessed inner shadow along board border
+  octx.strokeStyle = 'rgba(0, 0, 0, 0.36)';
+  octx.lineWidth = 1.8;
+  octx.strokeRect(pad, pad, boardSpan, boardSpan);
+
+  // 3. Coordinate Labels (A-H, 1-8) in outer frame margin
+  const coordFontSize = Math.max(9, Math.round(pad * 0.5));
+  octx.fillStyle = palette.coordText;
+  octx.globalAlpha = 0.88;
+  octx.font = `600 ${coordFontSize}px "JetBrains Mono", "Plus Jakarta Sans", monospace`;
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const fileLabel = FILE_LABELS[isFlipped ? BOARD_SIZE - 1 - i : i].toUpperCase();
+    const rankLabel = String(isFlipped ? i + 1 : BOARD_SIZE - i);
+    const fx = pad + (i + 0.5) * cellSize;
+    const ry = pad + (i + 0.5) * cellSize;
+    octx.fillText(fileLabel, fx, height - pad * 0.48);
+    octx.fillText(rankLabel, pad * 0.48, ry);
+  }
+  octx.globalAlpha = 1;
+
+  chessBoardCache.set(key, off);
+  return off;
+}
+
+function drawStauntonPieceCached(
+  ctx: CanvasRenderingContext2D,
+  type: ChessPieceType,
+  side: ChessSide,
+  cx: number,
+  cy: number,
+  size: number,
+  dpr: number,
+  isLifted = false
+): void {
+  if (typeof document === 'undefined') {
+    drawStauntonPiece(ctx, type, side, cx, cy, size, { isLifted });
+    return;
+  }
+
+  if (isLifted) {
+    // Ground hover drop shadow under lifted piece
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + size * 0.45, size * 0.34, size * 0.085, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + size * 0.44, size * 0.27, size * 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const roundedSize = Math.max(16, Math.round(size));
+  const key = `${type}:${side}:${roundedSize}:${dpr.toFixed(2)}:${isLifted ? 1 : 0}`;
+  let entry = chessPieceSpriteCache.get(key);
+  if (!entry) {
+    if (chessPieceSpriteCache.size >= MAX_CHESS_PIECE_CACHE) {
+      const oldest = chessPieceSpriteCache.keys().next().value;
+      if (oldest) chessPieceSpriteCache.delete(oldest);
+    }
+    const logicalSpan = Math.ceil(roundedSize * 1.15);
+    const sprite = document.createElement('canvas');
+    sprite.width = Math.max(8, Math.round(logicalSpan * dpr));
+    sprite.height = Math.max(8, Math.round(logicalSpan * dpr));
+    const sctx = sprite.getContext('2d');
+    if (sctx) {
+      sctx.scale(dpr, dpr);
+      // Render without slow shadowBlur; contact shadow is already cleanly drawn
+      drawStauntonPiece(sctx, type, side, logicalSpan * 0.5, logicalSpan * 0.5, roundedSize, {
+        isLifted: false,
+      });
+    }
+    entry = { canvas: sprite, logicalSpan };
+    chessPieceSpriteCache.set(key, entry);
+  }
+
+  const drawSpan = entry.logicalSpan * (size / roundedSize);
+  ctx.drawImage(entry.canvas, cx - drawSpan * 0.5, cy - drawSpan * 0.5, drawSpan, drawSpan);
 }
 
 export function renderChessBoardCanvas(params: {
@@ -575,7 +736,8 @@ export function renderChessBoardCanvas(params: {
   if (!ctx) return;
 
   const { width, height, pad, cellSize } = metrics;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const maxDpr = dragState.isTouch || width < 440 ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const targetW = Math.round(width * dpr);
   const targetH = Math.round(height * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -599,57 +761,44 @@ export function renderChessBoardCanvas(params: {
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  // 1. Beveled Cabinet Outer Frame
-  const frameGrad = ctx.createLinearGradient(0, 0, width, height);
-  frameGrad.addColorStop(0, palette.outerFrameLight);
-  frameGrad.addColorStop(0.55, palette.outerFrame);
-  frameGrad.addColorStop(1, palette.outerFrame);
-  ctx.fillStyle = frameGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Fine brass/gold inlay border around playing field
-  const boardSpan = cellSize * BOARD_SIZE;
-  ctx.strokeStyle = palette.frameInlay;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = 1.25;
-  ctx.strokeRect(pad - 2.5, pad - 2.5, boardSpan + 5, boardSpan + 5);
-  ctx.globalAlpha = 1;
-
-  // 2. 8x8 Textured Squares
-  for (let dr = 0; dr < BOARD_SIZE; dr++) {
-    for (let dc = 0; dc < BOARD_SIZE; dc++) {
-      const boardRow = isFlipped ? BOARD_SIZE - 1 - dr : dr;
-      const boardCol = isFlipped ? BOARD_SIZE - 1 - dc : dc;
-      const isLight = (boardRow + boardCol) % 2 === 0;
-      const x = pad + dc * cellSize;
-      const y = pad + dr * cellSize;
-
-      drawSquareTexture(ctx, palette.id, x, y, cellSize, isLight, boardRow, boardCol, palette);
+  // 1-3. Blit Cached Cabinet Frame, Textured 8x8 Squares, and Coordinates
+  const cachedBoard = getCachedChessStaticBoard(
+    width,
+    height,
+    pad,
+    cellSize,
+    dpr,
+    palette,
+    isFlipped
+  );
+  if (cachedBoard) {
+    ctx.drawImage(cachedBoard, 0, 0, width, height);
+  } else {
+    const frameGrad = ctx.createLinearGradient(0, 0, width, height);
+    frameGrad.addColorStop(0, palette.outerFrameLight);
+    frameGrad.addColorStop(0.55, palette.outerFrame);
+    frameGrad.addColorStop(1, palette.outerFrame);
+    ctx.fillStyle = frameGrad;
+    ctx.fillRect(0, 0, width, height);
+    for (let dr = 0; dr < BOARD_SIZE; dr++) {
+      for (let dc = 0; dc < BOARD_SIZE; dc++) {
+        const boardRow = isFlipped ? BOARD_SIZE - 1 - dr : dr;
+        const boardCol = isFlipped ? BOARD_SIZE - 1 - dc : dc;
+        const isLight = (boardRow + boardCol) % 2 === 0;
+        drawSquareTexture(
+          ctx,
+          palette.id,
+          pad + dc * cellSize,
+          pad + dr * cellSize,
+          cellSize,
+          isLight,
+          boardRow,
+          boardCol,
+          palette
+        );
+      }
     }
   }
-
-  // Subtle recessed inner shadow along board border
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.36)';
-  ctx.lineWidth = 1.8;
-  ctx.strokeRect(pad, pad, boardSpan, boardSpan);
-
-  // 3. Coordinate Labels (A-H, 1-8) in outer frame margin
-  const coordFontSize = Math.max(9, Math.round(pad * 0.5));
-  ctx.fillStyle = palette.coordText;
-  ctx.globalAlpha = 0.88;
-  ctx.font = `600 ${coordFontSize}px "JetBrains Mono", "Plus Jakarta Sans", monospace`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  for (let i = 0; i < BOARD_SIZE; i++) {
-    const fileLabel = FILE_LABELS[isFlipped ? BOARD_SIZE - 1 - i : i].toUpperCase();
-    const rankLabel = String(isFlipped ? i + 1 : BOARD_SIZE - i);
-    const fx = pad + (i + 0.5) * cellSize;
-    const ry = pad + (i + 0.5) * cellSize;
-    ctx.fillText(fileLabel, fx, height - pad * 0.48);
-    ctx.fillText(rankLabel, pad * 0.48, ry);
-  }
-  ctx.globalAlpha = 1;
 
   // 4. Last move highlight + crisp corner brackets on destination
   if (lastMove) {
@@ -722,7 +871,7 @@ export function renderChessBoardCanvas(params: {
     ctx.restore();
   }
 
-  // 8. Static Pieces
+  // 8. Static Pieces (cached Staunton sprite stamps)
   const pieceSize = cellSize * 0.84;
   for (let r = 0; r < BOARD_SIZE; r++) {
     for (let c = 0; c < BOARD_SIZE; c++) {
@@ -733,7 +882,7 @@ export function renderChessBoardCanvas(params: {
         continue;
       }
       const pt = cellCenter({ row: r, col: c });
-      drawStauntonPiece(ctx, piece.type, piece.side, pt.x, pt.y, pieceSize);
+      drawStauntonPieceCached(ctx, piece.type, piece.side, pt.x, pt.y, pieceSize, dpr, false);
     }
   }
 
@@ -744,9 +893,16 @@ export function renderChessBoardCanvas(params: {
     const t = 1 - Math.pow(1 - Math.min(1, slideAnim.progress), 3);
     const ix = fromPt.x + (toPt.x - fromPt.x) * t;
     const iy = fromPt.y + (toPt.y - fromPt.y) * t;
-    drawStauntonPiece(ctx, slideAnim.piece.type, slideAnim.piece.side, ix, iy, pieceSize * 1.06, {
-      isLifted: true,
-    });
+    drawStauntonPieceCached(
+      ctx,
+      slideAnim.piece.type,
+      slideAnim.piece.side,
+      ix,
+      iy,
+      pieceSize * 1.06,
+      dpr,
+      true
+    );
   }
 
   // 11. Drag hover square highlight + Dragged piece
@@ -763,14 +919,15 @@ export function renderChessBoardCanvas(params: {
       ctx.strokeRect(hx + 2, hy + 2, cellSize - 4, cellSize - 4);
       ctx.restore();
     }
-    drawStauntonPiece(
+    drawStauntonPieceCached(
       ctx,
       dragState.piece.type,
       dragState.piece.side,
       dragState.canvasX,
       dragState.canvasY,
       pieceSize * (dragState.isTouch ? 1.24 : 1.14),
-      { isLifted: true }
+      dpr,
+      true
     );
   }
 

@@ -131,3 +131,61 @@ test('PixelFxCanvasEngine enforces concurrency cap, advances loops, and complete
   engine.clear();
   assert.equal(engine.activeCount(), 0);
 });
+
+test('PixelFxCanvasEngine quantizes sprite rasterization and enforces per-frame raster cap', () => {
+  const engine = new PixelFxCanvasEngine({
+    maxConcurrent: 8,
+    targetFps: 24,
+    maxRasterPerFrame: 3,
+  });
+  for (let i = 0; i < 5; i++) {
+    engine.spawn('impacts/hit-spark', {
+      x: 50 + i * 20,
+      y: 80,
+      playbackRate: 1.0,
+      priority: 1,
+    });
+  }
+
+  // First pass is capped at maxRasterPerFrame (3 out of 5)
+  const firstPass = engine.prepareFrames();
+  assert.equal(firstPass, 3);
+  assert.equal(engine.getLastRasterCount(), 3);
+
+  // Tiny 8ms step: remaining 2 unrendered effects rasterize, already-rendered 3 reuse cached frames
+  engine.update(0.008);
+  const secondPass = engine.prepareFrames();
+  assert.equal(secondPass, 2);
+
+  // Another tiny 8ms step (< 1/24s = 41.6ms): 0 rasterizations needed (full cache hit)
+  engine.update(0.008);
+  const cachedPass = engine.prepareFrames();
+  assert.equal(cachedPass, 0);
+
+  // Advancing past 45ms refreshes quantized frames up to cap
+  engine.update(0.045);
+  const refreshPass = engine.prepareFrames();
+  assert.ok(refreshPass > 0 && refreshPass <= 3);
+  engine.clear();
+});
+
+test('composite fast-path clears zero pixels and preserves opaque/light channel packing', () => {
+  const frame = createFrame(2, 2, 0, 0);
+  // Pixel 0: empty transparent
+  // Pixel 1: opaque pure red (0xff0000ff in 0xAABBGGRR)
+  frame.color[1] = 0xff0000ff >>> 0;
+  // Pixel 2: semi-transparent green (a=128, g=200)
+  frame.color[2] = ((128 << 24) | (0 << 16) | (200 << 8) | 0) >>> 0;
+  // Pixel 3: black + additive blue light (b=100)
+  frame.light[3] = (100 << 16) >>> 0;
+
+  const out = new Uint8ClampedArray(2 * 2 * 4);
+  out.fill(255); // dirty initial buffer must be cleared cleanly
+  composite(frame, out, null, 1);
+
+  assert.deepEqual(Array.from(out.slice(0, 4)), [0, 0, 0, 0]);
+  assert.deepEqual(Array.from(out.slice(4, 8)), [255, 0, 0, 255]);
+  assert.deepEqual(Array.from(out.slice(8, 12)), [0, 200, 0, 128]);
+  assert.deepEqual(Array.from(out.slice(12, 16)), [0, 0, 255, 100]);
+});
+

@@ -253,15 +253,45 @@ function drawWoodOrStoneTexture(
   ctx.restore();
 }
 
-function drawTactileXiangqiPiece(
-  ctx: CanvasRenderingContext2D,
+const MAX_XIANGQI_BOARD_CACHE = 4;
+const xiangqiBoardCache = new Map<string, HTMLCanvasElement>();
+
+interface XiangqiPieceSpriteEntry {
+  canvas: HTMLCanvasElement;
+  logicalSpan: number;
+}
+const MAX_XIANGQI_PIECE_CACHE = 48;
+const xiangqiPieceSpriteCache = new Map<string, XiangqiPieceSpriteEntry>();
+
+function bakeXiangqiDiscStamp(
   piece: XiangqiPiece,
-  x: number,
-  y: number,
   radius: number,
   palette: XiangqiBoardThemePalette,
-  options?: { isSelected?: boolean; isCheckTarget?: boolean; isLifted?: boolean; pulsePhase?: number }
-): void {
+  dpr: number
+): XiangqiPieceSpriteEntry | null {
+  if (typeof document === 'undefined') return null;
+  const roundedRadius = Math.max(10, Math.round(radius));
+  const key = `${palette.id}:${piece.side}:${piece.type}:${roundedRadius}:${dpr.toFixed(2)}`;
+  const existing = xiangqiPieceSpriteCache.get(key);
+  if (existing) return existing;
+
+  if (xiangqiPieceSpriteCache.size >= MAX_XIANGQI_PIECE_CACHE) {
+    const oldest = xiangqiPieceSpriteCache.keys().next().value;
+    if (oldest) xiangqiPieceSpriteCache.delete(oldest);
+  }
+
+  const logicalSpan = Math.ceil(roundedRadius * 2.55);
+  const off = document.createElement('canvas');
+  off.width = Math.max(16, Math.round(logicalSpan * dpr));
+  off.height = Math.max(16, Math.round(logicalSpan * dpr));
+  const sctx = off.getContext('2d');
+  if (!sctx) return null;
+
+  sctx.scale(dpr, dpr);
+  const cx = logicalSpan * 0.5;
+  const cy = logicalSpan * 0.48;
+  const r = roundedRadius;
+
   const isRed = piece.side === 'red';
   const topCol = isRed ? palette.redDiscTop : palette.blackDiscTop;
   const edgeCol = isRed ? palette.redDiscEdge : palette.blackDiscEdge;
@@ -269,129 +299,154 @@ function drawTactileXiangqiPiece(
   const discRing = isRed ? palette.redDiscRing : palette.blackDiscRing;
   const textCol = isRed ? palette.redText : palette.blackText;
   const info = PIECE_DISPLAY_INFO[piece.side][piece.type];
+  const skirtOffset = Math.max(2, r * 0.11);
 
-  ctx.save();
-
-  // Pulsing target aura when checked or selected
-  const pulse = 0.5 + 0.5 * Math.sin(options?.pulsePhase ?? 0);
-  if (options?.isCheckTarget) {
-    const aura = ctx.createRadialGradient(x, y, radius * 0.6, x, y, radius * 1.48);
-    aura.addColorStop(0, `rgba(220, 38, 38, ${0.42 + pulse * 0.22})`);
-    aura.addColorStop(1, 'rgba(220, 38, 38, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(x, y, radius * 1.48, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (options?.isSelected) {
-    const aura = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 1.38);
-    aura.addColorStop(0, 'rgba(245, 158, 11, 0.38)');
-    aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(x, y, radius * 1.38, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Contact / lift drop shadow
-  if (options?.isLifted) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 9;
-  } else {
-    ctx.shadowColor = 'rgba(15, 10, 5, 0.42)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 3.2;
-  }
+  // Baked soft ground shadow (zero runtime shadowBlur)
+  sctx.fillStyle = 'rgba(15, 10, 5, 0.16)';
+  sctx.beginPath();
+  sctx.ellipse(cx, cy + skirtOffset + 2.4, r * 1.07, r * 1.02, 0, 0, Math.PI * 2);
+  sctx.fill();
+  sctx.fillStyle = 'rgba(15, 10, 5, 0.24)';
+  sctx.beginPath();
+  sctx.ellipse(cx, cy + skirtOffset + 1.5, r * 1.01, r * 0.98, 0, 0, Math.PI * 2);
+  sctx.fill();
 
   // 3D beveled wooden skirt beneath disc
-  const skirtOffset = Math.max(2, radius * 0.11);
-  ctx.beginPath();
-  ctx.arc(x, y + skirtOffset, radius, 0, Math.PI * 2);
-  ctx.fillStyle = skirtCol;
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
+  sctx.beginPath();
+  sctx.arc(cx, cy + skirtOffset, r, 0, Math.PI * 2);
+  sctx.fillStyle = skirtCol;
+  sctx.fill();
 
   // Domed top face with radial ivory/boxwood specular highlight
-  const faceGrad = ctx.createRadialGradient(
-    x - radius * 0.28,
-    y - radius * 0.3,
-    radius * 0.08,
-    x,
-    y,
-    radius
+  const faceGrad = sctx.createRadialGradient(
+    cx - r * 0.28,
+    cy - r * 0.3,
+    r * 0.08,
+    cx,
+    cy,
+    r
   );
   faceGrad.addColorStop(0, topCol);
   faceGrad.addColorStop(0.75, topCol);
   faceGrad.addColorStop(1, edgeCol);
 
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = faceGrad;
-  ctx.fill();
+  sctx.beginPath();
+  sctx.arc(cx, cy, r, 0, Math.PI * 2);
+  sctx.fillStyle = faceGrad;
+  sctx.fill();
 
-  // Outer carved bevel edge + top specular arc
-  ctx.lineWidth = Math.max(1.5, radius * 0.082);
-  ctx.strokeStyle = options?.isSelected
-    ? palette.highlightSelected
-    : options?.isCheckTarget
-    ? '#EF4444'
-    : discRing;
-  ctx.stroke();
+  sctx.lineWidth = Math.max(1.5, r * 0.082);
+  sctx.strokeStyle = discRing;
+  sctx.stroke();
 
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 0.92, -Math.PI * 0.85, -Math.PI * 0.15);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-  ctx.lineWidth = Math.max(1, radius * 0.04);
-  ctx.stroke();
+  sctx.beginPath();
+  sctx.arc(cx, cy, r * 0.92, -Math.PI * 0.85, -Math.PI * 0.15);
+  sctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  sctx.lineWidth = Math.max(1, r * 0.04);
+  sctx.stroke();
 
-  // Double concentric recessed inner groove
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 0.82, 0, Math.PI * 2);
-  ctx.lineWidth = Math.max(1.1, radius * 0.048);
-  ctx.strokeStyle = discRing;
-  ctx.globalAlpha = 0.78;
-  ctx.stroke();
+  sctx.beginPath();
+  sctx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
+  sctx.lineWidth = Math.max(1.1, r * 0.048);
+  sctx.strokeStyle = discRing;
+  sctx.globalAlpha = 0.78;
+  sctx.stroke();
 
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 0.73, 0, Math.PI * 2);
-  ctx.lineWidth = Math.max(0.7, radius * 0.025);
-  ctx.globalAlpha = 0.32;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  sctx.beginPath();
+  sctx.arc(cx, cy, r * 0.73, 0, Math.PI * 2);
+  sctx.lineWidth = Math.max(0.7, r * 0.025);
+  sctx.globalAlpha = 0.32;
+  sctx.stroke();
+  sctx.globalAlpha = 1;
+
+  // Carved calligraphic glyph
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  const hanziSize = Math.round(r * 0.94);
+  sctx.font = `700 ${hanziSize}px "Noto Serif Display", "Noto Serif", "Plus Jakarta Sans", serif`;
+  sctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  sctx.fillText(info.hanzi, cx, cy - r * 0.08 + 1);
+  sctx.fillStyle = textCol;
+  sctx.fillText(info.hanzi, cx, cy - r * 0.08);
+
+  sctx.font = `700 ${Math.max(7.5, Math.round(r * 0.27))}px "Plus Jakarta Sans", sans-serif`;
+  sctx.globalAlpha = 0.8;
+  sctx.fillText(info.shortVi.toUpperCase(), cx, cy + r * 0.56);
+  sctx.globalAlpha = 1;
+
+  const entry: XiangqiPieceSpriteEntry = { canvas: off, logicalSpan };
+  xiangqiPieceSpriteCache.set(key, entry);
+  return entry;
+}
+
+function drawTactileXiangqiPieceCached(
+  ctx: CanvasRenderingContext2D,
+  piece: XiangqiPiece,
+  x: number,
+  y: number,
+  radius: number,
+  palette: XiangqiBoardThemePalette,
+  dpr: number,
+  options?: { isSelected?: boolean; isCheckTarget?: boolean; isLifted?: boolean; pulsePhase?: number }
+): void {
+  const pulse = 0.5 + 0.5 * Math.sin(options?.pulsePhase ?? 0);
+  if (options?.isCheckTarget) {
+    ctx.save();
+    ctx.fillStyle = `rgba(220, 38, 38, ${0.18 + pulse * 0.14})`;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(220, 38, 38, ${0.26 + pulse * 0.16})`;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else if (options?.isSelected) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (options?.isLifted) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 9, radius * 1.12, radius * 0.96, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 7, radius * 0.98, radius * 0.84, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const stamp = bakeXiangqiDiscStamp(piece, radius, palette, dpr);
+  if (!stamp) return;
+  const roundedRadius = Math.max(10, Math.round(radius));
+  const scaleFactor = radius / roundedRadius;
+  const drawSpan = stamp.logicalSpan * scaleFactor;
+  ctx.drawImage(stamp.canvas, x - drawSpan * 0.5, y - drawSpan * 0.48, drawSpan, drawSpan);
 
   if (options?.isSelected) {
+    ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, radius + 3.5, 0, Math.PI * 2);
     ctx.lineWidth = 2.4;
     ctx.strokeStyle = palette.highlightSelected;
     ctx.stroke();
+    ctx.restore();
   } else if (options?.isCheckTarget) {
+    ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, radius + 4, 0, Math.PI * 2);
     ctx.lineWidth = 2.6;
     ctx.strokeStyle = '#EF4444';
     ctx.stroke();
+    ctx.restore();
   }
-
-  // Carved calligraphic glyph with subtle emboss drop
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const hanziSize = Math.round(radius * 0.94);
-  ctx.font = `700 ${hanziSize}px "Noto Serif Display", "Noto Serif", "Plus Jakarta Sans", serif`;
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-  ctx.fillText(info.hanzi, x, y - radius * 0.08 + 1);
-
-  ctx.fillStyle = textCol;
-  ctx.fillText(info.hanzi, x, y - radius * 0.08);
-
-  // Subtle Vietnamese micro-tag at bottom inside the inner groove
-  ctx.font = `700 ${Math.max(7.5, Math.round(radius * 0.27))}px "Plus Jakarta Sans", sans-serif`;
-  ctx.globalAlpha = 0.8;
-  ctx.fillText(info.shortVi.toUpperCase(), x, y + radius * 0.56);
-  ctx.globalAlpha = 1;
-
-  ctx.restore();
 }
 
 function drawGlowHintArrow(
@@ -412,13 +467,20 @@ function drawGlowHintArrow(
   const shaftEndY = toPt.y - Math.sin(angle) * (headLen * 0.65);
 
   ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
+  ctx.lineCap = 'round';
+  const shaftW = Math.max(3.5, cellSize * 0.085);
+
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(3.5, cellSize * 0.085);
+  ctx.globalAlpha = 0.24;
+  ctx.lineWidth = shaftW * 2.1;
+  ctx.beginPath();
+  ctx.moveTo(fromPt.x, fromPt.y);
+  ctx.lineTo(shaftEndX, shaftEndY);
+  ctx.stroke();
 
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = shaftW;
   ctx.beginPath();
   ctx.moveTo(fromPt.x, fromPt.y);
   ctx.lineTo(shaftEndX, shaftEndY);
@@ -439,12 +501,226 @@ function drawGlowHintArrow(
   ctx.fill();
 
   // Target halo
-  ctx.shadowBlur = 0;
   ctx.globalAlpha = 0.24;
   ctx.beginPath();
   ctx.arc(toPt.x, toPt.y, cellSize * 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+function getCachedXiangqiStaticBoard(
+  width: number,
+  height: number,
+  padX: number,
+  padY: number,
+  cellSize: number,
+  dpr: number,
+  palette: XiangqiBoardThemePalette,
+  isFlipped: boolean
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `v1:${width}x${height}:${dpr.toFixed(2)}:${palette.id}:${isFlipped ? 1 : 0}`;
+  const existing = xiangqiBoardCache.get(key);
+  if (existing) return existing;
+
+  if (xiangqiBoardCache.size >= MAX_XIANGQI_BOARD_CACHE) {
+    const oldest = xiangqiBoardCache.keys().next().value;
+    if (oldest) xiangqiBoardCache.delete(oldest);
+  }
+
+  const off = document.createElement('canvas');
+  off.width = Math.round(width * dpr);
+  off.height = Math.round(height * dpr);
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  octx.scale(dpr, dpr);
+
+  // 1. Beveled Lacquered Outer Frame + Metallic Inlay
+  const frameGrad = octx.createLinearGradient(0, 0, width, height);
+  frameGrad.addColorStop(0, palette.outerFrameLight);
+  frameGrad.addColorStop(0.5, palette.outerFrame);
+  frameGrad.addColorStop(1, palette.outerFrame);
+  octx.fillStyle = frameGrad;
+  octx.fillRect(0, 0, width, height);
+
+  const inset = Math.max(7, Math.round(cellSize * 0.16));
+  const boardW = width - inset * 2;
+  const boardH = height - inset * 2;
+
+  octx.strokeStyle = palette.frameInlay;
+  octx.globalAlpha = 0.52;
+  octx.lineWidth = 1.25;
+  octx.strokeRect(inset - 2.5, inset - 2.5, boardW + 5, boardH + 5);
+  octx.globalAlpha = 1;
+
+  // 2. Crafted Board Surface Texture
+  drawWoodOrStoneTexture(octx, palette.id, inset, boardW, boardH, palette);
+
+  octx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+  octx.lineWidth = 2;
+  octx.strokeRect(inset, inset, boardW, boardH);
+
+  const gridLeft = padX;
+  const gridTop = padY;
+  const gridRight = padX + (BOARD_COLS - 1) * cellSize;
+  const gridBottom = padY + (BOARD_ROWS - 1) * cellSize;
+
+  // 3. River band & engraved banks
+  const riverY1 = gridTop + 4 * cellSize;
+  octx.fillStyle = palette.riverBg;
+  octx.fillRect(gridLeft, riverY1, gridRight - gridLeft, cellSize);
+
+  octx.strokeStyle = palette.gridEmboss;
+  octx.lineWidth = 2.4;
+  octx.strokeRect(gridLeft - 4, gridTop - 3, gridRight - gridLeft + 8, gridBottom - gridTop + 8);
+
+  octx.strokeStyle = palette.gridLine;
+  octx.lineWidth = 2.2;
+  octx.strokeRect(gridLeft - 4, gridTop - 4, gridRight - gridLeft + 8, gridBottom - gridTop + 8);
+
+  const cornerSize = Math.max(7, cellSize * 0.16);
+  const frameCorners: [number, number, number, number][] = [
+    [gridLeft - 7, gridTop - 7, 1, 1],
+    [gridRight + 7, gridTop - 7, -1, 1],
+    [gridLeft - 7, gridBottom + 7, 1, -1],
+    [gridRight + 7, gridBottom + 7, -1, -1],
+  ];
+  octx.lineWidth = 1.6;
+  for (const [cx, cy, sx, sy] of frameCorners) {
+    octx.beginPath();
+    octx.moveTo(cx, cy + sy * cornerSize);
+    octx.lineTo(cx, cy);
+    octx.lineTo(cx + sx * cornerSize, cy);
+    octx.stroke();
+  }
+
+  octx.lineWidth = 1.25;
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    const y = gridTop + r * cellSize;
+    octx.strokeStyle = palette.gridEmboss;
+    octx.beginPath();
+    octx.moveTo(gridLeft, y + 0.8);
+    octx.lineTo(gridRight, y + 0.8);
+    octx.stroke();
+
+    octx.strokeStyle = palette.gridLine;
+    octx.beginPath();
+    octx.moveTo(gridLeft, y);
+    octx.lineTo(gridRight, y);
+    octx.stroke();
+  }
+
+  for (let c = 0; c < BOARD_COLS; c++) {
+    const x = gridLeft + c * cellSize;
+    octx.strokeStyle = palette.gridLine;
+    if (c === 0 || c === BOARD_COLS - 1) {
+      octx.beginPath();
+      octx.moveTo(x, gridTop);
+      octx.lineTo(x, gridBottom);
+      octx.stroke();
+    } else {
+      octx.beginPath();
+      octx.moveTo(x, gridTop);
+      octx.lineTo(x, gridTop + 4 * cellSize);
+      octx.stroke();
+
+      octx.beginPath();
+      octx.moveTo(x, gridTop + 5 * cellSize);
+      octx.lineTo(x, gridBottom);
+      octx.stroke();
+    }
+  }
+
+  const drawPalaceCross = (topRow: number) => {
+    const x1 = gridLeft + 3 * cellSize;
+    const x2 = gridLeft + 5 * cellSize;
+    const y1 = gridTop + topRow * cellSize;
+    const y2 = gridTop + (topRow + 2) * cellSize;
+    octx.strokeStyle = palette.gridLine;
+    octx.beginPath();
+    octx.moveTo(x1, y1);
+    octx.lineTo(x2, y2);
+    octx.moveTo(x2, y1);
+    octx.lineTo(x1, y2);
+    octx.stroke();
+  };
+  drawPalaceCross(0);
+  drawPalaceCross(7);
+
+  const drawMarker = (r: number, c: number, drawLeft: boolean, drawRight: boolean) => {
+    const cx = gridLeft + c * cellSize;
+    const cy = gridTop + r * cellSize;
+    const gap = Math.max(3, cellSize * 0.085);
+    const len = Math.max(5, cellSize * 0.145);
+    octx.lineWidth = 1.2;
+    octx.strokeStyle = palette.gridLine;
+    const corners = [
+      drawLeft ? [-1, -1] : null,
+      drawRight ? [1, -1] : null,
+      drawLeft ? [-1, 1] : null,
+      drawRight ? [1, 1] : null,
+    ];
+    for (const pair of corners) {
+      if (!pair) continue;
+      const [sx, sy] = pair;
+      octx.beginPath();
+      octx.moveTo(cx + sx * gap, cy + sy * (gap + len));
+      octx.lineTo(cx + sx * gap, cy + sy * gap);
+      octx.lineTo(cx + sx * (gap + len), cy + sy * gap);
+      octx.stroke();
+    }
+  };
+
+  const markerCoords: [number, number][] = [
+    [2, 1],
+    [2, 7],
+    [7, 1],
+    [7, 7],
+    [3, 0],
+    [3, 2],
+    [3, 4],
+    [3, 6],
+    [3, 8],
+    [6, 0],
+    [6, 2],
+    [6, 4],
+    [6, 6],
+    [6, 8],
+  ];
+  for (const [r, c] of markerCoords) {
+    drawMarker(r, c, c > 0, c < 8);
+  }
+
+  const riverCenterY = riverY1 + cellSize * 0.5;
+  const riverCenterX = gridLeft + cellSize * 4;
+  octx.fillStyle = palette.riverText;
+  octx.globalAlpha = 0.88;
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  const riverFontSize = Math.max(8, Math.round(cellSize * 0.32));
+  octx.font = `700 ${riverFontSize}px "Noto Serif Display", "Noto Serif", "Plus Jakarta Sans", serif`;
+  const useCompactRiver = cellSize < 26;
+  const leftRiverText = useCompactRiver ? (isFlipped ? '漢 界' : '楚 河') : isFlipped ? '漢 界 · HÁN GIỚI' : '楚 河 · SỞ HÀ';
+  const rightRiverText = useCompactRiver ? (isFlipped ? '楚 河' : '漢 界') : isFlipped ? '楚 河 · SỞ HÀ' : '漢 界 · HÁN GIỚI';
+  octx.fillText(leftRiverText, gridLeft + cellSize * 2, riverCenterY);
+  octx.fillText(rightRiverText, gridLeft + cellSize * 6, riverCenterY);
+
+  octx.strokeStyle = palette.riverText;
+  octx.lineWidth = 1;
+  octx.globalAlpha = 0.36;
+  const dR = Math.max(5, cellSize * 0.13);
+  octx.beginPath();
+  octx.moveTo(riverCenterX, riverCenterY - dR);
+  octx.lineTo(riverCenterX + dR, riverCenterY);
+  octx.lineTo(riverCenterX, riverCenterY + dR);
+  octx.lineTo(riverCenterX - dR, riverCenterY);
+  octx.closePath();
+  octx.stroke();
+  octx.globalAlpha = 1;
+
+  xiangqiBoardCache.set(key, off);
+  return off;
 }
 
 export function renderXiangqiBoardCanvas(params: {
@@ -488,7 +764,8 @@ export function renderXiangqiBoardCanvas(params: {
   if (!ctx) return;
 
   const { width, height, padX, padY, cellSize } = metrics;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const maxDpr = dragState.isTouch || width < 440 ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const targetW = Math.round(width * dpr);
   const targetH = Math.round(height * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -512,197 +789,25 @@ export function renderXiangqiBoardCanvas(params: {
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  // 1. Beveled Lacquered Outer Frame + Metallic Inlay
-  const frameGrad = ctx.createLinearGradient(0, 0, width, height);
-  frameGrad.addColorStop(0, palette.outerFrameLight);
-  frameGrad.addColorStop(0.5, palette.outerFrame);
-  frameGrad.addColorStop(1, palette.outerFrame);
-  ctx.fillStyle = frameGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  const inset = Math.max(7, Math.round(cellSize * 0.16));
-  const boardW = width - inset * 2;
-  const boardH = height - inset * 2;
-
-  // Inner brass/gold trim border around tabletop surface
-  ctx.strokeStyle = palette.frameInlay;
-  ctx.globalAlpha = 0.52;
-  ctx.lineWidth = 1.25;
-  ctx.strokeRect(inset - 2.5, inset - 2.5, boardW + 5, boardH + 5);
-  ctx.globalAlpha = 1;
-
-  // 2. Crafted Board Surface Texture
-  drawWoodOrStoneTexture(ctx, palette.id, inset, boardW, boardH, palette);
-
-  // Subtle recessed inner shadow along board perimeter
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(inset, inset, boardW, boardH);
-
-  const gridLeft = padX;
-  const gridTop = padY;
-  const gridRight = padX + (BOARD_COLS - 1) * cellSize;
-  const gridBottom = padY + (BOARD_ROWS - 1) * cellSize;
-
-  // 3. River band & engraved banks
-  const riverY1 = gridTop + 4 * cellSize;
-  ctx.fillStyle = palette.riverBg;
-  ctx.fillRect(gridLeft, riverY1, gridRight - gridLeft, cellSize);
-
-  // Outer carved double border + subtle corner brass brackets
-  ctx.strokeStyle = palette.gridEmboss;
-  ctx.lineWidth = 2.4;
-  ctx.strokeRect(gridLeft - 4, gridTop - 3, gridRight - gridLeft + 8, gridBottom - gridTop + 8);
-
-  ctx.strokeStyle = palette.gridLine;
-  ctx.lineWidth = 2.2;
-  ctx.strokeRect(gridLeft - 4, gridTop - 4, gridRight - gridLeft + 8, gridBottom - gridTop + 8);
-
-  const cornerSize = Math.max(7, cellSize * 0.16);
-  const frameCorners: [number, number, number, number][] = [
-    [gridLeft - 7, gridTop - 7, 1, 1],
-    [gridRight + 7, gridTop - 7, -1, 1],
-    [gridLeft - 7, gridBottom + 7, 1, -1],
-    [gridRight + 7, gridBottom + 7, -1, -1],
-  ];
-  ctx.lineWidth = 1.6;
-  for (const [cx, cy, sx, sy] of frameCorners) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + sy * cornerSize);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + sx * cornerSize, cy);
-    ctx.stroke();
+  // 1-3. Blit Cached Frame, Wood/Stone Tabletop Texture, Grid, Palaces, River & Crosshairs
+  const cachedBoard = getCachedXiangqiStaticBoard(
+    width,
+    height,
+    padX,
+    padY,
+    cellSize,
+    dpr,
+    palette,
+    isFlipped
+  );
+  if (cachedBoard) {
+    ctx.drawImage(cachedBoard, 0, 0, width, height);
+  } else {
+    ctx.fillStyle = palette.outerFrame;
+    ctx.fillRect(0, 0, width, height);
+    const inset = Math.max(7, Math.round(cellSize * 0.16));
+    drawWoodOrStoneTexture(ctx, palette.id, inset, width - inset * 2, height - inset * 2, palette);
   }
-
-  // Grid horizontal lines (10)
-  ctx.lineWidth = 1.25;
-  for (let r = 0; r < BOARD_ROWS; r++) {
-    const y = gridTop + r * cellSize;
-    ctx.strokeStyle = palette.gridEmboss;
-    ctx.beginPath();
-    ctx.moveTo(gridLeft, y + 0.8);
-    ctx.lineTo(gridRight, y + 0.8);
-    ctx.stroke();
-
-    ctx.strokeStyle = palette.gridLine;
-    ctx.beginPath();
-    ctx.moveTo(gridLeft, y);
-    ctx.lineTo(gridRight, y);
-    ctx.stroke();
-  }
-
-  // Grid vertical lines (9) — split across the river
-  for (let c = 0; c < BOARD_COLS; c++) {
-    const x = gridLeft + c * cellSize;
-    ctx.strokeStyle = palette.gridLine;
-    if (c === 0 || c === BOARD_COLS - 1) {
-      ctx.beginPath();
-      ctx.moveTo(x, gridTop);
-      ctx.lineTo(x, gridBottom);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(x, gridTop);
-      ctx.lineTo(x, gridTop + 4 * cellSize);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(x, gridTop + 5 * cellSize);
-      ctx.lineTo(x, gridBottom);
-      ctx.stroke();
-    }
-  }
-
-  // Palace diagonal lines
-  const drawPalaceCross = (topRow: number) => {
-    const x1 = gridLeft + 3 * cellSize;
-    const x2 = gridLeft + 5 * cellSize;
-    const y1 = gridTop + topRow * cellSize;
-    const y2 = gridTop + (topRow + 2) * cellSize;
-    ctx.strokeStyle = palette.gridLine;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.moveTo(x2, y1);
-    ctx.lineTo(x1, y2);
-    ctx.stroke();
-  };
-  drawPalaceCross(0);
-  drawPalaceCross(7);
-
-  // Cannon & Soldier traditional intersection crosshairs
-  const drawMarker = (r: number, c: number, drawLeft: boolean, drawRight: boolean) => {
-    const cx = gridLeft + c * cellSize;
-    const cy = gridTop + r * cellSize;
-    const gap = Math.max(3, cellSize * 0.085);
-    const len = Math.max(5, cellSize * 0.145);
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = palette.gridLine;
-    const corners = [
-      drawLeft ? [-1, -1] : null,
-      drawRight ? [1, -1] : null,
-      drawLeft ? [-1, 1] : null,
-      drawRight ? [1, 1] : null,
-    ];
-    for (const pair of corners) {
-      if (!pair) continue;
-      const [sx, sy] = pair;
-      ctx.beginPath();
-      ctx.moveTo(cx + sx * gap, cy + sy * (gap + len));
-      ctx.lineTo(cx + sx * gap, cy + sy * gap);
-      ctx.lineTo(cx + sx * (gap + len), cy + sy * gap);
-      ctx.stroke();
-    }
-  };
-
-  const markerCoords: [number, number][] = [
-    [2, 1],
-    [2, 7],
-    [7, 1],
-    [7, 7],
-    [3, 0],
-    [3, 2],
-    [3, 4],
-    [3, 6],
-    [3, 8],
-    [6, 0],
-    [6, 2],
-    [6, 4],
-    [6, 6],
-    [6, 8],
-  ];
-  for (const [r, c] of markerCoords) {
-    drawMarker(r, c, c > 0, c < 8);
-  }
-
-  // River inscription with engraved seal divider
-  const riverCenterY = riverY1 + cellSize * 0.5;
-  const riverCenterX = gridLeft + cellSize * 4;
-  ctx.fillStyle = palette.riverText;
-  ctx.globalAlpha = 0.88;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const riverFontSize = Math.max(8, Math.round(cellSize * 0.32));
-  ctx.font = `700 ${riverFontSize}px "Noto Serif Display", "Noto Serif", "Plus Jakarta Sans", serif`;
-  const useCompactRiver = cellSize < 26;
-  const leftRiverText = useCompactRiver ? (isFlipped ? '漢 界' : '楚 河') : isFlipped ? '漢 界 · HÁN GIỚI' : '楚 河 · SỞ HÀ';
-  const rightRiverText = useCompactRiver ? (isFlipped ? '楚 河' : '漢 界') : isFlipped ? '楚 河 · SỞ HÀ' : '漢 界 · HÁN GIỚI';
-  ctx.fillText(leftRiverText, gridLeft + cellSize * 2, riverCenterY);
-  ctx.fillText(rightRiverText, gridLeft + cellSize * 6, riverCenterY);
-
-  // Subtle central diamond seal ornament on river
-  ctx.strokeStyle = palette.riverText;
-  ctx.lineWidth = 1;
-  ctx.globalAlpha = 0.36;
-  const dR = Math.max(5, cellSize * 0.13);
-  ctx.beginPath();
-  ctx.moveTo(riverCenterX, riverCenterY - dR);
-  ctx.lineTo(riverCenterX + dR, riverCenterY);
-  ctx.lineTo(riverCenterX, riverCenterY + dR);
-  ctx.lineTo(riverCenterX - dR, riverCenterY);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.globalAlpha = 1;
 
   // 4. Last move square tint + corner brackets
   if (lastMove) {
@@ -762,7 +867,7 @@ export function renderXiangqiBoardCanvas(params: {
     ctx.restore();
   }
 
-  // 7. Static Pieces
+  // 7. Static Pieces (cached wooden/jade disc sprite stamps)
   const checkedKingPos = inCheckSide ? findKingPosition(board, inCheckSide) : null;
   for (let r = 0; r < BOARD_ROWS; r++) {
     for (let c = 0; c < BOARD_COLS; c++) {
@@ -776,7 +881,7 @@ export function renderXiangqiBoardCanvas(params: {
       const isSel = selectedSquare?.row === r && selectedSquare?.col === c;
       const isCheckTarget =
         checkedKingPos !== null && checkedKingPos.row === r && checkedKingPos.col === c;
-      drawTactileXiangqiPiece(ctx, piece, pt.x, pt.y, pieceRadius, palette, {
+      drawTactileXiangqiPieceCached(ctx, piece, pt.x, pt.y, pieceRadius, palette, dpr, {
         isSelected: isSel,
         isCheckTarget,
         pulsePhase: animTime * 5,
@@ -791,7 +896,7 @@ export function renderXiangqiBoardCanvas(params: {
     const t = 1 - Math.pow(1 - Math.min(1, slideAnim.progress), 3);
     const ix = fromPt.x + (toPt.x - fromPt.x) * t;
     const iy = fromPt.y + (toPt.y - fromPt.y) * t;
-    drawTactileXiangqiPiece(ctx, slideAnim.piece, ix, iy, pieceRadius * 1.05, palette, {
+    drawTactileXiangqiPieceCached(ctx, slideAnim.piece, ix, iy, pieceRadius * 1.05, palette, dpr, {
       isLifted: true,
     });
   }
@@ -810,13 +915,14 @@ export function renderXiangqiBoardCanvas(params: {
       ctx.stroke();
       ctx.restore();
     }
-    drawTactileXiangqiPiece(
+    drawTactileXiangqiPieceCached(
       ctx,
       dragState.piece,
       dragState.canvasX,
       dragState.canvasY,
       pieceRadius * (dragState.isTouch ? 1.22 : 1.12),
       palette,
+      dpr,
       { isSelected: true, isLifted: true }
     );
   }

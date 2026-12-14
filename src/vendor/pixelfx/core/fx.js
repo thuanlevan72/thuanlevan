@@ -63,8 +63,8 @@ export function createFx(mod, o = {}) {
     update(dt) {
       t += dt;
       if (!impl.update) return;
-      // simulations step at 120 Hz or finer whatever the caller's frame rate, so they look the same everywhere
-      const n = Math.max(1, Math.ceil(dt * 120 - 1e-9));
+      // simulations step at 120 Hz or finer whatever the caller's frame rate, capped to avoid slow-frame spirals
+      const n = Math.min(4, Math.max(1, Math.ceil(dt * 120 - 1e-9)));
       for (let i = 0; i < n; i++) impl.update(dt / n, opts);
     },
     draw(frame, layer) {
@@ -92,6 +92,12 @@ export function createFx(mod, o = {}) {
   };
 }
 
+const IS_LITTLE_ENDIAN = (() => {
+  const buf = new ArrayBuffer(4);
+  new Uint32Array(buf)[0] = 0x0a0b0c0d;
+  return new Uint8Array(buf)[0] === 0x0d;
+})();
+
 /**
  * Color over a background, plus light, into RGBA bytes (a Uint8ClampedArray or Buffer, w * h * 4).
  * bg: null for transparent, a color number, or a Uint32Array of the frame's size. Over transparency, light
@@ -99,8 +105,57 @@ export function createFx(mod, o = {}) {
  */
 export function composite(f, out, bg = null, lightK = 1) {
   const n = f.w * f.h, C = f.color, L = f.light, flat = typeof bg === "number";
+  if (IS_LITTLE_ENDIAN && bg === null && (out.byteOffset & 3) === 0) {
+    const out32 = new Uint32Array(out.buffer, out.byteOffset, n);
+    for (let i = 0; i < n; i++) {
+      const c = C[i];
+      const l = L[i] & 0xffffff;
+      if ((c | l) === 0) {
+        out32[i] = 0;
+        continue;
+      }
+      if (l === 0) {
+        out32[i] = c;
+        continue;
+      }
+      const ca = c >>> 24;
+      let r = c & 255;
+      let g = (c >>> 8) & 255;
+      let b = (c >>> 16) & 255;
+      let a = ca;
+      const lr = (l & 255) * lightK;
+      const lg = ((l >>> 8) & 255) * lightK;
+      const lb = ((l >>> 16) & 255) * lightK;
+      if (a < 255) {
+        const pa = a / 255;
+        const pr = r * pa + lr;
+        const pg = g * pa + lg;
+        const pb = b * pa + lb;
+        const maxL = lr > lg ? (lr > lb ? lr : lb) : (lg > lb ? lg : lb);
+        const na = Math.min(1, Math.max(pa, maxL / 255));
+        if (na > 0) {
+          r = Math.min(255, (pr / na + 0.5) | 0);
+          g = Math.min(255, (pg / na + 0.5) | 0);
+          b = Math.min(255, (pb / na + 0.5) | 0);
+          a = Math.min(255, (na * 255 + 0.5) | 0);
+        }
+      } else {
+        r = Math.min(255, (r + lr + 0.5) | 0);
+        g = Math.min(255, (g + lg + 0.5) | 0);
+        b = Math.min(255, (b + lb + 0.5) | 0);
+      }
+      out32[i] = (r | (g << 8) | (b << 16) | (a << 24)) >>> 0;
+    }
+    return out;
+  }
+
   for (let i = 0; i < n; i++) {
     const c = C[i], l = L[i] & 0xffffff;
+    if (bg === null && (c | l) === 0) {
+      const j = i * 4;
+      out[j] = 0; out[j + 1] = 0; out[j + 2] = 0; out[j + 3] = 0;
+      continue;
+    }
     let r, g, b, a;
     const ca = c >>> 24;
     if (ca === 255) {

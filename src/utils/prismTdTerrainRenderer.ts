@@ -5,6 +5,14 @@ import {
   TdMapDef,
   TILE_SIZE,
 } from './prismTdEngine.ts';
+import { drawCachedRadialGlow } from './prismTdRenderer.ts';
+
+const WARP_PORTAL_GLOW_STOPS: readonly [number, string][] = [
+  [0, 'rgba(254, 205, 211, 0.92)'],
+  [0.35, 'rgba(244, 63, 94, 0.56)'],
+  [0.75, 'rgba(159, 18, 57, 0.28)'],
+  [1, 'rgba(244, 63, 94, 0)'],
+];
 
 function isRoadKind(kind: string): boolean {
   return kind === 'path' || kind === 'spawn' || kind === 'core';
@@ -495,16 +503,8 @@ export function drawPrismTdDynamicPathAndLandmarks(
   ctx.save();
   ctx.translate(spawnPt.x, spawnPt.y);
 
-  // Abyssal portal bloom
-  const warpGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 25);
-  warpGrad.addColorStop(0, 'rgba(254, 205, 211, 0.92)');
-  warpGrad.addColorStop(0.35, 'rgba(244, 63, 94, 0.56)');
-  warpGrad.addColorStop(0.75, 'rgba(159, 18, 57, 0.28)');
-  warpGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
-  ctx.fillStyle = warpGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 25, 0, Math.PI * 2);
-  ctx.fill();
+  // Abyssal portal bloom (cached stamp)
+  drawCachedRadialGlow(ctx, 0, 0, 25, WARP_PORTAL_GLOW_STOPS);
 
   // Outer rotating segmented iris
   ctx.save();
@@ -566,16 +566,13 @@ export function drawPrismTdDynamicPathAndLandmarks(
   ctx.save();
   ctx.translate(corePt.x, corePt.y);
 
-  // Reactor plasma ambient glow
-  const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26 * corePulse);
-  coreGrad.addColorStop(0, coreBrightColor);
-  coreGrad.addColorStop(0.45, coreMainColor);
-  coreGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  // Reactor plasma ambient glow (cached stamp)
   ctx.globalAlpha = 0.5;
-  ctx.fillStyle = coreGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 26 * corePulse, 0, Math.PI * 2);
-  ctx.fill();
+  drawCachedRadialGlow(ctx, 0, 0, 26 * corePulse, [
+    [0, coreBrightColor],
+    [0.45, coreMainColor],
+    [1, 'rgba(16, 185, 129, 0)'],
+  ]);
   ctx.globalAlpha = 1;
 
   // Armored hexagonal containment turbine

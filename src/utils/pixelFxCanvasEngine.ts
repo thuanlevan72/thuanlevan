@@ -52,7 +52,8 @@ export function getPixelFxMeta(id: string) {
   return REGISTRY[id]?.meta;
 }
 
-interface PooledBuffer {
+interface SpriteSlot {
+  key: string;
   w: number;
   h: number;
   frame: ReturnType<typeof createFrame>;
@@ -79,6 +80,9 @@ export interface ActivePixelFxInstance {
   autoStopAfter: number;
   stopped: boolean;
   priority: number;
+  lastRasterElapsed: number;
+  hasRenderedFrame: boolean;
+  sprite: SpriteSlot | null;
 }
 
 export interface SpawnPixelFxOptions {
@@ -96,47 +100,98 @@ export interface SpawnPixelFxOptions {
   priority?: number;
 }
 
-const MAX_POOLED_SIZES = 28;
+export interface PixelFxRenderProfile {
+  maxConcurrent?: number;
+  targetFps?: number;
+  maxRasterPerFrame?: number;
+  lowPowerMode?: boolean;
+}
+
+const MAX_POOLED_SLOTS_TOTAL = 26;
 
 export class PixelFxCanvasEngine {
   private active: ActivePixelFxInstance[] = [];
-  private bufferPool = new Map<string, PooledBuffer>();
+  private freeSlots = new Map<string, SpriteSlot[]>();
+  private freeSlotCount = 0;
   private nextSeq = 1;
   private maxConcurrent: number;
+  private targetFps: number;
+  private maxRasterPerFrame: number;
+  private lowPowerMode: boolean;
+  private lastRasterCount = 0;
 
-  constructor(options?: { maxConcurrent?: number }) {
-    this.maxConcurrent = Math.max(4, options?.maxConcurrent ?? 16);
+  constructor(options?: PixelFxRenderProfile) {
+    this.maxConcurrent = Math.max(3, options?.maxConcurrent ?? 12);
+    this.targetFps = Math.max(12, Math.min(30, options?.targetFps ?? 24));
+    this.maxRasterPerFrame = Math.max(1, Math.min(8, options?.maxRasterPerFrame ?? 4));
+    this.lowPowerMode = Boolean(options?.lowPowerMode);
   }
 
-  private getOrCreateBuffer(fw: number, fh: number, fox: number, foy: number): PooledBuffer {
+  setRenderProfile(options: PixelFxRenderProfile): void {
+    if (options.maxConcurrent !== undefined) {
+      this.maxConcurrent = Math.max(3, options.maxConcurrent);
+    }
+    if (options.targetFps !== undefined) {
+      this.targetFps = Math.max(12, Math.min(30, options.targetFps));
+    }
+    if (options.maxRasterPerFrame !== undefined) {
+      this.maxRasterPerFrame = Math.max(1, Math.min(8, options.maxRasterPerFrame));
+    }
+    if (options.lowPowerMode !== undefined) {
+      this.lowPowerMode = Boolean(options.lowPowerMode);
+    }
+  }
+
+  private acquireSlot(fw: number, fh: number, fox: number, foy: number): SpriteSlot {
     const key = `${fw}x${fh}`;
-    let entry = this.bufferPool.get(key);
-    if (!entry) {
-      if (this.bufferPool.size >= MAX_POOLED_SIZES) {
-        const oldestKey = this.bufferPool.keys().next().value;
-        if (oldestKey) this.bufferPool.delete(oldestKey);
+    const bucket = this.freeSlots.get(key);
+    if (bucket && bucket.length > 0) {
+      const slot = bucket.pop()!;
+      this.freeSlotCount = Math.max(0, this.freeSlotCount - 1);
+      slot.frame.ox = -fox;
+      slot.frame.oy = -foy;
+      return slot;
+    }
+
+    const frame = createFrame(fw, fh, -fox, -foy);
+    const rgba = new Uint8ClampedArray(fw * fh * 4);
+    let canvas: HTMLCanvasElement | null = null;
+    let ctx: CanvasRenderingContext2D | null = null;
+    let imageData: ImageData | null = null;
+    if (typeof document !== 'undefined') {
+      canvas = document.createElement('canvas');
+      canvas.width = fw;
+      canvas.height = fh;
+      ctx = canvas.getContext('2d');
+      if (ctx) {
+        imageData = ctx.createImageData(fw, fh);
       }
-      const frame = createFrame(fw, fh, -fox, -foy);
-      const rgba = new Uint8ClampedArray(fw * fh * 4);
-      let canvas: HTMLCanvasElement | null = null;
-      let ctx: CanvasRenderingContext2D | null = null;
-      let imageData: ImageData | null = null;
-      if (typeof document !== 'undefined') {
-        canvas = document.createElement('canvas');
-        canvas.width = fw;
-        canvas.height = fh;
-        ctx = canvas.getContext('2d');
-        if (ctx) {
-          imageData = ctx.createImageData(fw, fh);
+    }
+    return { key, w: fw, h: fh, frame, rgba, imageData, canvas, ctx };
+  }
+
+  private releaseSlot(slot: SpriteSlot | null): void {
+    if (!slot) return;
+    if (this.freeSlotCount >= MAX_POOLED_SLOTS_TOTAL) {
+      const oldestKey = this.freeSlots.keys().next().value;
+      if (oldestKey) {
+        const list = this.freeSlots.get(oldestKey);
+        if (list && list.length > 0) {
+          list.pop();
+          this.freeSlotCount = Math.max(0, this.freeSlotCount - 1);
+          if (list.length === 0) this.freeSlots.delete(oldestKey);
+        } else {
+          this.freeSlots.delete(oldestKey);
         }
       }
-      entry = { w: fw, h: fh, frame, rgba, imageData, canvas, ctx };
-      this.bufferPool.set(key, entry);
-    } else {
-      entry.frame.ox = -fox;
-      entry.frame.oy = -foy;
     }
-    return entry;
+    let bucket = this.freeSlots.get(slot.key);
+    if (!bucket) {
+      bucket = [];
+      this.freeSlots.set(slot.key, bucket);
+    }
+    bucket.push(slot);
+    this.freeSlotCount += 1;
   }
 
   spawn(effectId: string, opts: SpawnPixelFxOptions): boolean {
@@ -163,7 +218,9 @@ export class PixelFxCanvasEngine {
       if (this.active[evictIdx].priority > priority) {
         return false;
       }
-      this.active.splice(evictIdx, 1);
+      const [evicted] = this.active.splice(evictIdx, 1);
+      this.releaseSlot(evicted.sprite);
+      evicted.sprite = null;
     }
 
     const seed =
@@ -211,6 +268,9 @@ export class PixelFxCanvasEngine {
       autoStopAfter,
       stopped: false,
       priority,
+      lastRasterElapsed: -1,
+      hasRenderedFrame: false,
+      sprite: null,
     });
     return true;
   }
@@ -230,60 +290,129 @@ export class PixelFxCanvasEngine {
       try {
         item.fx.update(stepDt);
       } catch {
+        this.releaseSlot(item.sprite);
+        item.sprite = null;
         continue;
       }
       if (!item.fx.done() && item.elapsed < 12) {
         survivors.push(item);
+      } else {
+        this.releaseSlot(item.sprite);
+        item.sprite = null;
       }
     }
     this.active = survivors;
   }
 
+  private rasterizeInstance(item: ActivePixelFxInstance): boolean {
+    if (!item.sprite) {
+      item.sprite = this.acquireSlot(item.fw, item.fh, item.fox, item.foy);
+    }
+    const slot = item.sprite;
+    clearFrame(slot.frame);
+    try {
+      item.fx.draw(slot.frame);
+    } catch {
+      return false;
+    }
+    if (!slot.canvas || !slot.ctx || !slot.imageData) {
+      composite(slot.frame, slot.rgba, null, 1.05);
+    } else {
+      composite(slot.frame, slot.imageData.data, null, 1.05);
+      slot.ctx.putImageData(slot.imageData, 0, 0);
+    }
+    item.lastRasterElapsed = item.elapsed;
+    item.hasRenderedFrame = true;
+    return true;
+  }
+
+  /**
+   * Steps quantized frame rasterization without requiring a real DOM Canvas, useful for headless benchmarking & tests.
+   * Returns how many instances were newly rasterized on this pass.
+   */
+  prepareFrames(): number {
+    if (this.active.length === 0) {
+      this.lastRasterCount = 0;
+      return 0;
+    }
+
+    const crowded = this.lowPowerMode || this.active.length >= 6;
+    const effectiveFps = crowded ? Math.min(this.targetFps, 18) : this.targetFps;
+    const minInterval = 1 / effectiveFps;
+    const maxRaster = crowded ? Math.max(2, this.maxRasterPerFrame - 1) : this.maxRasterPerFrame;
+
+    let rasterCount = 0;
+
+    // Pass 1: prioritize instances that haven't produced their first sprite frame yet
+    for (const item of this.active) {
+      if (rasterCount >= maxRaster) break;
+      if (!item.hasRenderedFrame) {
+        if (this.rasterizeInstance(item)) {
+          rasterCount += 1;
+        }
+      }
+    }
+
+    // Pass 2: refresh stale frames whose quantized interval has elapsed
+    if (rasterCount < maxRaster) {
+      for (const item of this.active) {
+        if (rasterCount >= maxRaster) break;
+        if (item.hasRenderedFrame && item.elapsed - item.lastRasterElapsed >= minInterval) {
+          if (this.rasterizeInstance(item)) {
+            rasterCount += 1;
+          }
+        }
+      }
+    }
+
+    this.lastRasterCount = rasterCount;
+    return rasterCount;
+  }
+
   render(ctx: CanvasRenderingContext2D): void {
     if (this.active.length === 0) return;
+
+    this.prepareFrames();
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    const baseAlpha = ctx.globalAlpha;
 
     for (const item of this.active) {
-      const buf = this.getOrCreateBuffer(item.fw, item.fh, item.fox, item.foy);
-      clearFrame(buf.frame);
-      try {
-        item.fx.draw(buf.frame);
-      } catch {
-        continue;
-      }
-      if (!buf.canvas || !buf.ctx || !buf.imageData) {
-        // Headless/non-DOM fallback check
-        composite(buf.frame, buf.rgba, null, 1.05);
-        continue;
-      }
-
-      composite(buf.frame, buf.imageData.data, null, 1.05);
-      buf.ctx.putImageData(buf.imageData, 0, 0);
-
-      const prevAlpha = ctx.globalAlpha;
+      const slot = item.sprite;
+      if (!slot || !slot.canvas || !item.hasRenderedFrame) continue;
       if (item.alpha < 1) {
-        ctx.globalAlpha = prevAlpha * item.alpha;
+        ctx.globalAlpha = baseAlpha * item.alpha;
+      } else {
+        ctx.globalAlpha = baseAlpha;
       }
       ctx.drawImage(
-        buf.canvas,
+        slot.canvas,
         item.x - item.fox * item.scale,
         item.y - item.foy * item.scale,
         item.fw * item.scale,
         item.fh * item.scale
       );
-      ctx.globalAlpha = prevAlpha;
     }
 
     ctx.restore();
   }
 
   clear(): void {
+    for (const item of this.active) {
+      this.releaseSlot(item.sprite);
+      item.sprite = null;
+    }
     this.active = [];
+    this.lastRasterCount = 0;
   }
 
   activeCount(): number {
     return this.active.length;
+  }
+
+  getLastRasterCount(): number {
+    return this.lastRasterCount;
   }
 }
 
