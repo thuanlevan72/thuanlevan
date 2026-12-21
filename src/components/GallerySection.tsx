@@ -115,7 +115,7 @@ export function GallerySection({
               src="/assets/gallery/nang-tho-hoa-dao.webp"
               alt=""
               loading="eager"
-              decoding="sync"
+              decoding="async"
               className="w-full h-full object-cover object-center opacity-[0.22] dark:opacity-[0.28]"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/40 dark:from-[#0B1220] dark:via-[#0B1220]/88 dark:to-[#0B1220]/35" />
@@ -288,7 +288,7 @@ export function GallerySection({
                     width={videoSpotlight.width}
                     height={videoSpotlight.height}
                     loading="eager"
-                    decoding="sync"
+                    decoding="async"
                     className="w-full h-full max-h-[540px] object-cover object-[50%_58%] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#03060D]/80 via-[#03060D]/20 to-transparent flex flex-col items-center justify-center gap-3">
@@ -441,7 +441,7 @@ export function GallerySection({
                 <figure
                   key={artwork.id}
                   data-gallery-card="true"
-                  className={`${spanClass} soft-card group rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 grid grid-cols-1 sm:grid-cols-12`}
+                  className={`${spanClass} cv-gallery-card soft-card group rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 grid grid-cols-1 sm:grid-cols-12`}
                 >
                   <button
                     type="button"
@@ -469,7 +469,7 @@ export function GallerySection({
                         className={`w-full h-full object-cover ${objectPosClass} transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]`}
                       />
                     )}
-                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#05080F]/65 backdrop-blur-md border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#05080F]/85 border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                       <Expand className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </button>
@@ -520,7 +520,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className={`${spanClass} group relative rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-[#060C18] shadow-[0_12px_30px_-18px_rgba(10,25,47,0.22)] hover:shadow-[0_20px_42px_-16px_rgba(2,132,199,0.28)] hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 transition-all duration-300`}
+                className={`${spanClass} cv-gallery-card group relative rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-[#060C18] shadow-[0_12px_30px_-18px_rgba(10,25,47,0.22)] hover:shadow-[0_20px_42px_-16px_rgba(2,132,199,0.28)] hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 transition-all duration-300`}
               >
                 <button
                   type="button"
@@ -557,7 +557,7 @@ export function GallerySection({
                         <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
                       </span>
                     )}
-                    <span className="w-8 h-8 rounded-full bg-[#05080F]/65 backdrop-blur-md border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
+                    <span className="w-8 h-8 rounded-full bg-[#05080F]/85 border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
                       <Expand className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </div>
@@ -604,7 +604,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className="rounded-3xl border-2 border-[#CBB58D] dark:border-[#4F3B24] bg-[#FBF6EC] dark:bg-[#120E0B] p-2 sm:p-3 shadow-[0_18px_48px_-22px_rgba(92,61,32,0.22)]"
+                className="cv-gallery-card rounded-3xl border-2 border-[#CBB58D] dark:border-[#4F3B24] bg-[#FBF6EC] dark:bg-[#120E0B] p-2 sm:p-3 shadow-[0_18px_48px_-22px_rgba(92,61,32,0.22)]"
               >
                 <div className="rounded-2xl border border-[#DFCDAE] dark:border-[#3A2B1B] grid grid-cols-1 lg:grid-cols-12 items-stretch overflow-hidden">
                   <button
@@ -697,7 +697,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className="space-y-4 pb-10 border-b border-[#E2E8F0] dark:border-[#1E293B] last:border-b-0"
+                className="cv-gallery-card space-y-4 pb-10 border-b border-[#E2E8F0] dark:border-[#1E293B] last:border-b-0"
               >
                 <button
                   type="button"
@@ -771,7 +771,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className={`group flex flex-col justify-between rounded-3xl overflow-hidden border border-[#BFDBFE] dark:border-[#1E3A5F] bg-white dark:bg-[#0B1220] shadow-[0_18px_40px_-20px_rgba(29,78,216,0.28)] ${
+                className={`cv-gallery-card group flex flex-col justify-between rounded-3xl overflow-hidden border border-[#BFDBFE] dark:border-[#1E3A5F] bg-white dark:bg-[#0B1220] shadow-[0_18px_40px_-20px_rgba(29,78,216,0.28)] ${
                   isWideStage ? 'md:col-span-2' : ''
                 }`}
               >
@@ -858,7 +858,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className="break-inside-avoid mb-5 sm:mb-6 group rounded-2xl overflow-hidden border-2 border-[#0F172A] dark:border-[#2DD4BF]/60 bg-white dark:bg-[#0B1220] shadow-[6px_6px_0px_#2563EB] dark:shadow-[6px_6px_0px_#0D9488]"
+                className="cv-gallery-card break-inside-avoid mb-5 sm:mb-6 group rounded-2xl overflow-hidden border-2 border-[#0F172A] dark:border-[#2DD4BF]/60 bg-white dark:bg-[#0B1220] shadow-[6px_6px_0px_#2563EB] dark:shadow-[6px_6px_0px_#0D9488]"
               >
                 <button
                   type="button"
@@ -932,7 +932,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className="group p-3.5 pb-6 rounded-sm border border-[#D4C3A3] dark:border-[#4A3B2C] bg-[#FDF9F0] dark:bg-[#1E1812] shadow-[0_14px_30px_-18px_rgba(67,40,24,0.35)] flex flex-col justify-between gap-4"
+                className="cv-gallery-card group p-3.5 pb-6 rounded-sm border border-[#D4C3A3] dark:border-[#4A3B2C] bg-[#FDF9F0] dark:bg-[#1E1812] shadow-[0_14px_30px_-18px_rgba(67,40,24,0.35)] flex flex-col justify-between gap-4"
               >
                 <div className="flex items-center justify-between font-mono text-[10px] font-bold tracking-widest text-[#92400E] dark:text-[#FBBF24]">
                   <span>{frameCode} · 35MM ARCHIVE</span>

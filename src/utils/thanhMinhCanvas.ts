@@ -72,23 +72,12 @@ export class ThanhMinhCanvasRenderer {
   private paperCanvas: HTMLCanvasElement | null = null;
   private paperPattern: CanvasPattern | null = null;
   private killPlates: Partial<Record<GhostVariant, HTMLImageElement>> = {};
+  private killPlatesLoaded = false;
+  private cachedSkyKey = '';
+  private cachedSkyGrad: CanvasGradient | null = null;
   private doorTransitionTimer = 0;
 
   constructor() {
-    if (typeof Image !== 'undefined') {
-      const plateUrls: Record<GhostVariant, string> = {
-        paper_hat: killPaperHatImgUrl,
-        tongue_warden: killWardenImgUrl,
-        auditor_specter: killAuditorImgUrl,
-        librarian_wraith: killLibrarianImgUrl,
-      };
-      (Object.keys(plateUrls) as GhostVariant[]).forEach((variant) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = plateUrls[variant];
-        this.killPlates[variant] = img;
-      });
-    }
     for (let i = 0; i < 64; i += 1) {
       this.rainDrops.push({
         x: Math.random() * 1400,
@@ -136,6 +125,23 @@ export class ThanhMinhCanvasRenderer {
 
   public triggerDoorTransition(): void {
     this.doorTransitionTimer = 0.62;
+  }
+
+  private ensureKillPlatesLoaded(): void {
+    if (this.killPlatesLoaded || typeof Image === 'undefined') return;
+    this.killPlatesLoaded = true;
+    const plateUrls: Record<GhostVariant, string> = {
+      paper_hat: killPaperHatImgUrl,
+      tongue_warden: killWardenImgUrl,
+      auditor_specter: killAuditorImgUrl,
+      librarian_wraith: killLibrarianImgUrl,
+    };
+    (Object.keys(plateUrls) as GhostVariant[]).forEach((variant) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = plateUrls[variant];
+      this.killPlates[variant] = img;
+    });
   }
 
   private ensureGrainPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -265,48 +271,53 @@ export class ThanhMinhCanvasRenderer {
     ctx.translate(shakeX, shakeY);
 
     // 1. Detention-Inspired Desaturated Slate/Sepia/Crimson Atmosphere Sky
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    if (isYin || state.deathCutscene?.active || state.gazeExposure > 15 || state.activePhantomX !== null) {
+      this.ensureKillPlatesLoaded();
+    }
+
+    let skyStop0 = '#0f1617';
+    let skyStopMid = '#192222';
+    let skyStop1 = '#080b0b';
+    let hasMid = true;
+
     if (isDawn) {
       const p = Math.min(1, state.endingTimer / 4.2);
-      skyGrad.addColorStop(
-        0,
-        `rgb(${Math.round(35 + p * 188)}, ${Math.round(28 + p * 145)}, ${Math.round(30 + p * 95)})`
-      );
-      skyGrad.addColorStop(
-        1,
-        `rgb(${Math.round(20 + p * 98)}, ${Math.round(16 + p * 74)}, ${Math.round(18 + p * 52)})`
-      );
+      skyStop0 = `rgb(${Math.round(35 + p * 188)}, ${Math.round(28 + p * 145)}, ${Math.round(30 + p * 95)})`;
+      skyStop1 = `rgb(${Math.round(20 + p * 98)}, ${Math.round(16 + p * 74)}, ${Math.round(18 + p * 52)})`;
+      hasMid = false;
     } else if (isLateQingming) {
       const p = Math.min(1, state.endingTimer / 3.8);
-      skyGrad.addColorStop(
-        0,
-        `rgb(${Math.round(26 + p * 85)}, ${Math.round(32 + p * 92)}, ${Math.round(40 + p * 98)})`
-      );
-      skyGrad.addColorStop(1, '#12161b');
+      skyStop0 = `rgb(${Math.round(26 + p * 85)}, ${Math.round(32 + p * 92)}, ${Math.round(40 + p * 98)})`;
+      skyStop1 = '#12161b';
+      hasMid = false;
     } else if (isAshes) {
-      skyGrad.addColorStop(0, '#200503');
-      skyGrad.addColorStop(0.55, '#4b0f07');
-      skyGrad.addColorStop(1, '#0d0202');
+      skyStop0 = '#200503';
+      skyStopMid = '#4b0f07';
+      skyStop1 = '#0d0202';
     } else if (isDarkroom) {
-      skyGrad.addColorStop(0, '#180204');
-      skyGrad.addColorStop(0.6, '#360609');
-      skyGrad.addColorStop(1, '#080102');
+      skyStop0 = '#180204';
+      skyStopMid = '#360609';
+      skyStop1 = '#080102';
     } else if (isYin) {
-      // Stark Bone-Monochrome + Blood-Crimson Ink Sky
-      skyGrad.addColorStop(0, '#121011');
-      skyGrad.addColorStop(0.5, '#2b090d');
-      skyGrad.addColorStop(1, '#070506');
+      skyStop0 = '#121011';
+      skyStopMid = '#2b090d';
+      skyStop1 = '#070506';
     } else if (is1986) {
-      skyGrad.addColorStop(0, '#141915');
-      skyGrad.addColorStop(0.55, '#202821');
-      skyGrad.addColorStop(1, '#0a0d0b');
-    } else {
-      // 1960s Typhoon Mountain Dusk (Detention overcast sage-slate)
-      skyGrad.addColorStop(0, '#0f1617');
-      skyGrad.addColorStop(0.55, '#192222');
-      skyGrad.addColorStop(1, '#080b0b');
+      skyStop0 = '#141915';
+      skyStopMid = '#202821';
+      skyStop1 = '#0a0d0b';
     }
-    ctx.fillStyle = skyGrad;
+
+    const skyKey = `${height}|${skyStop0}|${hasMid ? skyStopMid : ''}|${skyStop1}`;
+    if (this.cachedSkyKey !== skyKey || !this.cachedSkyGrad) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, skyStop0);
+      if (hasMid) skyGrad.addColorStop(0.55, skyStopMid);
+      skyGrad.addColorStop(1, skyStop1);
+      this.cachedSkyGrad = skyGrad;
+      this.cachedSkyKey = skyKey;
+    }
+    ctx.fillStyle = this.cachedSkyGrad;
     ctx.fillRect(-16, -16, width + 32, height + 32);
 
     // 2. Parallax Exterior Vista
@@ -611,6 +622,7 @@ export class ThanhMinhCanvasRenderer {
     state: ThanhMinhState,
     timeSec: number
   ): void {
+    this.ensureKillPlatesLoaded();
     const dc = state.deathCutscene;
     if (!dc) return;
     const p = Math.min(1, dc.timer / dc.duration);

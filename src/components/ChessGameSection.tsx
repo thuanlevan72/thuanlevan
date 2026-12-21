@@ -62,14 +62,13 @@ import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { formatClockMs } from '../utils/onlineBoardProtocol.ts';
 import { useOnlineBoardMatch } from '../hooks/useOnlineBoardMatch.ts';
 import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
+import type { PixelFxCanvasEngine } from '../utils/pixelFxCanvasEngine.ts';
 import {
   BoardFxEventKind,
-  getPixelFxMeta,
   PIXEL_FX_PACK_LABELS,
-  PixelFxCanvasEngine,
   PixelFxPackPreset,
   pickBoardPixelFx,
-} from '../utils/pixelFxCanvasEngine.ts';
+} from '../utils/pixelFxPresets.ts';
 
 type BoardFxMode = PixelFxPackPreset | 'off';
 const BOARD_FX_MODES: readonly BoardFxMode[] = ['all', 'elemental', 'combat', 'arcane_holy', 'scifi_void', 'off'];
@@ -332,14 +331,34 @@ export function ChessGameSection({
   );
   const shockwavesRef = useRef<ChessShockwave[]>([]);
   const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
-  if (!pixelFxEngineRef.current) {
-    pixelFxEngineRef.current = new PixelFxCanvasEngine({ maxConcurrent: 10 });
-  }
+  const getPixelFxMetaRef = useRef<((id: string) => { size?: number[] } | undefined) | null>(null);
+  const aiWorkerRef = useRef<Worker | null>(null);
+  const aiReqIdRef = useRef<number>(0);
   const fxModeRef = useRef<BoardFxMode>(fxMode);
   fxModeRef.current = fxMode;
   const fxSeqRef = useRef<number>(1);
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
+
+  const ensurePixelFxEngine = useCallback(() => {
+    if (pixelFxEngineRef.current || fxModeRef.current === 'off') return;
+    void import('../utils/pixelFxCanvasEngine.ts')
+      .then((mod) => {
+        if (!pixelFxEngineRef.current) {
+          pixelFxEngineRef.current = new mod.PixelFxCanvasEngine({ maxConcurrent: 10 });
+        }
+        getPixelFxMetaRef.current = mod.getPixelFxMeta;
+      })
+      .catch(() => {
+        // Ignore transient chunk load failures for optional decorative FX
+      });
+  }, []);
+
+  useEffect(() => {
+    if (fxMode !== 'off') {
+      ensurePixelFxEngine();
+    }
+  }, [ensurePixelFxEngine, fxMode]);
 
   const online = useOnlineBoardMatch({
     gameType: 'chess',
@@ -529,14 +548,18 @@ export function ChessGameSection({
     (coord: BoardCoord, kind: BoardFxEventKind, spanMult = 1.65, alpha = 0.94, playbackRate = 1.38) => {
       const mode = fxModeRef.current;
       const engine = pixelFxEngineRef.current;
-      if (mode === 'off' || !engine) return;
+      if (mode === 'off') return;
+      if (!engine) {
+        ensurePixelFxEngine();
+        return;
+      }
       if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
       }
       fxSeqRef.current += 1;
       const seed = fxSeqRef.current * 17 + coord.row * 31 + coord.col * 13;
       const effectId = pickBoardPixelFx(kind, seed, mode);
-      const meta = getPixelFxMeta(effectId);
+      const meta = getPixelFxMetaRef.current?.(effectId);
       const [fw, fh] = meta?.size ?? [128, 128];
       const pt = boardToCanvasPoint(coord);
       const desiredSpan = metricsRef.current.cellSize * spanMult;
@@ -552,7 +575,7 @@ export function ChessGameSection({
         seed,
       });
     },
-    [boardToCanvasPoint]
+    [boardToCanvasPoint, ensurePixelFxEngine]
   );
 
   const spawnChessMoveEffects = useCallback(
@@ -726,6 +749,8 @@ export function ChessGameSection({
   useEffect(() => {
     return () => {
       clearAiTimer();
+      aiWorkerRef.current?.terminate();
+      aiWorkerRef.current = null;
       pixelFxEngineRef.current?.clear();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
@@ -1015,13 +1040,57 @@ export function ChessGameSection({
 
     aiTimerRef.current = window.setTimeout(() => {
       if (matchTokenRef.current !== activeToken) return;
-      const aiMove = findBestChessMove(position, difficulty);
-      setIsAiThinking(false);
-      if (!aiMove || matchTokenRef.current !== activeToken) return;
-      commitMove(position, aiMove.from, aiMove.to, snapshots, true, aiMove.promotion);
-    }, 150);
 
-    return () => clearAiTimer();
+      const applyAiMove = (aiMove: ChessMove | null) => {
+        if (matchTokenRef.current !== activeToken) return;
+        setIsAiThinking(false);
+        if (!aiMove) return;
+        commitMove(position, aiMove.from, aiMove.to, snapshots, true, aiMove.promotion);
+      };
+
+      const runSyncFallback = () => {
+        const aiMove = findBestChessMove(position, difficulty);
+        applyAiMove(aiMove);
+      };
+
+      if (typeof Worker === 'undefined') {
+        runSyncFallback();
+        return;
+      }
+
+      try {
+        if (!aiWorkerRef.current) {
+          aiWorkerRef.current = new Worker(new URL('../utils/boardAiWorker.ts', import.meta.url), {
+            type: 'module',
+          });
+        }
+        const worker = aiWorkerRef.current;
+        const reqId = ++aiReqIdRef.current;
+        const onMessage = (ev: MessageEvent<{ id: number; move: ChessMove | null }>) => {
+          if (ev.data?.id !== reqId) return;
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          applyAiMove(ev.data.move ?? null);
+        };
+        const onError = () => {
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          aiWorkerRef.current?.terminate();
+          aiWorkerRef.current = null;
+          runSyncFallback();
+        };
+        worker.addEventListener('message', onMessage);
+        worker.addEventListener('error', onError);
+        worker.postMessage({ id: reqId, kind: 'chess', position, difficulty });
+      } catch {
+        runSyncFallback();
+      }
+    }, 120);
+
+    return () => {
+      clearAiTimer();
+      aiReqIdRef.current += 1;
+    };
   }, [
     aiSide,
     clearAiTimer,

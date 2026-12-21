@@ -11,15 +11,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Tone from 'tone';
-import {
-  getLiveAudioFrame,
-  setMasterVolume,
-  startGrooveLoop,
-  stopGrooveLoop,
-  warmConcertGrandSamples,
-} from '../utils/lyricGrooveAudio.ts';
-import { loadAllSketchpadDrafts } from '../utils/lyricGrooveDb.ts';
 import {
   buildProfilePlaylist,
   createStarterDrafts,
@@ -28,6 +19,8 @@ import {
   type SketchpadDraft,
 } from '../utils/lyricGrooveEngine.ts';
 import { type ThemeMode } from '../utils/portfolioLogic.ts';
+
+type LyricGrooveAudioMod = typeof import('../utils/lyricGrooveAudio.ts');
 
 interface ProfileLofiPlayerProps {
   theme: ThemeMode;
@@ -45,12 +38,15 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [volume, setVolume] = useState(0.42);
   const [activeChord, setActiveChord] = useState<string | null>(null);
-  const [awaitingGesture, setAwaitingGesture] = useState(false);
+  const [awaitingGesture, setAwaitingGesture] = useState(true);
 
   const spectrumCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const userPausedRef = useRef<boolean>(false);
   const isPlayingRef = useRef<boolean>(false);
   const playlistRef = useRef<SketchpadDraft[]>(playlist);
+  const audioModRef = useRef<LyricGrooveAudioMod | null>(null);
+  const audioLoadPromiseRef = useRef<Promise<LyricGrooveAudioMod> | null>(null);
+  const syncedDbRef = useRef<boolean>(false);
 
   playlistRef.current = playlist;
   isPlayingRef.current = isPlaying;
@@ -58,30 +54,44 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
   useEffect(() => {
     try {
       userPausedRef.current = sessionStorage.getItem(SESSION_PAUSED_KEY) === '1';
+      if (userPausedRef.current) setAwaitingGesture(false);
     } catch {
       userPausedRef.current = false;
     }
   }, []);
 
-  // Pre-warm Concert Grand Piano MP3 sample bytes & sync playlist on mount
-  useEffect(() => {
-    void warmConcertGrandSamples();
-    let cancelled = false;
-    void loadAllSketchpadDrafts().then((loaded) => {
-      if (cancelled || !Array.isArray(loaded) || loaded.length === 0) return;
-      const nextPlaylist = buildProfilePlaylist(loaded);
-      setPlaylist(nextPlaylist);
-      setTrackIndex((prevIdx) => {
-        if (!isPlayingRef.current) return 0;
-        const current = playlistRef.current[prevIdx % Math.max(1, playlistRef.current.length)];
-        if (!current) return 0;
-        const matchIdx = nextPlaylist.findIndex((item) => item.id === current.id);
-        return matchIdx >= 0 ? matchIdx : 0;
+  const ensureAudioEngine = useCallback(async (): Promise<LyricGrooveAudioMod> => {
+    if (audioModRef.current) return audioModRef.current;
+    if (!audioLoadPromiseRef.current) {
+      audioLoadPromiseRef.current = import('../utils/lyricGrooveAudio.ts').then((mod) => {
+        audioModRef.current = mod;
+        return mod;
       });
-    });
-    return () => {
-      cancelled = true;
-    };
+    }
+    const mod = await audioLoadPromiseRef.current;
+
+    if (!syncedDbRef.current) {
+      syncedDbRef.current = true;
+      void import('../utils/lyricGrooveDb.ts')
+        .then((db) => db.loadAllSketchpadDrafts())
+        .then((loaded) => {
+          if (!Array.isArray(loaded) || loaded.length === 0) return;
+          const nextPlaylist = buildProfilePlaylist(loaded);
+          setPlaylist(nextPlaylist);
+          setTrackIndex((prevIdx) => {
+            if (!isPlayingRef.current) return 0;
+            const current = playlistRef.current[prevIdx % Math.max(1, playlistRef.current.length)];
+            if (!current) return 0;
+            const matchIdx = nextPlaylist.findIndex((item) => item.id === current.id);
+            return matchIdx >= 0 ? matchIdx : 0;
+          });
+        })
+        .catch(() => {
+          // Non-critical if IndexedDB unavailable
+        });
+    }
+
+    return mod;
   }, []);
 
   const safeIdx = playlist.length > 0 ? trackIndex % playlist.length : 0;
@@ -91,7 +101,8 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
     async (track: SketchpadDraft, targetVol: number) => {
       setIsPlaying(true);
       setAwaitingGesture(false);
-      await startGrooveLoop({
+      const audio = await ensureAudioEngine();
+      await audio.startGrooveLoop({
         sections: track.sections,
         melodyNotes: track.melodyNotes,
         bpm: track.bpm,
@@ -115,49 +126,20 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
         },
       });
     },
-    []
+    [ensureAudioEngine]
   );
-
-  // Smart auto-arm background music on Profile tab
-  useEffect(() => {
-    if (userPausedRef.current || !currentTrack) return;
-
-    const rawCtx = Tone.getContext().rawContext;
-    if (rawCtx.state === 'running') {
-      void startTrack(currentTrack, volume);
-      return;
-    }
-
-    setAwaitingGesture(true);
-    let triggered = false;
-    const handleFirstGesture = () => {
-      if (triggered || userPausedRef.current) return;
-      triggered = true;
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-      void startTrack(currentTrack, volume);
-    };
-
-    window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
-    window.addEventListener('keydown', handleFirstGesture, { passive: true });
-
-    return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-    };
-    // Only re-arm on track index changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeIdx]);
 
   // Stop audio cleanly when leaving Profile tab
   useEffect(() => {
     return () => {
-      stopGrooveLoop();
-      setMasterVolume(0.88);
+      if (audioModRef.current) {
+        audioModRef.current.stopGrooveLoop();
+        audioModRef.current.setMasterVolume(0.88);
+      }
     };
   }, []);
 
-  // Mini spectrum visualizer
+  // Mini spectrum visualizer (runs rAF only while playing)
   useEffect(() => {
     const canvas = spectrumCanvasRef.current;
     if (!canvas) return;
@@ -166,7 +148,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
 
     let rafId = 0;
     const renderBars = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = canvas.clientWidth || 72;
       const h = canvas.clientHeight || 22;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -177,7 +159,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      const frame = isPlaying ? getLiveAudioFrame() : null;
+      const frame = isPlaying && audioModRef.current ? audioModRef.current.getLiveAudioFrame() : null;
       const count = 12;
       const gap = 2;
       const bw = Math.max(2, (w - gap * (count - 1)) / count);
@@ -209,10 +191,9 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
     };
 
     renderBars();
-    if (isPlaying) {
-      rafId = requestAnimationFrame(renderBars);
-    }
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [isPlaying, theme, isCollapsed]);
 
   const selectAndPlayIndex = async (targetIdx: number) => {
@@ -233,7 +214,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
 
   const handleTogglePlay = async () => {
     if (isPlaying) {
-      stopGrooveLoop();
+      audioModRef.current?.stopGrooveLoop();
       setIsPlaying(false);
       setActiveChord(null);
       userPausedRef.current = true;
@@ -258,7 +239,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
 
   const handleVolumeChange = (nextVol: number) => {
     setVolume(nextVol);
-    setMasterVolume(nextVol);
+    audioModRef.current?.setMasterVolume(nextVol);
   };
 
   if (!currentTrack) return null;
@@ -269,7 +250,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
     <aside
       data-testid="profile-lofi-player"
       aria-label="Trình phát nhạc trên Hồ sơ"
-      className="fixed bottom-4 right-4 z-40 w-[300px] sm:w-[332px] rounded-xl border border-[#DCE6F2] dark:border-[#1E314E] bg-white/95 dark:bg-[#0B1220]/95 shadow-xl backdrop-blur-md overflow-hidden transition-all"
+      className="fixed bottom-4 right-4 z-40 w-[300px] sm:w-[332px] rounded-xl border border-[#DCE6F2] dark:border-[#1E314E] bg-white/98 dark:bg-[#0B1220]/98 shadow-xl overflow-hidden transition-colors"
     >
       {/* Compact Header Bar */}
       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-[#E9F0F8] dark:border-[#152339]">
@@ -348,7 +329,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
               ) : (
                 <span className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
                   {awaitingGesture
-                    ? 'Chạm vào trang hoặc bấm Phát để bật nhạc'
+                    ? 'Bấm Phát để bật nhạc nền'
                     : 'Đang tạm dừng'}
                 </span>
               )}

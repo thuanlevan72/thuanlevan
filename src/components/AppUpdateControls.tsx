@@ -30,7 +30,7 @@ export function AppUpdateBanner({
       aria-live="polite"
       data-testid="web-update-banner"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[76] rounded-2xl border border-[#0284C7]/60 dark:border-[#38BDF8]/50 bg-white/95 dark:bg-[#0B1222]/96 text-[#070B14] dark:text-[#F1F5F9] p-4 shadow-[0_20px_48px_-16px_rgba(2,132,199,0.4)] backdrop-blur-md"
+      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[76] rounded-2xl border border-[#0284C7]/60 dark:border-[#38BDF8]/50 bg-white/98 dark:bg-[#0B1222]/98 text-[#070B14] dark:text-[#F1F5F9] p-4 shadow-[0_20px_48px_-16px_rgba(2,132,199,0.4)]"
     >
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] dark:bg-[#0E223D] text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
@@ -135,7 +135,7 @@ export function AppUpdateModal({
       aria-modal="true"
       aria-label="Kiểm tra và cập nhật phiên bản web"
       data-testid="web-update-modal"
-      className="fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-slate-950/80 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -287,7 +287,7 @@ export function AppUpdateSuccessToast({
       aria-live="polite"
       data-testid="web-update-success-toast"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[77] rounded-2xl border border-emerald-500/45 bg-white/96 dark:bg-[#0B1222]/96 text-[#070B14] dark:text-[#F1F5F9] p-3.5 shadow-[0_16px_40px_-14px_rgba(16,185,129,0.35)] backdrop-blur-md"
+      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[77] rounded-2xl border border-emerald-500/45 bg-white/98 dark:bg-[#0B1222]/98 text-[#070B14] dark:text-[#F1F5F9] p-3.5 shadow-[0_16px_40px_-14px_rgba(16,185,129,0.35)]"
     >
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">

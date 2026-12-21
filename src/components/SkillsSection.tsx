@@ -16,7 +16,7 @@ export function SkillsSection({ template }: SkillsSectionProps) {
     <section
       id="skills"
       data-template={template}
-      className={`scroll-mt-24 space-y-12 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
+      className={`cv-auto-section scroll-mt-24 space-y-12 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
     >
       <div className="space-y-8">
         <div className="border-b border-[#DCE6F2] dark:border-[#182740] pb-6 space-y-2 max-w-2xl">

@@ -210,6 +210,8 @@ function saveGrade(
   return next;
 }
 
+const EMPTY_HIGHLIGHT_SET: ReadonlySet<string> = new Set<string>();
+
 function formatSimTimeTag(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const mm = String(Math.floor(s / 60)).padStart(2, '0');
@@ -1472,6 +1474,21 @@ export function TrafficRouterGameSection({
     let cachedTopoRev = -1;
     let cachedCombos = detectArchitectureCombos(simRef.current.nodes, simRef.current.edges);
     let cachedUnusedSet = new Set<string>();
+    let cachedHighlightKey = '';
+    let cachedHighlightSet: ReadonlySet<string> = EMPTY_HIGHLIGHT_SET;
+    let isCanvasVisible = true;
+
+    const canvasEl = canvasRef.current;
+    const io =
+      canvasEl && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isCanvasVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io && canvasEl) io.observe(canvasEl);
 
     const spawnBurstSparks = (x: number, y: number, color: string, count: number) => {
       const s = simRef.current;
@@ -1493,6 +1510,11 @@ export function TrafficRouterGameSection({
     };
 
     const tick = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTs = now;
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const s = simRef.current;
@@ -1980,13 +2002,13 @@ export function TrafficRouterGameSection({
       const shouldDraw = isStaticCanvas
         ? lastRenderTs === 0 || frozenKey !== lastFrozenKey
         : now - lastRenderTs >= minFrameMs;
-      if (shouldDraw) {
+      if (shouldDraw && isCanvasVisible) {
         lastRenderTs = now;
         lastFrozenKey = frozenKey;
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (canvas && ctx) {
-          const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+          const dpr = Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
           const targetW = Math.round(CANVAS_W * dpr);
           const targetH = Math.round(CANVAS_H * dpr);
           if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -1994,6 +2016,12 @@ export function TrafficRouterGameSection({
             canvas.height = targetH;
           }
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const hlKey = s.highlightNodeIds.length > 0 ? s.highlightNodeIds.join('|') : '';
+          if (hlKey !== cachedHighlightKey) {
+            cachedHighlightKey = hlKey;
+            cachedHighlightSet = hlKey ? new Set(s.highlightNodeIds) : EMPTY_HIGHLIGHT_SET;
+          }
 
           renderArchitectureCanvas(ctx, {
             nodes: s.nodes,
@@ -2010,7 +2038,7 @@ export function TrafficRouterGameSection({
             dashOffset: s.dashOffset,
             dbCpu: s.dbCpu,
             unusedNodeIds: cachedUnusedSet,
-            highlightNodeIds: new Set(s.highlightNodeIds),
+            highlightNodeIds: cachedHighlightSet,
             activeSreEffects: s.sreActiveTimers,
             activeIncident: s.activeIncident,
             showGhostPath,
@@ -2031,7 +2059,10 @@ export function TrafficRouterGameSection({
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      io?.disconnect();
+    };
   }, [computeCurrentEvaluation, ensureAudio, muted, paused, phase, pushSystemLog, showGhostPath, speedMult, syncHud, tool]);
 
   // -------------------------------------------------------------------------

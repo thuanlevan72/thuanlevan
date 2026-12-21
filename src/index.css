@@ -301,3 +301,24 @@
   animation: cozy-pop-spark 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+[data-interacting="true"] {
+  transition-property: none !important;
+}
+
+[data-interacting="true"] .animate-cozy-sway,
+[data-interacting="true"] .animate-cozy-tail,
+[data-interacting="true"] .animate-cozy-steam,
+[data-interacting="true"] .animate-cozy-float {
+  animation-play-state: paused !important;
+}
+
+.cv-auto-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+.cv-gallery-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+

@@ -348,6 +348,8 @@ export function CatFinderGameSection({
   });
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const stageBoxRef = useRef<HTMLDivElement | null>(null);
+  const panZoomRef = useRef<CatPanZoom>({ scale: 1, panX: 0, panY: 0 });
   const spotlightOverlayRef = useRef<HTMLDivElement | null>(null);
   const godRayLensRef = useRef<HTMLDivElement | null>(null);
   const startRafRef = useRef<number | null>(null);
@@ -650,16 +652,18 @@ export function CatFinderGameSection({
 
   // Keep pan/zoom cleanly clamped whenever viewport dimensions or fullscreen mode change
   useEffect(() => {
-    setPanZoom((prev) =>
-      clampCatPanZoom(
+    setPanZoom((prev) => {
+      const clamped = clampCatPanZoom(
         prev.scale,
         prev.panX,
         prev.panY,
         viewportSize.width,
         viewportSize.height,
         stageDisplayW
-      )
-    );
+      );
+      panZoomRef.current = clamped;
+      return clamped;
+    });
   }, [viewportSize.width, viewportSize.height, stageDisplayW]);
 
   const applyZoom = useCallback(
@@ -667,9 +671,26 @@ export function CatFinderGameSection({
       const rect = viewportRef.current?.getBoundingClientRect();
       const vw = rect?.width ?? viewportSize.width;
       const vh = rect?.height ?? viewportSize.height;
-      setPanZoom((prev) =>
-        clampCatPanZoom(nextScale, nextX ?? prev.panX, nextY ?? prev.panY, vw, vh, stageDisplayW)
-      );
+      const prev = panZoomRef.current;
+      const clamped = clampCatPanZoom(nextScale, nextX ?? prev.panX, nextY ?? prev.panY, vw, vh, stageDisplayW);
+      panZoomRef.current = clamped;
+      setPanZoom(clamped);
+    },
+    [viewportSize.width, viewportSize.height, stageDisplayW]
+  );
+
+  const previewStageTransform = useCallback(
+    (nextScale: number, nextX: number, nextY: number) => {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const vw = rect?.width ?? viewportSize.width;
+      const vh = rect?.height ?? viewportSize.height;
+      const clamped = clampCatPanZoom(nextScale, nextX, nextY, vw, vh, stageDisplayW);
+      panZoomRef.current = clamped;
+      const box = stageBoxRef.current;
+      if (box) {
+        box.dataset.interacting = 'true';
+        box.style.transform = `translate3d(${clamped.panX}px, ${clamped.panY}px, 0) scale(${clamped.scale})`;
+      }
     },
     [viewportSize.width, viewportSize.height, stageDisplayW]
   );
@@ -945,14 +966,14 @@ export function CatFinderGameSection({
     }
   };
 
-  // Pointer Pan & Pinch Handlers
+  // Pointer Pan & Pinch Handlers (DOM-direct 60fps transform during drag/pinch; React sync on end)
   const handleStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     updateSpotlightFromClient(e.clientX, e.clientY, e.pointerType);
     pinchRef.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinchRef.current.pointers.size === 2) {
       const pts = Array.from(pinchRef.current.pointers.values());
       pinchRef.current.initDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      pinchRef.current.initScale = panZoom.scale;
+      pinchRef.current.initScale = panZoomRef.current.scale;
       pinchRef.current.wasPinching = true;
       dragRef.current.active = false;
       return;
@@ -962,8 +983,8 @@ export function CatFinderGameSection({
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      origPanX: panZoom.panX,
-      origPanY: panZoom.panY,
+      origPanX: panZoomRef.current.panX,
+      origPanY: panZoomRef.current.panY,
       moved: false,
       pointerType: e.pointerType || 'mouse',
     };
@@ -979,7 +1000,11 @@ export function CatFinderGameSection({
     if (pinchRef.current.pointers.size === 2 && pinchRef.current.initDist > 0) {
       const pts = Array.from(pinchRef.current.pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      applyZoom(pinchRef.current.initScale * (dist / pinchRef.current.initDist));
+      previewStageTransform(
+        pinchRef.current.initScale * (dist / pinchRef.current.initDist),
+        panZoomRef.current.panX,
+        panZoomRef.current.panY
+      );
       return;
     }
     if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
@@ -990,11 +1015,17 @@ export function CatFinderGameSection({
       dragRef.current.moved = true;
     }
     if (dragRef.current.moved) {
-      applyZoom(panZoom.scale, dragRef.current.origPanX + dx, dragRef.current.origPanY + dy);
+      previewStageTransform(
+        panZoomRef.current.scale,
+        dragRef.current.origPanX + dx,
+        dragRef.current.origPanY + dy
+      );
     }
   };
 
   const handleStagePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const wasDraggingMoved = dragRef.current.moved && dragRef.current.pointerId === e.pointerId;
+    const wasPinchMove = pinchRef.current.pointers.size === 2;
     pinchRef.current.pointers.delete(e.pointerId);
     if (pinchRef.current.pointers.size === 0 && pinchRef.current.wasPinching) {
       window.setTimeout(() => {
@@ -1007,11 +1038,17 @@ export function CatFinderGameSection({
         dragRef.current.moved = false;
       }, dragRef.current.pointerType === 'touch' ? 85 : 40);
     }
+    if (stageBoxRef.current) {
+      delete stageBoxRef.current.dataset.interacting;
+    }
+    if (wasDraggingMoved || wasPinchMove) {
+      setPanZoom(panZoomRef.current);
+    }
   };
 
   const handleWheelZoom = (e: ReactWheelEvent<HTMLDivElement>) => {
     e.preventDefault();
-    applyZoom(panZoom.scale + (e.deltaY < 0 ? 0.25 : -0.25));
+    applyZoom(panZoomRef.current.scale + (e.deltaY < 0 ? 0.25 : -0.25));
   };
 
   const nextUnlockedStage = useMemo(() => {
@@ -1538,6 +1575,7 @@ export function CatFinderGameSection({
               }`}
             >
             <div
+              ref={stageBoxRef}
               data-testid="cat-stage-canvas-box"
               className="relative origin-center transition-transform duration-75 ease-out shrink-0 overflow-hidden shadow-[0_6px_24px_-12px_rgba(90,62,68,0.22)]"
               style={{

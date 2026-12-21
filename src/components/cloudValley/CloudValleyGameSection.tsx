@@ -153,6 +153,7 @@ export function CloudValleyGameSection({
 
   const cameraRef = useRef({ zoom: 1 });
   const viewportSizeRef = useRef({ width: 1024, height: 640, dpr: 1 });
+  const lastHudSigRef = useRef('');
   const hoverTileRef = useRef<{ row: number; col: number } | null>(null);
   const isPaintingRef = useRef(false);
   const lastPaintedKeyRef = useRef<string | null>(null);
@@ -574,9 +575,26 @@ export function CloudValleyGameSection({
     let lastPaintTs = 0;
     let nextPaintGapMs = 33;
     let hudAccum = 0;
+    let isCanvasVisible = true;
+
+    const mountEl = mountRef.current;
+    const io =
+      mountEl && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isCanvasVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io && mountEl) io.observe(mountEl);
 
     const frame = (now: number) => {
       rafId = window.requestAnimationFrame(frame);
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTs = now;
+        return;
+      }
       const rawDt = Math.max(0, (now - lastTs) / 1000);
       lastTs = now;
       const dt = Math.min(rawDt, 0.05);
@@ -636,8 +654,8 @@ export function CloudValleyGameSection({
         }
       }
 
-      // Adaptive canvas rasterization (~30fps max, backs off if software raster takes >15ms)
-      if (now - lastPaintTs >= nextPaintGapMs) {
+      // Adaptive canvas rasterization (~30fps max, backs off if software raster takes >15ms, skips when offscreen)
+      if (isCanvasVisible && now - lastPaintTs >= nextPaintGapMs) {
         lastPaintTs = now;
         const canvas = canvasRef.current;
         if (canvas) {
@@ -668,13 +686,27 @@ export function CloudValleyGameSection({
       if (hudAccum >= 0.16) {
         hudAccum = 0;
         if (phaseRef.current === 'playing') {
-          setHudTick((v) => v + 1);
+          const minute = Math.floor(sim.timeInDaySeconds / 60);
+          const readyArtisan = sim.artisanQueue.filter((s) => s.ready).length;
+          const readyOrders = sim.orders.filter((o) => (sim.inventory[o.itemId] ?? 0) >= o.qty).length;
+          const targetLabel =
+            activeModeRef.current === 'auto'
+              ? (detectInteractTarget(sim, avatar, selectedSeedRef.current, now / 1000)?.label ?? '')
+              : '';
+          const sig = `${sim.day}|${minute}|${sim.gold}|${sim.badges}|${Math.round(sim.xp)}|${sim.level}|${sim.weather}|${readyArtisan}|${readyOrders}|${targetLabel}`;
+          if (sig !== lastHudSigRef.current) {
+            lastHudSigRef.current = sig;
+            setHudTick((v) => v + 1);
+          }
         }
       }
     };
 
     rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      io?.disconnect();
+    };
   }, [showToast]);
 
   // Unified Keyboard Shortcuts & Movement Keys

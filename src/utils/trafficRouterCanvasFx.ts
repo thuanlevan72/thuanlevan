@@ -90,6 +90,9 @@ function getNodeVisualMeta(type: InfraNodeType): { label: string; color: string 
   return { label: entry.shortName, color: entry.color };
 }
 
+let cachedBgCanvas: HTMLCanvasElement | null = null;
+let cachedBgKey = '';
+
 function drawBlueprintBackground(
   ctx: CanvasRenderingContext2D,
   simStage: 'DESIGNING' | 'SIMULATING',
@@ -98,33 +101,8 @@ function drawBlueprintBackground(
   recommendedCols: readonly number[] | null,
   activeIncident: WaveIncidentEvent | null | undefined
 ) {
-  // Deep layered NOC blueprint backdrop
-  const bgGrad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
-  bgGrad.addColorStop(0, '#040812');
-  bgGrad.addColorStop(0.5, '#081122');
-  bgGrad.addColorStop(1, '#050B16');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-  // Subtle ambient telemetry blooms behind Edge & DB zones
-  const edgeGlow = ctx.createRadialGradient(225, 250, 20, 225, 250, 240);
-  edgeGlow.addColorStop(0, 'rgba(14, 165, 233, 0.08)');
-  edgeGlow.addColorStop(1, 'rgba(14, 165, 233, 0)');
-  ctx.fillStyle = edgeGlow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-  const dbHeatAlpha =
-    dbCpu >= 85 ? 0.17 : dbCpu >= 65 ? 0.11 : 0.07;
-  const dbGlow = ctx.createRadialGradient(844, 250, 15, 844, 250, 230);
-  dbGlow.addColorStop(
-    0,
-    dbCpu >= 85
-      ? `rgba(239, 68, 68, ${dbHeatAlpha})`
-      : `rgba(245, 158, 11, ${dbHeatAlpha})`
-  );
-  dbGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-  ctx.fillStyle = dbGlow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  const dbHeatTier = dbCpu >= 85 ? 2 : dbCpu >= 80 ? 1 : 0;
+  const bgKey = `${recommendedCols ? recommendedCols.join(',') : ''}|${dbHeatTier}`;
 
   const zones = [
     { col: -1, code: '01', x0: 14, x1: 144, cx: 79, label: 'USERS · INGRESS' },
@@ -135,71 +113,151 @@ function drawBlueprintBackground(
     { col: 4, code: '06', x0: 782, x1: 906, cx: 844, label: 'DATABASE' },
   ];
 
-  for (let i = 0; i < zones.length; i++) {
-    const z = zones[i];
-    const isRec = recommendedCols !== null && recommendedCols.includes(z.col);
-    const isHotDb = z.col === 4 && dbCpu >= 80;
+  const paintStaticBg = (targetCtx: CanvasRenderingContext2D) => {
+    const bgGrad = targetCtx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
+    bgGrad.addColorStop(0, '#040812');
+    bgGrad.addColorStop(0.5, '#081122');
+    bgGrad.addColorStop(1, '#050B16');
+    targetCtx.fillStyle = bgGrad;
+    targetCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    const bayGrad = ctx.createLinearGradient(z.x0, 34, z.x0, CANVAS_H - 14);
-    if (isHotDb) {
-      bayGrad.addColorStop(0, 'rgba(127, 29, 29, 0.22)');
-      bayGrad.addColorStop(1, 'rgba(69, 10, 10, 0.14)');
-    } else if (isRec) {
-      bayGrad.addColorStop(0, 'rgba(14, 165, 233, 0.13)');
-      bayGrad.addColorStop(1, 'rgba(14, 165, 233, 0.04)');
-    } else if (i % 2 === 0) {
-      bayGrad.addColorStop(0, 'rgba(15, 28, 48, 0.42)');
-      bayGrad.addColorStop(1, 'rgba(9, 18, 34, 0.22)');
-    } else {
-      bayGrad.addColorStop(0, 'rgba(11, 21, 38, 0.28)');
-      bayGrad.addColorStop(1, 'rgba(7, 14, 26, 0.14)');
+    // Subtle ambient telemetry blooms behind Edge & DB zones
+    const edgeGlow = targetCtx.createRadialGradient(225, 250, 20, 225, 250, 240);
+    edgeGlow.addColorStop(0, 'rgba(14, 165, 233, 0.08)');
+    edgeGlow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    targetCtx.fillStyle = edgeGlow;
+    targetCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    const dbHeatAlpha = dbHeatTier === 2 ? 0.17 : dbHeatTier === 1 ? 0.11 : 0.07;
+    const dbGlow = targetCtx.createRadialGradient(844, 250, 15, 844, 250, 230);
+    dbGlow.addColorStop(
+      0,
+      dbHeatTier === 2
+        ? `rgba(239, 68, 68, ${dbHeatAlpha})`
+        : `rgba(245, 158, 11, ${dbHeatAlpha})`
+    );
+    dbGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    targetCtx.fillStyle = dbGlow;
+    targetCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const isRec = recommendedCols !== null && recommendedCols.includes(z.col);
+      const isHotDb = z.col === 4 && dbHeatTier >= 1;
+
+      const bayGrad = targetCtx.createLinearGradient(z.x0, 34, z.x0, CANVAS_H - 14);
+      if (isHotDb) {
+        bayGrad.addColorStop(0, 'rgba(127, 29, 29, 0.22)');
+        bayGrad.addColorStop(1, 'rgba(69, 10, 10, 0.14)');
+      } else if (isRec) {
+        bayGrad.addColorStop(0, 'rgba(14, 165, 233, 0.13)');
+        bayGrad.addColorStop(1, 'rgba(14, 165, 233, 0.04)');
+      } else if (i % 2 === 0) {
+        bayGrad.addColorStop(0, 'rgba(15, 28, 48, 0.42)');
+        bayGrad.addColorStop(1, 'rgba(9, 18, 34, 0.22)');
+      } else {
+        bayGrad.addColorStop(0, 'rgba(11, 21, 38, 0.28)');
+        bayGrad.addColorStop(1, 'rgba(7, 14, 26, 0.14)');
+      }
+      targetCtx.fillStyle = bayGrad;
+      targetCtx.beginPath();
+      targetCtx.roundRect(z.x0, 34, z.x1 - z.x0, CANVAS_H - 48, 10);
+      targetCtx.fill();
+
+      targetCtx.strokeStyle = isHotDb
+        ? 'rgba(248, 113, 113, 0.42)'
+        : isRec
+          ? 'rgba(56, 189, 248, 0.42)'
+          : 'rgba(56, 189, 248, 0.1)';
+      targetCtx.lineWidth = isRec || isHotDb ? 1.4 : 1;
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = isRec ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.12)';
+      for (let ry = 48; ry <= CANVAS_H - 28; ry += 20) {
+        targetCtx.fillRect(z.x0 + 4, ry, 2, 4);
+        targetCtx.fillRect(z.x1 - 6, ry, 2, 4);
+      }
     }
-    ctx.fillStyle = bayGrad;
-    ctx.beginPath();
-    ctx.roundRect(z.x0, 34, z.x1 - z.x0, CANVAS_H - 48, 10);
-    ctx.fill();
 
-    ctx.strokeStyle = isHotDb
-      ? 'rgba(248, 113, 113, 0.42)'
-      : isRec
-        ? 'rgba(56, 189, 248, 0.42)'
-        : 'rgba(56, 189, 248, 0.1)';
-    ctx.lineWidth = isRec || isHotDb ? 1.4 : 1;
-    ctx.stroke();
-
-    // Brushed server-rack side rail screw ticks inside each bay
-    ctx.fillStyle = isRec ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.12)';
-    for (let ry = 48; ry <= CANVAS_H - 28; ry += 20) {
-      ctx.fillRect(z.x0 + 4, ry, 2, 4);
-      ctx.fillRect(z.x1 - 6, ry, 2, 4);
+    // Minor & Major drafting grid (batched into 2 strokes)
+    targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.028)';
+    targetCtx.lineWidth = 1;
+    targetCtx.beginPath();
+    for (let gx = 20; gx < CANVAS_W; gx += 20) {
+      targetCtx.moveTo(gx, 0);
+      targetCtx.lineTo(gx, CANVAS_H);
     }
-  }
+    for (let gy = 20; gy < CANVAS_H; gy += 20) {
+      targetCtx.moveTo(0, gy);
+      targetCtx.lineTo(CANVAS_W, gy);
+    }
+    targetCtx.stroke();
 
-  // Minor & Major drafting grid (batched into 2 strokes)
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.028)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let gx = 20; gx < CANVAS_W; gx += 20) {
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, CANVAS_H);
-  }
-  for (let gy = 20; gy < CANVAS_H; gy += 20) {
-    ctx.moveTo(0, gy);
-    ctx.lineTo(CANVAS_W, gy);
-  }
-  ctx.stroke();
+    targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.065)';
+    targetCtx.beginPath();
+    for (let gx = 80; gx < CANVAS_W; gx += 80) {
+      targetCtx.moveTo(gx, 0);
+      targetCtx.lineTo(gx, CANVAS_H);
+    }
+    for (let gy = 80; gy < CANVAS_H; gy += 80) {
+      targetCtx.moveTo(0, gy);
+      targetCtx.lineTo(CANVAS_W, gy);
+    }
+    targetCtx.stroke();
 
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.065)';
-  ctx.beginPath();
-  for (let gx = 80; gx < CANVAS_W; gx += 80) {
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, CANVAS_H);
+    // Drafting frame corner registration brackets
+    targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+    targetCtx.lineWidth = 1.4;
+    targetCtx.beginPath();
+    targetCtx.moveTo(8, 20);
+    targetCtx.lineTo(8, 8);
+    targetCtx.lineTo(20, 8);
+    targetCtx.moveTo(CANVAS_W - 20, 8);
+    targetCtx.lineTo(CANVAS_W - 8, 8);
+    targetCtx.lineTo(CANVAS_W - 8, 20);
+    targetCtx.moveTo(8, CANVAS_H - 20);
+    targetCtx.lineTo(8, CANVAS_H - 8);
+    targetCtx.lineTo(20, CANVAS_H - 8);
+    targetCtx.moveTo(CANVAS_W - 20, CANVAS_H - 8);
+    targetCtx.lineTo(CANVAS_W - 8, CANVAS_H - 8);
+    targetCtx.lineTo(CANVAS_W - 8, CANVAS_H - 20);
+    targetCtx.stroke();
+
+    // Zone headers with crisp bay codes
+    targetCtx.textBaseline = 'middle';
+    targetCtx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+    targetCtx.textAlign = 'center';
+    for (const z of zones) {
+      const isRec = recommendedCols !== null && recommendedCols.includes(z.col);
+      const isHotDb = z.col === 4 && dbHeatTier === 2;
+      targetCtx.fillStyle = isHotDb
+        ? 'rgba(252, 165, 165, 0.96)'
+        : isRec
+          ? 'rgba(125, 211, 252, 0.98)'
+          : 'rgba(148, 163, 184, 0.82)';
+      targetCtx.fillText(`${z.code} · ${z.label}`, z.cx, 19);
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    if (!cachedBgCanvas) {
+      cachedBgCanvas = document.createElement('canvas');
+      cachedBgCanvas.width = CANVAS_W;
+      cachedBgCanvas.height = CANVAS_H;
+      cachedBgKey = '';
+    }
+    if (cachedBgKey !== bgKey) {
+      const bgCtx = cachedBgCanvas.getContext('2d');
+      if (bgCtx) {
+        bgCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+        paintStaticBg(bgCtx);
+        cachedBgKey = bgKey;
+      }
+    }
+    ctx.drawImage(cachedBgCanvas, 0, 0, CANVAS_W, CANVAS_H);
+  } else {
+    paintStaticBg(ctx);
   }
-  for (let gy = 80; gy < CANVAS_H; gy += 80) {
-    ctx.moveTo(0, gy);
-    ctx.lineTo(CANVAS_W, gy);
-  }
-  ctx.stroke();
 
   // Sweeping NOC telemetry scan beam during active simulation
   if (simStage === 'SIMULATING') {
@@ -210,40 +268,6 @@ function drawBlueprintBackground(
     scanGrad.addColorStop(1, 'rgba(125, 211, 252, 0.12)');
     ctx.fillStyle = scanGrad;
     ctx.fillRect(Math.max(0, scanX - 70), 34, 84, CANVAS_H - 48);
-  }
-
-  // Drafting frame corner registration brackets
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(8, 20);
-  ctx.lineTo(8, 8);
-  ctx.lineTo(20, 8);
-  ctx.moveTo(CANVAS_W - 20, 8);
-  ctx.lineTo(CANVAS_W - 8, 8);
-  ctx.lineTo(CANVAS_W - 8, 20);
-  ctx.moveTo(8, CANVAS_H - 20);
-  ctx.lineTo(8, CANVAS_H - 8);
-  ctx.lineTo(20, CANVAS_H - 8);
-  ctx.moveTo(CANVAS_W - 20, CANVAS_H - 8);
-  ctx.lineTo(CANVAS_W - 8, CANVAS_H - 8);
-  ctx.lineTo(CANVAS_W - 8, CANVAS_H - 20);
-  ctx.stroke();
-
-  // Zone headers with crisp bay codes
-  ctx.textBaseline = 'middle';
-  for (const z of zones) {
-    const isRec = recommendedCols !== null && recommendedCols.includes(z.col);
-    const isHotDb = z.col === 4 && dbCpu >= 85;
-    const headerText = `${z.code} · ${z.label}`;
-    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = isHotDb
-      ? 'rgba(252, 165, 165, 0.96)'
-      : isRec
-        ? 'rgba(125, 211, 252, 0.98)'
-        : 'rgba(148, 163, 184, 0.82)';
-    ctx.fillText(headerText, z.cx, 19);
   }
 
   if (simStage === 'SIMULATING' && (dbCpu >= 86 || activeIncident)) {
@@ -257,6 +281,29 @@ function drawBlueprintBackground(
     ctx.strokeRect(3, 3, CANVAS_W - 6, CANVAS_H - 6);
     ctx.restore();
   }
+}
+
+const PACKET_AURA_CACHE = new Map<string, HTMLCanvasElement>();
+
+function getPacketAuraSprite(color: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  let sprite = PACKET_AURA_CACHE.get(color);
+  if (sprite) return sprite;
+  sprite = document.createElement('canvas');
+  sprite.width = 24;
+  sprite.height = 24;
+  const sctx = sprite.getContext('2d');
+  if (sctx) {
+    const grad = sctx.createRadialGradient(12, 12, 1, 12, 12, 11.5);
+    grad.addColorStop(0, `${color}66`);
+    grad.addColorStop(1, `${color}00`);
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(12, 12, 11.5, 0, Math.PI * 2);
+    sctx.fill();
+  }
+  PACKET_AURA_CACHE.set(color, sprite);
+  return sprite;
 }
 
 function drawGhostRecommendedPath(
@@ -667,10 +714,16 @@ export function renderArchitectureCanvas(
     drawGhostRecommendedPath(ctx, dashOffset);
   }
 
+  const nodeMap = new Map<string, InfraNode>();
+  const occupiedSlotIds = new Set<string>();
+  for (const n of nodes) {
+    nodeMap.set(n.id, n);
+    if (n.slotId) occupiedSlotIds.add(n.slotId);
+  }
+
   // 1. Recessed Empty Rack Slots + Recommended Tier Highlights & Ghost Preview
   for (const slot of RACK_SLOTS) {
-    const isOccupied = nodes.some((n) => n.slotId === slot.id);
-    if (isOccupied) continue;
+    if (occupiedSlotIds.has(slot.id)) continue;
     const isHover =
       simStage === 'DESIGNING' &&
       hoverPos !== null &&
@@ -688,21 +741,13 @@ export function renderArchitectureCanvas(
     const sy0 = slot.y - sh / 2;
 
     ctx.save();
-    const slotGrad = ctx.createLinearGradient(sx0, sy0, sx0, sy0 + sh);
-    if (isHover) {
-      slotGrad.addColorStop(
-        0,
-        isNonIdeal ? 'rgba(245, 158, 11, 0.2)' : 'rgba(56, 189, 248, 0.22)'
-      );
-      slotGrad.addColorStop(1, 'rgba(9, 17, 32, 0.85)');
-    } else if (isRecommended) {
-      slotGrad.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
-      slotGrad.addColorStop(1, 'rgba(8, 22, 30, 0.68)');
-    } else {
-      slotGrad.addColorStop(0, 'rgba(10, 18, 34, 0.72)');
-      slotGrad.addColorStop(1, 'rgba(6, 12, 24, 0.56)');
-    }
-    ctx.fillStyle = slotGrad;
+    ctx.fillStyle = isHover
+      ? isNonIdeal
+        ? 'rgba(120, 53, 15, 0.34)'
+        : 'rgba(14, 116, 144, 0.32)'
+      : isRecommended
+        ? 'rgba(6, 78, 59, 0.34)'
+        : 'rgba(8, 15, 29, 0.66)';
     ctx.strokeStyle = isHover
       ? isNonIdeal
         ? '#F59E0B'
@@ -813,8 +858,8 @@ export function renderArchitectureCanvas(
   if (hoverPos) {
     let bestD = 16;
     for (const edge of edges) {
-      const a = nodes.find((n) => n.id === edge.fromId);
-      const b = nodes.find((n) => n.id === edge.toId);
+      const a = nodeMap.get(edge.fromId);
+      const b = nodeMap.get(edge.toId);
       if (!a || !b) continue;
       const d = distToCubicBezier(hoverPos.x, hoverPos.y, a.x, a.y, b.x, b.y);
       if (d < bestD) {
@@ -826,8 +871,8 @@ export function renderArchitectureCanvas(
 
   // 2. Fiber-Optic Bezier Cables + SFP Terminal Jacks + Hover Telemetry Pill
   for (const edge of edges) {
-    const a = nodes.find((n) => n.id === edge.fromId);
-    const b = nodes.find((n) => n.id === edge.toId);
+    const a = nodeMap.get(edge.fromId);
+    const b = nodeMap.get(edge.toId);
     if (!a || !b) continue;
 
     const { cp1x, cp1y, cp2x, cp2y } = getEdgeControlPoints(a.x, a.y, b.x, b.y);
@@ -997,7 +1042,7 @@ export function renderArchitectureCanvas(
 
   // 3. Live Wire Preview + Valid DAG Target Highlights
   if (tool === 'wire' && wireSourceId && simStage === 'DESIGNING') {
-    const src = nodes.find((n) => n.id === wireSourceId);
+    const src = nodeMap.get(wireSourceId);
     if (src && hoverPos) {
       const { cp1x, cp1y, cp2x, cp2y } = getEdgeControlPoints(src.x, src.y, hoverPos.x, hoverPos.y);
       ctx.save();
@@ -1030,8 +1075,8 @@ export function renderArchitectureCanvas(
 
   // 4. Moving Traffic Packets along Bezier Curves with Curved Multi-Stop Comet Trails
   for (const p of packets) {
-    const a = nodes.find((n) => n.id === p.fromId);
-    const b = nodes.find((n) => n.id === p.toId);
+    const a = nodeMap.get(p.fromId);
+    const b = nodeMap.get(p.toId);
     if (!a || !b) continue;
     const t0 = Math.max(0, p.t - 0.085);
     const t1 = Math.max(0, p.t - 0.055);
@@ -1043,29 +1088,32 @@ export function renderArchitectureCanvas(
     const meta = PACKET_META[p.kind];
 
     ctx.save();
-    const wakeGrad = ctx.createLinearGradient(p0.x, p0.y, pt.x, pt.y);
-    wakeGrad.addColorStop(0, 'rgba(255,255,255,0)');
-    wakeGrad.addColorStop(0.6, `${meta.color}88`);
-    wakeGrad.addColorStop(1, meta.color);
-    ctx.strokeStyle = wakeGrad;
     ctx.lineWidth = p.kind === 'ddos' ? 3.5 : 2.9;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.strokeStyle = `${meta.color}33`;
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = `${meta.color}88`;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = meta.color;
+    ctx.beginPath();
+    ctx.moveTo(p2.x, p2.y);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
 
     ctx.translate(pt.x, pt.y);
-    const auraGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 11.5);
-    auraGrad.addColorStop(0, `${meta.color}66`);
-    auraGrad.addColorStop(1, `${meta.color}00`);
-    ctx.fillStyle = auraGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
-    ctx.fill();
+    const auraSprite = getPacketAuraSprite(meta.color);
+    if (auraSprite) {
+      ctx.drawImage(auraSprite, -12, -12, 24, 24);
+    }
 
     ctx.fillStyle = meta.color;
     if (p.kind === 'read') {
@@ -1180,24 +1228,15 @@ export function renderArchitectureCanvas(
     ctx.fillRect(x0 - 2.5, y0 + 10, 3, h - 20);
     ctx.fillRect(x0 + w - 0.5, y0 + 10, 3, h - 20);
 
-    // Metallic brushed chassis gradient
-    const cardGrad = ctx.createLinearGradient(x0, y0, x0, y0 + h);
-    if (simStage === 'DESIGNING') {
-      cardGrad.addColorStop(0, '#182744');
-      cardGrad.addColorStop(0.55, '#101B32');
-      cardGrad.addColorStop(1, '#091020');
-    } else if (isDegraded) {
-      cardGrad.addColorStop(0, '#361524');
-      cardGrad.addColorStop(1, '#150A13');
-    } else if (isWarning) {
-      cardGrad.addColorStop(0, '#2F2313');
-      cardGrad.addColorStop(1, '#121320');
-    } else {
-      cardGrad.addColorStop(0, '#182A4A');
-      cardGrad.addColorStop(0.55, '#101D34');
-      cardGrad.addColorStop(1, '#091121');
-    }
-    ctx.fillStyle = cardGrad;
+    // Brushed metallic two-tone chassis fill (zero per-node gradient allocation)
+    ctx.fillStyle =
+      simStage === 'DESIGNING'
+        ? '#111D35'
+        : isDegraded
+          ? '#27101C'
+          : isWarning
+            ? '#211B16'
+            : '#11203A';
 
     ctx.strokeStyle = isWireSrc
       ? '#38BDF8'
@@ -1211,6 +1250,19 @@ export function renderArchitectureCanvas(
     ctx.roundRect(x0, y0, w, h, 10);
     ctx.fill();
     ctx.stroke();
+
+    // Upper metallic sheen band inside chassis
+    ctx.fillStyle =
+      simStage === 'DESIGNING'
+        ? 'rgba(56, 189, 248, 0.05)'
+        : isDegraded
+          ? 'rgba(248, 113, 113, 0.08)'
+          : isWarning
+            ? 'rgba(251, 191, 36, 0.06)'
+            : 'rgba(56, 189, 248, 0.07)';
+    ctx.beginPath();
+    ctx.roundRect(x0 + 1, y0 + 1, w - 2, 24, [9, 9, 0, 0]);
+    ctx.fill();
 
     // Top 1px specular bevel edge
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';

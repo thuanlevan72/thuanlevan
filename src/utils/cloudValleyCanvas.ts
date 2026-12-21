@@ -86,6 +86,10 @@ export class CloudValleyCanvasController {
   private popupCursor = 0;
   private cachedSkyKey = '';
   private cachedSkyGrad: CanvasGradient | null = null;
+  private staticIslandCanvas: HTMLCanvasElement | null = null;
+  private staticIslandKey = '';
+  private highlightSetScratch = new Set<string>();
+  private tilePainterIndices: number[] | null = null;
   private camX = 10.85;
   private camY = 8.85;
 
@@ -317,7 +321,8 @@ export class CloudValleyCanvasController {
         ? getToolAreaOffsets(state.toolTier)
         : ([[0, 0]] as const);
 
-    const highlightedSet = new Set<string>();
+    const highlightedSet = this.highlightSetScratch;
+    highlightedSet.clear();
     if (hoverTile) {
       for (const [dr, dc] of hoverOffsets) {
         const hr = hoverTile.row + dr;
@@ -328,19 +333,23 @@ export class CloudValleyCanvasController {
       }
     }
 
-    // Draw soil pads in isometric painter order (increasing row + col)
-    const tilesOrdered: TileState[] = [];
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
-        const tile = state.tiles[getTileIndex(row, col)];
-        if (tile) tilesOrdered.push(tile);
+    // Draw soil pads in cached isometric painter order (increasing row + col)
+    if (!this.tilePainterIndices) {
+      const pairs: Array<{ idx: number; depth: number }> = [];
+      for (let row = 0; row < GRID_ROWS; row++) {
+        for (let col = 0; col < GRID_COLS; col++) {
+          pairs.push({ idx: getTileIndex(row, col), depth: row + col });
+        }
       }
+      pairs.sort((a, b) => a.depth - b.depth);
+      this.tilePainterIndices = pairs.map((p) => p.idx);
     }
-    tilesOrdered.sort((a, b) => a.row + a.col - (b.row + b.col));
 
-    for (const tile of tilesOrdered) {
+    for (let i = 0; i < this.tilePainterIndices.length; i++) {
+      const tile = state.tiles[this.tilePainterIndices[i]];
+      if (!tile) continue;
       const unlocked = isTileUnlocked(state, tile);
-      const isHighlighted = highlightedSet.has(`${tile.row},${tile.col}`);
+      const isHighlighted = hoverTile !== null && highlightedSet.has(`${tile.row},${tile.col}`);
       const isTargetTile =
         interactTarget?.kind === 'tile' && interactTarget.row === tile.row && interactTarget.col === tile.col;
       this.drawSoilMoundBase(ctx, state, tile, m, nowSec, unlocked, isHighlighted, isTargetTile);
@@ -383,7 +392,9 @@ export class CloudValleyCanvasController {
     const drawList: { depth: number; draw: () => void }[] = [];
 
     // Crops & tile structures sorted with characters/buildings so tall Avatar walks cleanly behind/in front!
-    for (const tile of tilesOrdered) {
+    for (let i = 0; i < this.tilePainterIndices.length; i++) {
+      const tile = state.tiles[this.tilePainterIndices[i]];
+      if (!tile) continue;
       if (!isTileUnlocked(state, tile)) continue;
       if (!tile.structure && !tile.hasWeed && !tile.wildMushroom && !tile.crop) continue;
       const wb = tileToWorldBounds(tile.row, tile.col);
@@ -692,119 +703,139 @@ export class CloudValleyCanvasController {
     season: ReturnType<typeof getSeasonId>,
     nowSec: number
   ): void {
-    // Isometric Island Bounds: wx [0.3..21.4], wy [0.6..16.5]
-    const pN = this.worldToScreen(0.3, 0.6, m);
-    const pE = this.worldToScreen(21.4, 0.6, m);
-    const pS = this.worldToScreen(21.4, 16.5, m);
-    const pW = this.worldToScreen(0.3, 16.5, m);
-    const cliffH = m.tilePx * 0.58;
+    const islandKey = `${m.width}|${m.height}|${m.tilePx.toFixed(2)}|${m.camX.toFixed(3)}|${m.camY.toFixed(3)}|${season}|${state.unlockedTerraces.join(',')}`;
 
-    // 1. Extruded 2.5D Earthen Cliff Rim along bottom edges of floating valley island
-    ctx.save();
-    // Bottom-left cliff face (W -> S)
-    ctx.fillStyle = '#6B4226';
-    ctx.beginPath();
-    ctx.moveTo(pW.x, pW.y);
-    ctx.lineTo(pS.x, pS.y);
-    ctx.lineTo(pS.x, pS.y + cliffH);
-    ctx.lineTo(pW.x, pW.y + cliffH);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#1E120A';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const paintStaticIsland = (targetCtx: CanvasRenderingContext2D) => {
+      // Isometric Island Bounds: wx [0.3..21.4], wy [0.6..16.5]
+      const pN = this.worldToScreen(0.3, 0.6, m);
+      const pE = this.worldToScreen(21.4, 0.6, m);
+      const pS = this.worldToScreen(21.4, 16.5, m);
+      const pW = this.worldToScreen(0.3, 16.5, m);
+      const cliffH = m.tilePx * 0.58;
 
-    // Bottom-right cliff face (S -> E)
-    ctx.fillStyle = '#54321B';
-    ctx.beginPath();
-    ctx.moveTo(pS.x, pS.y);
-    ctx.lineTo(pE.x, pE.y);
-    ctx.lineTo(pE.x, pE.y + cliffH);
-    ctx.lineTo(pS.x, pS.y + cliffH);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+      targetCtx.save();
+      // Bottom-left cliff face (W -> S)
+      targetCtx.fillStyle = '#6B4226';
+      targetCtx.beginPath();
+      targetCtx.moveTo(pW.x, pW.y);
+      targetCtx.lineTo(pS.x, pS.y);
+      targetCtx.lineTo(pS.x, pS.y + cliffH);
+      targetCtx.lineTo(pW.x, pW.y + cliffH);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#1E120A';
+      targetCtx.lineWidth = 2;
+      targetCtx.stroke();
 
-    // 2. Meadow Grass Island Top Face (clipped cleanly)
-    ctx.beginPath();
-    ctx.moveTo(pN.x, pN.y);
-    ctx.lineTo(pE.x, pE.y);
-    ctx.lineTo(pS.x, pS.y);
-    ctx.lineTo(pW.x, pW.y);
-    ctx.closePath();
-    const grassPat = this.atlas.getGrassPattern(ctx, season);
-    ctx.fillStyle = grassPat ?? meta.grassLight;
-    ctx.fill();
-    ctx.strokeStyle = '#2B6E1C';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.clip();
+      // Bottom-right cliff face (S -> E)
+      targetCtx.fillStyle = '#54321B';
+      targetCtx.beginPath();
+      targetCtx.moveTo(pS.x, pS.y);
+      targetCtx.lineTo(pE.x, pE.y);
+      targetCtx.lineTo(pE.x, pE.y + cliffH);
+      targetCtx.lineTo(pS.x, pS.y + cliffH);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.stroke();
 
-    // 3. Narrow Natural Packed-Earth Footpaths with Grassy Soft Edges
-    const dirtPat = this.atlas.getDirtPathPattern(ctx);
-    const drawIsoPath = (x1: number, y1: number, x2: number, y2: number) => {
-      const c1 = this.worldToScreen(x1, y1, m);
-      const c2 = this.worldToScreen(x2, y1, m);
-      const c3 = this.worldToScreen(x2, y2, m);
-      const c4 = this.worldToScreen(x1, y2, m);
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(c1.x, c1.y);
-      ctx.lineTo(c2.x, c2.y);
-      ctx.lineTo(c3.x, c3.y);
-      ctx.lineTo(c4.x, c4.y);
-      ctx.closePath();
-      // Soft grassy dirt rim
-      ctx.strokeStyle = '#8F6230';
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-      ctx.fillStyle = dirtPat ?? '#D9AA6C';
-      ctx.fill();
-      ctx.restore();
+      // Meadow Grass Island Top Face (clipped cleanly)
+      targetCtx.beginPath();
+      targetCtx.moveTo(pN.x, pN.y);
+      targetCtx.lineTo(pE.x, pE.y);
+      targetCtx.lineTo(pS.x, pS.y);
+      targetCtx.lineTo(pW.x, pW.y);
+      targetCtx.closePath();
+      const grassPat = this.atlas.getGrassPattern(targetCtx, season);
+      targetCtx.fillStyle = grassPat ?? meta.grassLight;
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#2B6E1C';
+      targetCtx.lineWidth = 2.4;
+      targetCtx.stroke();
+      targetCtx.clip();
+
+      // Narrow Natural Packed-Earth Footpaths
+      const dirtPat = this.atlas.getDirtPathPattern(targetCtx);
+      const drawIsoPath = (x1: number, y1: number, x2: number, y2: number) => {
+        const c1 = this.worldToScreen(x1, y1, m);
+        const c2 = this.worldToScreen(x2, y1, m);
+        const c3 = this.worldToScreen(x2, y2, m);
+        const c4 = this.worldToScreen(x1, y2, m);
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.moveTo(c1.x, c1.y);
+        targetCtx.lineTo(c2.x, c2.y);
+        targetCtx.lineTo(c3.x, c3.y);
+        targetCtx.lineTo(c4.x, c4.y);
+        targetCtx.closePath();
+        targetCtx.strokeStyle = '#8F6230';
+        targetCtx.lineWidth = 3.5;
+        targetCtx.stroke();
+        targetCtx.fillStyle = dirtPat ?? '#D9AA6C';
+        targetCtx.fill();
+        targetCtx.restore();
+      };
+
+      drawIsoPath(2.2, 4.15, 16.0, 5.15);
+      drawIsoPath(8.55, 5.1, 9.45, 15.4);
+      drawIsoPath(3.0, 10.35, 14.0, 11.05);
+      drawIsoPath(14.0, 6.2, 16.0, 7.0);
+      drawIsoPath(14.0, 8.1, 16.0, 9.0);
+
+      // Livestock Pasture Turf (Chuồng Gà + Chuồng Bò)
+      const penA = this.worldToScreen(16.0, 5.5, m);
+      const penB = this.worldToScreen(20.5, 5.5, m);
+      const penC = this.worldToScreen(20.5, 10.35, m);
+      const penD = this.worldToScreen(16.0, 10.35, m);
+      const pasturePat = this.atlas.getPasturePattern(targetCtx, season);
+      targetCtx.beginPath();
+      targetCtx.moveTo(penA.x, penA.y);
+      targetCtx.lineTo(penB.x, penB.y);
+      targetCtx.lineTo(penC.x, penC.y);
+      targetCtx.lineTo(penD.x, penD.y);
+      targetCtx.closePath();
+      targetCtx.fillStyle = pasturePat ?? '#7AD449';
+      targetCtx.fill();
+
+      // Low Wooden Garden Fences around Unlocked Garden Zones
+      const zoneFrames = [
+        { id: 1, x1: 2.9, y1: 5.9, x2: 8.1, y2: 10.1, gateSide: 'right' as const },
+        { id: 2, x1: 9.9, y1: 5.9, x2: 14.1, y2: 10.1, gateSide: 'left' as const },
+        { id: 3, x1: 2.9, y1: 11.3, x2: 8.1, y2: 15.5, gateSide: 'right' as const },
+        { id: 4, x1: 9.9, y1: 11.3, x2: 14.1, y2: 15.5, gateSide: 'left' as const },
+      ];
+      for (const zf of zoneFrames) {
+        if (state.unlockedTerraces.includes(zf.id)) {
+          this.drawIsoFenceBox(targetCtx, zf.x1, zf.y1, zf.x2, zf.y2, m, true, zf.gateSide);
+        }
+      }
+      targetCtx.restore();
     };
 
-    // Narrow front yard footpath
-    drawIsoPath(2.2, 4.15, 16.0, 5.15);
-    // Narrow center footpath between garden plots
-    drawIsoPath(8.55, 5.1, 9.45, 15.4);
-    // Narrow horizontal garden cross-path
-    drawIsoPath(3.0, 10.35, 14.0, 11.05);
-    // Short path to livestock coop & cow barn gates
-    drawIsoPath(14.0, 6.2, 16.0, 7.0);
-    drawIsoPath(14.0, 8.1, 16.0, 9.0);
-
-    // 4. Livestock Pasture Turf (Chuồng Gà + Chuồng Bò)
-    const penA = this.worldToScreen(16.0, 5.5, m);
-    const penB = this.worldToScreen(20.5, 5.5, m);
-    const penC = this.worldToScreen(20.5, 10.35, m);
-    const penD = this.worldToScreen(16.0, 10.35, m);
-    const pasturePat = this.atlas.getPasturePattern(ctx, season);
-    ctx.beginPath();
-    ctx.moveTo(penA.x, penA.y);
-    ctx.lineTo(penB.x, penB.y);
-    ctx.lineTo(penC.x, penC.y);
-    ctx.lineTo(penD.x, penD.y);
-    ctx.closePath();
-    ctx.fillStyle = pasturePat ?? '#7AD449';
-    ctx.fill();
-
-    // 5. Oval Stone-Edged Fish Pond in Garden Corner (wx=17.0, wy=12.6)
-    this.drawFishPond(ctx, 17.0, 12.6, m, nowSec);
-
-    // 6. Low Wooden Garden Fences ONLY around Unlocked Garden Zones (locked Khu 2/3/4 remain seamless meadow)
-    const zoneFrames = [
-      { id: 1, x1: 2.9, y1: 5.9, x2: 8.1, y2: 10.1, gateSide: 'right' as const },
-      { id: 2, x1: 9.9, y1: 5.9, x2: 14.1, y2: 10.1, gateSide: 'left' as const },
-      { id: 3, x1: 2.9, y1: 11.3, x2: 8.1, y2: 15.5, gateSide: 'right' as const },
-      { id: 4, x1: 9.9, y1: 11.3, x2: 14.1, y2: 15.5, gateSide: 'left' as const },
-    ];
-    for (const zf of zoneFrames) {
-      if (state.unlockedTerraces.includes(zf.id)) {
-        this.drawIsoFenceBox(ctx, zf.x1, zf.y1, zf.x2, zf.y2, m, true, zf.gateSide);
+    if (typeof document !== 'undefined') {
+      if (!this.staticIslandCanvas) {
+        this.staticIslandCanvas = document.createElement('canvas');
+        this.staticIslandKey = '';
       }
+      if (this.staticIslandCanvas.width !== m.width || this.staticIslandCanvas.height !== m.height) {
+        this.staticIslandCanvas.width = m.width;
+        this.staticIslandCanvas.height = m.height;
+        this.staticIslandKey = '';
+      }
+      if (this.staticIslandKey !== islandKey) {
+        const ic = this.staticIslandCanvas.getContext('2d');
+        if (ic) {
+          ic.clearRect(0, 0, m.width, m.height);
+          paintStaticIsland(ic);
+          this.staticIslandKey = islandKey;
+        }
+      }
+      ctx.drawImage(this.staticIslandCanvas, 0, 0, m.width, m.height);
+    } else {
+      paintStaticIsland(ctx);
     }
 
-    ctx.restore();
+    // Dynamic Stone-Edged Fish Pond (swimming Koi + water ripples)
+    this.drawFishPond(ctx, 17.0, 12.6, m, nowSec);
   }
 
   private drawIsoFenceSegment(

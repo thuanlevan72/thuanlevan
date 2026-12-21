@@ -10,7 +10,7 @@ export function FaqAndCta() {
   return (
     <>
       {/* FAQ Section matching Schema.org FAQPage JSON-LD */}
-      <section id="faq" className="scroll-mt-24 space-y-8 pt-6">
+      <section id="faq" className="cv-auto-section scroll-mt-24 space-y-8 pt-6">
         <div className="border-b border-[#DCE6F2] dark:border-[#182740] pb-6 space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
             Câu Hỏi Thường Gặp
@@ -120,8 +120,8 @@ export function FaqAndCta() {
                 alt={`Chân dung đời thực kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
                 width={810}
                 height={1440}
-                loading="eager"
-                decoding="sync"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-[50%_20%]"
               />

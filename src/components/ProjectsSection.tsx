@@ -33,7 +33,7 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
     <section
       id="systems"
       data-template={template}
-      className={`scroll-mt-24 space-y-8 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
+      className={`cv-auto-section scroll-mt-24 space-y-8 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
     >
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-[#DCE6F2] dark:border-[#182740] pb-6">
         <div className="space-y-2 max-w-2xl">

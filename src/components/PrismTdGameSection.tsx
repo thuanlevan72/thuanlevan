@@ -150,15 +150,14 @@ import {
 } from '../utils/prismTdSound.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { PwaInstallButton } from './PwaInstallControls.tsx';
+import type { PixelFxCanvasEngine } from '../utils/pixelFxCanvasEngine.ts';
 import {
-  getPixelFxMeta,
   PIXEL_FX_PACK_LABELS,
-  PixelFxCanvasEngine,
   PixelFxPackPreset,
   pickTdMilestoneFx,
   pickTdOverheatFx,
   pickTdTowerFx,
-} from '../utils/pixelFxCanvasEngine.ts';
+} from '../utils/pixelFxPresets.ts';
 
 type TdFxMode = PixelFxPackPreset | 'off';
 const TD_FX_MODES: readonly TdFxMode[] = ['all', 'elemental', 'combat', 'arcane_holy', 'scifi_void', 'off'];
@@ -363,16 +362,34 @@ export function PrismTdGameSection({
   }, [isCompactTheater, isPortraitMobile]);
 
   const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
-  if (!pixelFxEngineRef.current) {
-    pixelFxEngineRef.current = new PixelFxCanvasEngine({
-      maxConcurrent: 8,
-      targetFps: 22,
-      maxRasterPerFrame: 3,
-    });
-  }
+  const getPixelFxMetaRef = useRef<((id: string) => { size?: number[] } | undefined) | null>(null);
   const fxModeRef = useRef<TdFxMode>(fxMode);
   fxModeRef.current = fxMode;
   const fxSeqRef = useRef<number>(1);
+
+  const ensurePixelFxEngine = useCallback(() => {
+    if (pixelFxEngineRef.current || fxModeRef.current === 'off') return;
+    void import('../utils/pixelFxCanvasEngine.ts')
+      .then((mod) => {
+        if (!pixelFxEngineRef.current) {
+          pixelFxEngineRef.current = new mod.PixelFxCanvasEngine({
+            maxConcurrent: 8,
+            targetFps: 22,
+            maxRasterPerFrame: 3,
+          });
+        }
+        getPixelFxMetaRef.current = mod.getPixelFxMeta;
+      })
+      .catch(() => {
+        // Ignore transient chunk load failures for optional decorative FX
+      });
+  }, []);
+
+  useEffect(() => {
+    if (fxMode !== 'off') {
+      ensurePixelFxEngine();
+    }
+  }, [ensurePixelFxEngine, fxMode]);
 
   const spawnTdPixelFx = useCallback(
     (
@@ -390,7 +407,11 @@ export function PrismTdGameSection({
     ) => {
       const mode = fxModeRef.current;
       const engine = pixelFxEngineRef.current;
-      if (mode === 'off' || !engine) return;
+      if (mode === 'off') return;
+      if (!engine) {
+        ensurePixelFxEngine();
+        return;
+      }
       if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
       }
@@ -403,7 +424,7 @@ export function PrismTdGameSection({
         lowPowerMode: crowded,
       });
 
-      const meta = getPixelFxMeta(effectId);
+      const meta = getPixelFxMetaRef.current?.(effectId);
       const [fw, fh] = meta?.size ?? [128, 128];
       const desiredPx = opts?.desiredPx ?? 88;
       const scale = Math.max(0.35, Math.min(2.2, desiredPx / Math.max(48, Math.max(fw, fh))));
@@ -420,7 +441,7 @@ export function PrismTdGameSection({
         seed: fxSeqRef.current * 29 + Math.round(x + y),
       });
     },
-    []
+    [ensurePixelFxEngine]
   );
 
   const filteredArsenalGuns = useMemo(
@@ -1857,17 +1878,30 @@ export function PrismTdGameSection({
     launchNextWave,
   ]);
 
-  // Title Screen Animated Pure-Gun Showcase (Lv10 Mythic Turrets vs Upgraded Armada)
+  // Title Screen Animated Pure-Gun Showcase (throttled ~24fps, paused when hidden/offscreen)
   useEffect(() => {
     if (gameState !== 'title') return;
     let rafId = 0;
     let lastTs: number | null = null;
+    let lastDrawNow = 0;
     let t = 0;
+    let isVisible = true;
+    const MIN_TITLE_FRAME_MS = 42;
 
     const renderTitlePreview = (now: number) => {
+      if (document.hidden || !isVisible) {
+        lastTs = null;
+        rafId = 0;
+        return;
+      }
+      if (lastDrawNow > 0 && now - lastDrawNow < MIN_TITLE_FRAME_MS) {
+        rafId = window.requestAnimationFrame(renderTitlePreview);
+        return;
+      }
+      lastDrawNow = now;
       const rawDt = lastTs === null ? 0.016 : (now - lastTs) / 1000;
       lastTs = now;
-      const dt = Math.max(0, Math.min(Number.isFinite(rawDt) ? rawDt : 0, 0.05));
+      const dt = Math.max(0, Math.min(Number.isFinite(rawDt) ? rawDt : 0, 0.08));
       t += dt;
 
       const canvas = titleCanvasRef.current;
@@ -2035,8 +2069,38 @@ export function PrismTdGameSection({
       rafId = window.requestAnimationFrame(renderTitlePreview);
     };
 
+    const resumePreview = () => {
+      if (!document.hidden && isVisible && rafId === 0) {
+        lastTs = null;
+        lastDrawNow = 0;
+        rafId = window.requestAnimationFrame(renderTitlePreview);
+      }
+    };
+
+    const onVisibility = () => {
+      if (!document.hidden) resumePreview();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    let io: IntersectionObserver | null = null;
+    const titleEl = titleCanvasRef.current;
+    if (titleEl && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries[0]?.isIntersecting ?? true;
+          if (isVisible) resumePreview();
+        },
+        { rootMargin: '120px' }
+      );
+      io.observe(titleEl);
+    }
+
     rafId = window.requestAnimationFrame(renderTitlePreview);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      io?.disconnect();
+    };
   }, [gameState]);
 
   // Main 60Hz Canvas Simulation & Renderer
@@ -2046,6 +2110,7 @@ export function PrismTdGameSection({
     let cancelled = false;
     let lastTs: number | null = null;
     let hudSyncAccum = 0;
+    let isCanvasVisible = true;
     let cachedStaticBg: HTMLCanvasElement | null = null;
     let cachedStaticKey = '';
     let cachedBuffKey = '';
@@ -2235,6 +2300,11 @@ export function PrismTdGameSection({
     };
 
     const tickAndDraw = (now: number, drawOnly = false) => {
+      if (!drawOnly && document.hidden) {
+        lastTs = null;
+        rafId = 0;
+        return;
+      }
       try {
         const rawDt = drawOnly || lastTs === null ? 0 : (now - lastTs) / 1000;
         lastTs = now;
@@ -7398,7 +7468,7 @@ export function PrismTdGameSection({
 
       // === RENDER CANVAS ===
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && (isCanvasVisible || drawOnly)) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           const overdriveSupportMult = s.overdriveTimer > 0 ? OVERDRIVE_CONFIG.supportAuraMult : 1;
@@ -7990,17 +8060,49 @@ export function PrismTdGameSection({
           }
         }
       } finally {
-        if (!cancelled && !drawOnly && gameState === 'playing') {
+        if (!cancelled && !drawOnly && gameState === 'playing' && !document.hidden) {
           rafId = window.requestAnimationFrame((nextNow) => tickAndDraw(nextNow, false));
+        } else if (!drawOnly) {
+          rafId = 0;
         }
       }
     };
+
+    const resumeMainLoop = () => {
+      if (!cancelled && gameState === 'playing' && !document.hidden && rafId === 0) {
+        lastTs = null;
+        rafId = window.requestAnimationFrame((nextNow) => tickAndDraw(nextNow, false));
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        resumeMainLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let canvasIo: IntersectionObserver | null = null;
+    if (canvasRef.current && typeof IntersectionObserver !== 'undefined') {
+      canvasIo = new IntersectionObserver(
+        (entries) => {
+          isCanvasVisible = entries[0]?.isIntersecting ?? true;
+          if (isCanvasVisible) {
+            drawCanvasFrameRef.current?.();
+          }
+        },
+        { rootMargin: '160px' }
+      );
+      canvasIo.observe(canvasRef.current);
+    }
 
     drawCanvasFrameRef.current = () => tickAndDraw(performance.now(), true);
     rafId = window.requestAnimationFrame((nextNow) => tickAndDraw(nextNow, false));
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      canvasIo?.disconnect();
       drawCanvasFrameRef.current = null;
     };
   }, [gameState, recomputeFirepower, syncHudFromSim, emitParticles, pushCombatText, soundEnabled]);

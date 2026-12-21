@@ -11,7 +11,6 @@ import { LazyLoadErrorBoundary } from './components/LazyLoadErrorBoundary.tsx';
 import { LightboxModal } from './components/LightboxModal.tsx';
 import { ProjectsSection } from './components/ProjectsSection.tsx';
 import { SkillsSection } from './components/SkillsSection.tsx';
-import { GameHubSection } from './components/GameHubSection.tsx';
 import { TopBarAndHeader } from './components/TopBarAndHeader.tsx';
 import { OfflineIndicator } from './components/PwaInstallControls.tsx';
 import {
@@ -21,6 +20,10 @@ import {
 } from './components/AppUpdateControls.tsx';
 import { useAppUpdater } from './hooks/useAppUpdater.ts';
 import { lazyWithRetry } from './utils/lazyWithRetry.ts';
+
+const GameHubSection = lazyWithRetry(() =>
+  import('./components/GameHubSection.tsx').then((m) => ({ default: m.GameHubSection }))
+);
 
 const CvPdfSection = lazyWithRetry(() =>
   import('./components/CvPdfSection.tsx').then((m) => ({ default: m.CvPdfSection }))
@@ -322,10 +325,14 @@ export default function App() {
             </Suspense>
           </LazyLoadErrorBoundary>
         ) : activeRoute === 'game' ? (
-          <GameHubSection
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
-          />
+          <LazyLoadErrorBoundary resetKey={activeRoute} label="Cổng Game">
+            <Suspense fallback={<div className="py-16 text-center text-sm text-slate-500">Đang mở cổng Web Game...</div>}>
+              <GameHubSection
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
+              />
+            </Suspense>
+          </LazyLoadErrorBoundary>
         ) : activeRoute === 'studio' ? (
           <LazyLoadErrorBoundary resetKey={activeRoute} label="Phòng sáng tác nhạc">
             <Suspense fallback={<div className="py-16 text-center text-sm text-slate-500">Đang mở Lyric &amp; Groove Sketchpad...</div>}>

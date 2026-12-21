@@ -585,8 +585,28 @@ export function ThanhMinhGameSection({
     let lastTime = performance.now();
     let ghostWhisperCooldown = 0;
     let renderedPausedOnce = false;
+    let isCanvasVisible = true;
+
+    const observedCanvas = canvasRef.current;
+    const io =
+      observedCanvas && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isCanvasVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io && observedCanvas) io.observe(observedCanvas);
 
     const frame = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTime = now;
+        if (screenMode === 'playing' || screenMode === 'ending_cutscene') {
+          rafId = requestAnimationFrame(frame);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       ghostWhisperCooldown = Math.max(0, ghostWhisperCooldown - dt);
@@ -713,7 +733,7 @@ export function ThanhMinhGameSection({
         );
 
         const canvas = canvasRef.current;
-        if (canvas) {
+        if (canvas && isCanvasVisible) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             rendererRef.current?.render(
@@ -732,7 +752,7 @@ export function ThanhMinhGameSection({
         if (screenMode === 'paused' && !renderedPausedOnce) {
           renderedPausedOnce = true;
           const canvas = canvasRef.current;
-          if (canvas) {
+          if (canvas && isCanvasVisible) {
             const ctx = canvas.getContext('2d');
             if (ctx) {
               rendererRef.current?.render(
@@ -750,7 +770,10 @@ export function ThanhMinhGameSection({
     };
 
     rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      io?.disconnect();
+    };
   }, [screenMode]);
 
   // Milestone Auto-Save whenever player changes rooms, finds items/keepsakes/lore, or solves puzzles

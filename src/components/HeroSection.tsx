@@ -137,7 +137,7 @@ export function HeroSection({
                 width={675}
                 height={1200}
                 loading="eager"
-                decoding="sync"
+                decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-[50%_18%]"
@@ -229,7 +229,7 @@ export function HeroSection({
                       width={675}
                       height={1200}
                       loading="eager"
-                      decoding="sync"
+                      decoding="async"
                       fetchPriority="high"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-[50%_18%]"
@@ -314,7 +314,7 @@ export function HeroSection({
                   width={675}
                   height={1200}
                   loading="eager"
-                  decoding="sync"
+                  decoding="async"
                   fetchPriority="high"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-[50%_16%] opacity-95"
@@ -436,7 +436,7 @@ export function HeroSection({
                     width={675}
                     height={1200}
                     loading="eager"
-                    decoding="sync"
+                    decoding="async"
                     fetchPriority="high"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-[50%_18%]"
@@ -552,7 +552,7 @@ export function HeroSection({
                   width={675}
                   height={1200}
                   loading="eager"
-                  decoding="sync"
+                  decoding="async"
                   fetchPriority="high"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-[50%_18%]"
@@ -623,7 +623,7 @@ export function HeroSection({
                     width={675}
                     height={1200}
                     loading="eager"
-                    decoding="sync"
+                    decoding="async"
                     fetchPriority="high"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-[50%_18%] sepia-[.28] contrast-[1.04]"
