@@ -1144,6 +1144,7 @@ function getTurretBaseStamp(
   octx.translate(padHalf, padHalf);
   const baseGrad = octx.createLinearGradient(-baseRadius, -baseRadius, baseRadius, baseRadius);
   baseGrad.addColorStop(0, gradTop);
+  baseGrad.addColorStop(0.55, '#0F172A');
   baseGrad.addColorStop(1, gradBot);
   octx.fillStyle = baseGrad;
   octx.strokeStyle = strokeCol;
@@ -1156,6 +1157,32 @@ function getTurretBaseStamp(
   }
   octx.fill();
   octx.stroke();
+
+  // Inner recessed turret bearing well & metallic rim bevel
+  octx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  octx.lineWidth = 1.1;
+  if (useOctagon) {
+    drawPolygon(octx, 0, 0, 8, baseRadius - 3.6, Math.PI / 8);
+  } else {
+    octx.beginPath();
+    octx.arc(0, 0, baseRadius - 3.6, 0, Math.PI * 2);
+  }
+  octx.stroke();
+
+  octx.fillStyle = 'rgba(3, 6, 14, 0.62)';
+  octx.beginPath();
+  octx.arc(0, 0, baseRadius * 0.62, 0, Math.PI * 2);
+  octx.fill();
+
+  // Corner titanium rivets cached at zero per-frame cost
+  octx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+  const rivetCount = useOctagon ? 8 : 4;
+  for (let i = 0; i < rivetCount; i++) {
+    const a = (i * Math.PI * 2) / rivetCount + (useOctagon ? Math.PI / 8 : Math.PI / 4);
+    octx.beginPath();
+    octx.arc(Math.cos(a) * (baseRadius - 2.3), Math.sin(a) * (baseRadius - 2.3), 1.05, 0, Math.PI * 2);
+    octx.fill();
+  }
 
   turretBaseStampCache.set(key, off);
   return off;
@@ -1323,6 +1350,13 @@ export function drawGunTurretSprite(
     ctx.beginPath();
     ctx.arc(0, 0, baseRadius + 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
     ctx.stroke();
+
+    // Glowing side thermal exhaust vents when weapon builds heat
+    if (heatPct > 35 || overheatActive) {
+      ctx.fillStyle = overheatActive ? 'rgba(251, 113, 133, 0.92)' : 'rgba(251, 146, 60, 0.78)';
+      ctx.fillRect(-baseRadius + 1, -3, 3, 6);
+      ctx.fillRect(baseRadius - 4, -3, 3, 6);
+    }
   }
 
   if (isOmega) {
@@ -2075,21 +2109,28 @@ export function drawGunTurretSprite(
     ctx.fill();
   }
 
-  // Variant Tag + Level Badge Pill
+  // Chamfered Variant Tag + Level Crest Badge
+  const badgeW = level === MAX_GUN_LEVEL ? 33 : 30;
   ctx.fillStyle =
-    tier === 4 ? '#FDE047' : tier === 3 ? '#FB923C' : tier === 2 ? '#38BDF8' : '#0F172A';
-  ctx.strokeStyle = '#070B14';
-  ctx.lineWidth = 1.5;
+    tier === 4 ? '#FACC15' : tier === 3 ? '#F97316' : tier === 2 ? '#38BDF8' : '#0B1324';
+  ctx.strokeStyle = tier === 4 ? '#FEF9C3' : tier >= 2 ? '#070B14' : '#475569';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(-15, 13, 30, 12, 4);
+  ctx.roundRect(-badgeW / 2, 13, badgeW, 12, 4);
   ctx.fill();
   ctx.stroke();
+
+  if (tier >= 2) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(-badgeW / 2 + 2, 13.8, badgeW - 4, 1.5);
+  }
+
   ctx.fillStyle = tier >= 2 ? '#070B14' : '#E2E8F0';
   ctx.font = 'bold 8.5px "JetBrains Mono", "Plus Jakarta Sans", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const vPrefix = isOmega ? 'ω' : 'α';
-  ctx.fillText(level === MAX_GUN_LEVEL ? `${vPrefix}MAX` : `${vPrefix}L${level}`, 0, 19.3);
+  ctx.fillText(level === MAX_GUN_LEVEL ? `${vPrefix}★7` : `${vPrefix}L${level}`, 0, 19.3);
 }
 
 /**
@@ -2243,11 +2284,10 @@ export function drawEnemySprite(
   // Spawn Protection Gate Shimmer Dome (-60% dmg for first 1.85s or 2 tiles)
   if ((en.spawnProtectTimer ?? 0) > 0 && (en.distanceTraveledPx ?? 0) < SPAWN_PROTECTION_DISTANCE_PX && !isKo) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(165, 180, 252, 0.88)';
-    ctx.fillStyle = 'rgba(99, 102, 241, 0.14)';
+    ctx.strokeStyle = 'rgba(165, 180, 252, 0.92)';
+    ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, en.radius + 7, 0, Math.PI * 2);
+    drawPolygon(ctx, 0, 0, 6, en.radius + 7.5, animTime * 1.8);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -2406,8 +2446,8 @@ export function drawEnemySprite(
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.56)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-21, 0);
     ctx.lineTo(27, 0);
@@ -2415,6 +2455,15 @@ export function drawEnemySprite(
     ctx.lineTo(14, -12);
     ctx.moveTo(-14, 18);
     ctx.lineTo(14, 12);
+    ctx.stroke();
+
+    // Inner specular spine armor ridge
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(22, -9);
+    ctx.lineTo(8, -22);
+    ctx.lineTo(-14, -20);
     ctx.stroke();
 
     ctx.fillStyle = bossPrimary;

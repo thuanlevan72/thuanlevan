@@ -373,7 +373,7 @@ export const GAME_MODE_CONFIGS: Record<GameModeId, GameModeConfig> = {
     label: 'Chiến Dịch',
     shortLabel: 'CHIẾN DỊCH',
     badgeColor: '#38BDF8',
-    description: '16–48 đợt chuẩn chiến thuật · Phối hợp 27 súng & khắc chế Siêu Boss cuối trận',
+    description: '16–48 đợt chuẩn chiến thuật · Phối hợp 28 súng & khắc chế Siêu Boss cuối trận',
     waveCountMult: 1.0,
     spawnRateMult: 0.94,
     speedMult: 0.95,

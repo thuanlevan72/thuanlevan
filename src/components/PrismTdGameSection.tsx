@@ -7490,7 +7490,7 @@ export function PrismTdGameSection({
           }
 
           const palette = BIOME_PALETTES[s.map.biome];
-          const staticKey = `v2:${s.map.id}:${s.map.cols}x${s.map.rows}:${dpr}`;
+          const staticKey = `v3:${s.map.id}:${s.map.cols}x${s.map.rows}:${dpr}`;
           if (!cachedStaticBg || cachedStaticKey !== staticKey) {
             const off = document.createElement('canvas');
             off.width = targetW;
@@ -8045,9 +8045,24 @@ export function PrismTdGameSection({
             ctx.restore();
           }
 
-          // 15. Overdrive ("Hội Tụ Hỏa Lực") Epic Screen Perimeter Aura
+          // 15. Lightweight Biome Atmospheric Motes + Tactical Corner Framing
+          if (!isCompactViewportRef.current && s.speedMult <= 2) {
+            ctx.save();
+            for (let m = 0; m < 8; m++) {
+              const mx = ((m * 137 + s.visualTime * (12 + (m % 3) * 5)) % mapW + mapW) % mapW;
+              const my = ((m * 89 + Math.sin(s.visualTime * 0.9 + m * 1.4) * 18) % mapH + mapH) % mapH;
+              ctx.fillStyle = palette.accent;
+              ctx.globalAlpha = 0.14 + Math.sin(s.visualTime * 2.4 + m) * 0.08;
+              ctx.beginPath();
+              ctx.arc(mx, my, 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          // 16. Overdrive ("Hội Tụ Hỏa Lực") Epic Screen Perimeter Aura
           if (s.overdriveTimer > 0) {
-            const pulse = 0.55 + Math.sin(s.animTime * 9) * 0.25;
+            const pulse = 0.58 + Math.sin(s.animTime * 9) * 0.25;
             ctx.save();
             ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
             ctx.lineWidth = 4;
@@ -8055,6 +8070,16 @@ export function PrismTdGameSection({
             ctx.strokeStyle = `rgba(244, 63, 94, ${pulse * 0.85})`;
             ctx.lineWidth = 2;
             ctx.strokeRect(7, 7, mapW - 14, mapH - 14);
+            // Corner power chevrons
+            ctx.strokeStyle = '#FEF08A';
+            ctx.lineWidth = 2.6;
+            const cLen = 18;
+            ctx.beginPath();
+            ctx.moveTo(8, 8 + cLen); ctx.lineTo(8, 8); ctx.lineTo(8 + cLen, 8);
+            ctx.moveTo(mapW - 8 - cLen, 8); ctx.lineTo(mapW - 8, 8); ctx.lineTo(mapW - 8, 8 + cLen);
+            ctx.moveTo(8, mapH - 8 - cLen); ctx.lineTo(8, mapH - 8); ctx.lineTo(8 + cLen, mapH - 8);
+            ctx.moveTo(mapW - 8 - cLen, mapH - 8); ctx.lineTo(mapW - 8, mapH - 8); ctx.lineTo(mapW - 8, mapH - 8 - cLen);
+            ctx.stroke();
             ctx.restore();
           }
           }
@@ -8168,15 +8193,15 @@ export function PrismTdGameSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 mobile-ls:grid-cols-12 gap-5 lg:gap-7 mobile-ls:gap-3 items-start lg:items-center">
             <div className="lg:col-span-7 mobile-ls:col-span-7 space-y-4 mobile-ls:space-y-2">
               <div className="flex items-center gap-3.5 mobile-ls:gap-2.5">
-                <div className="w-11 h-11 mobile-ls:w-9 mobile-ls:h-9 rounded-xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 mobile-ls:w-9 mobile-ls:h-9 rounded-xl bg-gradient-to-br from-amber-400/25 via-amber-500/10 to-sky-500/15 border border-amber-400/60 shadow-[0_0_20px_rgba(251,191,36,0.18)] flex items-center justify-center shrink-0">
                   <Crosshair className="w-6 h-6 mobile-ls:w-5 mobile-ls:h-5 text-amber-300" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="font-serif text-2xl sm:text-3xl lg:text-[2.15rem] mobile-ls:text-lg font-bold tracking-tight text-white leading-tight">
+                  <h1 className="font-serif text-2xl sm:text-3xl lg:text-[2.2rem] mobile-ls:text-lg font-bold tracking-tight text-white leading-tight">
                     Thủ Thành Pháo Đài Lv7
                   </h1>
-                  <p className="text-xs sm:text-sm mobile-ls:text-[10px] text-sky-300/90 font-mono">
-                    {DIFFICULTY_ORDER.length} Cấp · {GAME_MODE_ORDER.length} Chế Độ · {PRISM_MAPS.length} Màn (16×10 &amp; 24×14 Siêu Rộng) · {GUN_CATALOG.length} Súng (3 Độc Quyền Màn)
+                  <p className="text-xs sm:text-sm mobile-ls:text-[10px] text-sky-300/90 font-mono tabular-nums">
+                    {DIFFICULTY_ORDER.length} Cấp · {GAME_MODE_ORDER.length} Chế Độ · {PRISM_MAPS.length} Màn · {GUN_CATALOG.length} Súng (3 Độc Quyền Màn)
                     {hud.bestScore > 0 ? ` · Kỷ lục: ${hud.bestScore}đ` : ''}
                   </p>
                 </div>
@@ -8313,28 +8338,33 @@ export function PrismTdGameSection({
                         type="button"
                         data-testid={`td-map-${m.id}`}
                         onClick={() => setSelectedMapIndex(idx)}
-                        className={`min-h-[54px] p-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                        className={`relative overflow-hidden min-h-[54px] p-2 pt-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           isMap19
-                            ? 'col-span-2 sm:col-span-4 px-3 py-2.5'
+                            ? 'col-span-2 sm:col-span-4 px-3 py-2.5 pt-3'
                             : isSpecialMap
-                              ? 'col-span-2 sm:col-span-2 px-3 py-2.5'
+                              ? 'col-span-2 sm:col-span-2 px-3 py-2.5 pt-3'
                               : ''
                         } ${
                           active
                             ? isMap19
-                              ? 'border-fuchsia-300 bg-fuchsia-950/55 text-white'
+                              ? 'border-fuchsia-300 bg-fuchsia-950/60 text-white shadow-[0_0_0_1px_rgba(240,171,252,0.5)]'
                               : isMap18
-                                ? 'border-cyan-300 bg-cyan-950/50 text-white'
-                                : 'border-amber-400 bg-amber-950/40 text-white'
+                                ? 'border-cyan-300 bg-cyan-950/55 text-white shadow-[0_0_0_1px_rgba(103,232,249,0.5)]'
+                                : 'border-amber-400 bg-amber-950/45 text-white shadow-[0_0_0_1px_rgba(251,191,36,0.45)]'
                             : isMap19
                               ? 'border-fuchsia-400/65 bg-gradient-to-r from-fuchsia-950/45 via-[#120824] to-rose-950/35 text-fuchsia-50 hover:border-fuchsia-300'
                               : isMap18
                                 ? 'border-cyan-400/60 bg-gradient-to-r from-cyan-950/40 via-[#081524] to-violet-950/35 text-cyan-50 hover:border-cyan-300'
                                 : isSpecialMap
                                   ? 'border-amber-400/60 bg-gradient-to-r from-amber-950/35 via-[#171209] to-cyan-950/25 text-amber-50 hover:border-amber-300'
-                                  : 'border-slate-700/80 bg-[#0F172A] text-slate-300 hover:border-slate-500'
+                                  : 'border-slate-700/80 bg-[#0D1628] text-slate-300 hover:border-slate-500'
                         }`}
                       >
+                        <span
+                          className="absolute inset-x-0 top-0 h-[2.5px] opacity-85"
+                          style={{ backgroundColor: accent }}
+                          aria-hidden="true"
+                        />
                         {isSpecialMap ? (
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
@@ -8402,7 +8432,7 @@ export function PrismTdGameSection({
                     );
                   })}
                 </div>
-                <div className="rounded-lg border border-cyan-400/25 bg-[#0B1222] px-2.5 py-1.5 space-y-0.5">
+                <div className="rounded-xl border border-cyan-400/30 bg-gradient-to-br from-[#0D172B] to-[#080F1E] px-3 py-2 space-y-0.5">
                   <p className="text-[11px] text-slate-300 leading-snug">
                     <strong className="text-white">{activeMap.name}:</strong> {activeMap.subtitle}
                   </p>
@@ -8428,7 +8458,7 @@ export function PrismTdGameSection({
                   type="button"
                   data-start="true"
                   onClick={() => startNewRun(selectedMapIndex, difficulty, gameMode)}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#070B14] font-bold text-sm sm:text-base transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3 rounded-xl border border-amber-200/70 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#070B14] font-bold text-sm sm:text-base shadow-[0_10px_28px_-6px_rgba(251,191,36,0.48)] transition-all cursor-pointer"
                 >
                   <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -8439,15 +8469,25 @@ export function PrismTdGameSection({
             </div>
 
             <div className="lg:col-span-5 mobile-ls:col-span-5">
-              <div className="rounded-xl border border-slate-700/80 bg-[#0B1222] p-3 mobile-ls:p-2 space-y-2.5 mobile-ls:space-y-1.5">
+              <div className="rounded-xl border border-sky-400/25 bg-gradient-to-b from-[#0E1830] to-[#080E1D] p-3 mobile-ls:p-2 space-y-2.5 mobile-ls:space-y-1.5 shadow-[0_16px_40px_-14px_rgba(56,189,248,0.22)]">
                 <canvas
                   ref={titleCanvasRef}
                   aria-label="Mô phỏng pháo đài súng Lv7 giao tranh Boss"
-                  className="w-full h-auto rounded-lg block border border-slate-800"
+                  className="w-full h-auto rounded-lg block border border-sky-500/25"
                 />
-                <p className="text-xs mobile-ls:text-[10px] text-slate-400 text-center">
-                  Kho <strong className="text-amber-300">{GUN_CATALOG.length} súng</strong> (20 Công · 4 Điện · 4 Hỗ Trợ · 3 Độc Quyền Màn) · <strong className="text-rose-300">Siêu Boss 2 Pha</strong>
+                <p className="text-xs mobile-ls:text-[10px] text-slate-300 text-center font-mono tabular-nums">
+                  Kho <strong className="text-amber-300">{GUN_CATALOG.length} súng</strong> (20 Công · 4 Điện · 4 Hỗ Trợ) · <strong className="text-rose-300">Siêu Boss 2 Pha</strong>
                 </p>
+                <button
+                  type="button"
+                  onClick={() => startNewRun(selectedMapIndex, difficulty, gameMode)}
+                  className="hidden lg:inline-flex items-center justify-center gap-2 min-h-[46px] w-full px-5 py-2.5 rounded-xl border border-amber-200/70 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#070B14] font-bold text-sm shadow-[0_10px_28px_-6px_rgba(251,191,36,0.42)] transition-all cursor-pointer"
+                >
+                  <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    Vào Trận Ngay · {activeMap.name}
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -8502,7 +8542,7 @@ export function PrismTdGameSection({
           )}
 
           {/* Top Unified 1-Row HUD Strip: Compact Tabular Metrics Left · Separated 40-44px Action Controls Right */}
-          <div className="shrink-0 border-b border-slate-800 bg-[#0B1222] px-2.5 sm:px-4 mobile-ls:px-2.5 py-1.5 mobile-ls:py-1 flex flex-wrap mobile-ls:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mobile-ls:gap-2 safe-area-x">
+          <div className="shrink-0 border-b border-sky-500/20 bg-gradient-to-r from-[#070D1C] via-[#0B1427] to-[#070D1C] px-2.5 sm:px-4 mobile-ls:px-2.5 py-1.5 mobile-ls:py-1 flex flex-wrap mobile-ls:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 mobile-ls:gap-2 safe-area-x">
             {/* Compact 1-Row Core Stats (Wave · Energy · DPS · Core + Aegis Core Shield) — never clips 28/28 */}
             <div className="flex items-center gap-2 sm:gap-3.5 mobile-ls:gap-2 tabular-nums min-w-0 flex-nowrap">
               <span
@@ -9784,7 +9824,7 @@ export function PrismTdGameSection({
                             ? 'flex flex-nowrap overflow-x-auto gap-1.5 pb-1 mobile-ls:grid mobile-ls:grid-cols-2 mobile-ls:overflow-visible mobile-ls:pb-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0'
                             : isPortraitMobile
                               ? 'grid grid-rows-2 grid-flow-col auto-cols-[minmax(108px,1fr)] overflow-x-auto gap-1.5 pb-1'
-                              : 'flex flex-nowrap overflow-x-auto gap-1.5 pb-1 md:grid md:grid-cols-4 md:overflow-visible md:pb-0'
+                              : 'flex flex-nowrap overflow-x-auto gap-1.5 pb-1 md:grid md:grid-cols-4 xl:grid-cols-5 md:overflow-visible md:pb-0'
                         }
                       >
                         {(useSidebarTheater || isPortraitMobile ? filteredArsenalGuns : availableGuns).map((item) => {
@@ -9797,15 +9837,7 @@ export function PrismTdGameSection({
                           const isTranscendent = !isSupport && !isElectric && item.cost >= 700 && item.cost < 1200;
                           const isSupremeSupport = isSupport && item.cost >= 500;
                           const isSupreme = !isSupport && !isElectric && item.cost >= 500 && item.cost < 700;
-                          const spanClass = isApexAttack || isSupremeElectric || isTranscendent
-                            ? useSidebarTheater
-                              ? 'lg:col-span-3'
-                              : 'md:col-span-4'
-                            : isSupremeSupport
-                              ? useSidebarTheater
-                                ? 'lg:col-span-3'
-                                : 'md:col-span-2'
-                              : '';
+                          const spanClass = '';
                           const costClass = canAfford
                             ? isApexAttack
                               ? 'text-fuchsia-300'
@@ -9838,43 +9870,48 @@ export function PrismTdGameSection({
                                 unlockPrismAudio(audioCtxRef);
                                 setSelectedTool(item.type);
                               }}
-                              className={`min-w-[116px] ${
+                              className={`relative overflow-hidden min-w-[116px] ${
                                 useSidebarTheater ? 'mobile-ls:min-w-0 lg:min-w-0 min-h-[46px] mobile-ls:px-1.5 mobile-ls:py-1.5' : 'md:min-w-0 min-h-[48px]'
-                              } ${spanClass} shrink-0 px-2.5 py-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                              } ${spanClass} shrink-0 px-2.5 py-1.5 pt-2 rounded-xl border text-left transition-all cursor-pointer ${
                                 isActive
-                                  ? 'bg-amber-950/65 border-amber-400 text-white shadow-[0_0_0_1px_rgba(251,191,36,0.45)]'
+                                  ? 'bg-amber-950/70 border-amber-400 text-white shadow-[0_0_0_1px_rgba(251,191,36,0.52),0_6px_18px_-6px_rgba(251,191,36,0.3)]'
                                   : isApexAttack
-                                    ? 'bg-gradient-to-r from-fuchsia-950/50 via-[#150826] to-rose-950/40 border-fuchsia-400/75 text-fuchsia-50 hover:border-fuchsia-300'
+                                    ? 'bg-gradient-to-r from-fuchsia-950/55 via-[#150826] to-rose-950/45 border-fuchsia-400/75 text-fuchsia-50 hover:border-fuchsia-300'
                                     : isSupremeElectric
-                                      ? 'bg-gradient-to-r from-blue-950/60 via-[#07152B] to-amber-950/35 border-blue-400/80 text-blue-50 hover:border-blue-300'
+                                      ? 'bg-gradient-to-r from-blue-950/65 via-[#07152B] to-amber-950/40 border-blue-400/80 text-blue-50 hover:border-blue-300'
                                       : isTranscendent
-                                        ? 'bg-gradient-to-r from-cyan-950/45 via-[#0B172B] to-violet-950/40 border-cyan-400/70 text-cyan-50 hover:border-cyan-300'
+                                        ? 'bg-gradient-to-r from-cyan-950/50 via-[#0B172B] to-violet-950/45 border-cyan-400/70 text-cyan-50 hover:border-cyan-300'
                                         : isSupremeSupport
-                                          ? 'bg-gradient-to-r from-emerald-950/50 via-[#071C1B] to-teal-950/45 border-emerald-400/75 text-emerald-50 hover:border-emerald-300'
+                                          ? 'bg-gradient-to-r from-emerald-950/55 via-[#071C1B] to-teal-950/45 border-emerald-400/75 text-emerald-50 hover:border-emerald-300'
                                           : isSupreme
-                                            ? 'bg-amber-950/30 border-amber-400/65 text-amber-50 hover:border-amber-300'
+                                            ? 'bg-amber-950/35 border-amber-400/65 text-amber-50 hover:border-amber-300'
                                             : isElectric
-                                              ? 'bg-sky-950/30 border-sky-500/50 text-sky-100 hover:border-sky-400'
+                                              ? 'bg-sky-950/35 border-sky-500/50 text-sky-100 hover:border-sky-400'
                                               : isSupport
-                                                ? 'bg-emerald-950/25 border-emerald-500/45 text-emerald-100 hover:border-emerald-400'
-                                                : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:border-slate-500'
+                                                ? 'bg-emerald-950/30 border-emerald-500/45 text-emerald-100 hover:border-emerald-400'
+                                                : 'bg-[#0C1528] border-slate-700/80 text-slate-200 hover:border-slate-500'
                               }`}
                             >
+                              <span
+                                className="absolute inset-x-0 top-0 h-[2px] opacity-85"
+                                style={{ backgroundColor: item.accentColor }}
+                                aria-hidden="true"
+                              />
                               <div className="flex items-center gap-1.5">
-                                <PrismTdGunGlyph
-                                  type={item.type}
-                                  color={item.accentColor}
-                                  className="w-6 h-6 shrink-0"
-                                />
+                                <div className="rounded-lg bg-[#060B16]/90 border border-slate-700/65 p-0.5 shrink-0">
+                                  <PrismTdGunGlyph
+                                    type={item.type}
+                                    color={item.accentColor}
+                                    className="w-6 h-6 shrink-0"
+                                  />
+                                </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between gap-1 text-[11px] font-bold leading-tight">
-                                    <span className="whitespace-nowrap lg:truncate">
+                                    <span className="whitespace-nowrap md:truncate">
                                       <span className="hidden lg:inline">[{item.hotkey.toUpperCase()}] </span>
                                       {isCompactTheater || isPortraitMobile
                                         ? getGunMobileShortName(item.type)
-                                        : isApexAttack || isSupremeElectric || isTranscendent || isSupremeSupport
-                                          ? item.name
-                                          : item.shortName}
+                                        : item.shortName}
                                     </span>
                                     {!isCompactTheater && !isPortraitMobile && (
                                       <span className={`font-mono shrink-0 tabular-nums ${costClass}`}>
@@ -10033,22 +10070,24 @@ export function PrismTdGameSection({
                       {/* Header + Core Stats */}
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                         <div className="space-y-2 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm sm:text-base font-bold text-white">{selectedSpec.name}</span>
-                            <span
-                              data-testid="td-gun-level-badge"
-                              className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md tabular-nums ${
-                                selectedGun.level === MAX_GUN_LEVEL
-                                  ? 'bg-amber-400 text-[#070B14]'
-                                  : selectedGun.level >= 5
-                                    ? 'bg-rose-500/20 border border-rose-400/50 text-rose-200'
-                                    : selectedGun.level >= 3
-                                      ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200'
-                                      : 'bg-slate-800 text-slate-300'
-                              }`}
-                            >
-                              Lv.{selectedGun.level}/{MAX_GUN_LEVEL} · {selectedProfile.tierLabel}
-                            </span>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm sm:text-base font-bold text-white leading-tight">{selectedSpec.name}</span>
+                              <span
+                                data-testid="td-gun-level-badge"
+                                className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md tabular-nums ${
+                                  selectedGun.level === MAX_GUN_LEVEL
+                                    ? 'bg-amber-400 text-[#070B14]'
+                                    : selectedGun.level >= 5
+                                      ? 'bg-rose-500/20 border border-rose-400/50 text-rose-200'
+                                      : selectedGun.level >= 3
+                                        ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200'
+                                        : 'bg-slate-800 text-slate-300'
+                                }`}
+                              >
+                                Lv.{selectedGun.level}/{MAX_GUN_LEVEL} · {selectedProfile.tierLabel}
+                              </span>
+                            </div>
                             <button
                               type="button"
                               onClick={() => {
@@ -10056,7 +10095,7 @@ export function PrismTdGameSection({
                                 setSelectedGunId(null);
                               }}
                               aria-label="Đóng bảng súng"
-                              className="ml-auto min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:border-cyan-400 text-slate-200 text-xs font-mono inline-flex items-center gap-1 cursor-pointer"
+                              className="shrink-0 min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:border-cyan-400 text-slate-200 text-xs font-mono inline-flex items-center gap-1 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                               <span>Đóng</span>
@@ -10498,10 +10537,10 @@ export function PrismTdGameSection({
       {gameState === 'gameover' && (
         <div className="p-6 sm:p-10 text-center max-w-xl mx-auto space-y-5">
           <div
-            className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${
+            className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center shadow-lg ${
               hud.outcome === 'victory'
-                ? 'bg-emerald-950/70 text-emerald-400 border border-emerald-500/40'
-                : 'bg-rose-950/70 text-rose-400 border border-rose-500/40'
+                ? 'bg-gradient-to-br from-emerald-900/80 to-emerald-950 text-emerald-300 border border-emerald-400/60 shadow-emerald-500/20'
+                : 'bg-gradient-to-br from-rose-900/80 to-rose-950 text-rose-300 border border-rose-400/60 shadow-rose-500/20'
             }`}
           >
             {hud.outcome === 'victory' ? <Trophy className="w-8 h-8" /> : <Shield className="w-8 h-8" />}
@@ -10522,22 +10561,22 @@ export function PrismTdGameSection({
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-800 bg-[#0F172A] p-4 font-mono tabular-nums">
-            <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-700/80 bg-gradient-to-b from-[#0E1830] to-[#080F1F] p-4 font-mono tabular-nums">
+            <div className="rounded-lg bg-[#060B17]/80 border border-slate-800/90 py-2 px-1">
               <p className="text-[11px] text-slate-400">Đợt</p>
               <p className="text-base font-bold text-cyan-300">
                 {hud.wave}/{hud.totalWaves}
               </p>
             </div>
-            <div>
+            <div className="rounded-lg bg-[#060B17]/80 border border-slate-800/90 py-2 px-1">
               <p className="text-[11px] text-slate-400">Quái Hạ</p>
               <p className="text-base font-bold text-amber-300">{hud.kills}</p>
             </div>
-            <div>
+            <div className="rounded-lg bg-[#060B17]/80 border border-slate-800/90 py-2 px-1">
               <p className="text-[11px] text-slate-400">Điểm</p>
               <p className="text-base font-bold text-white">{hud.score}</p>
             </div>
-            <div>
+            <div className="rounded-lg bg-[#060B17]/80 border border-slate-800/90 py-2 px-1">
               <p className="text-[11px] text-slate-400">Kỷ Lục</p>
               <p className="text-base font-bold text-emerald-400">{hud.bestScore}</p>
             </div>
@@ -10548,7 +10587,7 @@ export function PrismTdGameSection({
               type="button"
               data-start="true"
               onClick={() => startNewRun(selectedMapIndex, difficulty, gameMode)}
-              className="min-h-[48px] px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#070B14] font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[48px] px-6 py-2.5 rounded-xl border border-amber-200/70 bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#070B14] font-bold text-sm inline-flex items-center gap-2 shadow-[0_8px_22px_-6px_rgba(251,191,36,0.45)] cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Chơi Lại</span>
