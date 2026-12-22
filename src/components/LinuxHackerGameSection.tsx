@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import {
   Activity,
@@ -176,6 +176,205 @@ function playTerminalFx(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Memoized Terminal Log Feed & Animated Server Topology Deck (Zero Keystroke Lag)
+// ---------------------------------------------------------------------------
+
+interface TerminalLogFeedProps {
+  logs: MissionRuntimeState['logs'];
+  logViewportRef: { current: HTMLDivElement | null };
+  onFocusInput: () => void;
+}
+
+const TerminalLogFeed = memo(function TerminalLogFeed({
+  logs,
+  logViewportRef,
+  onFocusInput,
+}: TerminalLogFeedProps) {
+  const visibleLogs = logs.length > 90 ? logs.slice(-90) : logs;
+  return (
+    <div
+      ref={logViewportRef}
+      onClick={onFocusInput}
+      className="relative h-[300px] sm:h-[345px] mobile-ls:h-[155px] overflow-y-auto p-3 sm:p-4 mobile-ls:p-2 font-mono text-xs sm:text-[13px] leading-relaxed space-y-1.5 cursor-text"
+    >
+      {visibleLogs.map((line) => {
+        const rowTone =
+          line.kind === 'cmd'
+            ? 'text-white font-semibold bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-md'
+            : line.kind === 'success'
+              ? 'text-emerald-300 bg-emerald-950/25 px-2.5 py-0.5 rounded-md'
+              : line.kind === 'error'
+                ? 'text-rose-300 bg-rose-950/30 border border-rose-500/30 px-2.5 py-1 rounded-md'
+                : line.kind === 'warn'
+                  ? 'text-amber-300 bg-amber-950/20 px-2.5 py-0.5 rounded-md'
+                  : line.kind === 'ascii'
+                    ? 'text-cyan-300 font-semibold'
+                    : line.kind === 'hint'
+                      ? 'text-sky-300 bg-sky-950/25 border border-sky-500/25 px-2.5 py-1 rounded-md'
+                      : line.kind === 'noise'
+                        ? 'text-emerald-300/95 bg-emerald-950/35 border border-emerald-800/60 rounded-lg px-2.5 py-2'
+                        : 'text-emerald-200/90 px-1';
+
+        const prefixGlyph =
+          line.kind === 'cmd'
+            ? '›'
+            : line.kind === 'success'
+              ? '✓'
+              : line.kind === 'error'
+                ? '✕'
+                : line.kind === 'warn'
+                  ? '!'
+                  : line.kind === 'hint'
+                    ? 'i'
+                    : null;
+
+        return (
+          <pre
+            key={line.id}
+            className={`whitespace-pre-wrap break-words font-mono flex items-start gap-2 ${rowTone}`}
+          >
+            {prefixGlyph && (
+              <span aria-hidden="true" className="opacity-75 select-none shrink-0 font-bold">
+                {prefixGlyph}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">{line.text}</span>
+          </pre>
+        );
+      })}
+    </div>
+  );
+});
+
+interface ServerTopologyDeckProps {
+  telemetry: ReturnType<typeof computeServerTelemetrySnapshot>;
+  onSelectNodeCmd: (cmd: string) => void;
+}
+
+const ServerTopologyDeck = memo(function ServerTopologyDeck({
+  telemetry,
+  onSelectNodeCmd,
+}: ServerTopologyDeckProps) {
+  return (
+    <div className="px-3 sm:px-4 mobile-ls:px-2 pt-3 mobile-ls:pt-1.5 space-y-2">
+      <div className="rounded-xl border border-emerald-900/80 bg-[#040B08] p-2.5 sm:p-3 mobile-ls:p-1.5 space-y-2 mobile-ls:space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-2 py-0.5 rounded border font-bold tracking-wider ${
+                telemetry.overallHealth === 'CRITICAL'
+                  ? 'border-rose-500/70 bg-rose-950/50 text-rose-300'
+                  : telemetry.overallHealth === 'DEGRADED'
+                    ? 'border-amber-500/70 bg-amber-950/50 text-amber-300'
+                    : 'border-emerald-500/70 bg-emerald-950/50 text-emerald-300'
+              }`}
+            >
+              NODE STATUS: {telemetry.overallHealth}
+            </span>
+            <span className="text-emerald-400/85 hidden sm:inline mobile-ls:hidden">
+              Nhấp từng lớp hạ tầng để kiểm tra trạng thái qua CLI
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
+            <span className={telemetry.cpuPct >= 75 ? 'text-rose-300 font-bold' : 'text-emerald-300'}>
+              CPU {telemetry.cpuPct}%
+            </span>
+            <span className={telemetry.ramPct >= 80 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+              RAM {telemetry.ramPct}%
+            </span>
+            <span className={telemetry.diskPct >= 85 ? 'text-rose-400 font-bold' : 'text-violet-300'}>
+              DISK {telemetry.diskPct}%
+            </span>
+            <span className={telemetry.securityScore >= 80 ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
+              SEC {telemetry.securityScore}/100
+            </span>
+          </div>
+        </div>
+
+        {/* Compact Optical Interconnect Signal Bus */}
+        <svg
+          viewBox="0 0 500 16"
+          className="w-full h-3.5 block mobile-ls:hidden"
+          aria-hidden="true"
+        >
+          <path id="linuxBusTrack" d="M 48 8 L 452 8" fill="none" stroke="#113325" strokeWidth="1.5" strokeDasharray="4 4" />
+          {telemetry.nodes.map((node, idx) => {
+            const cx = 48 + idx * 101;
+            const col =
+              node.status === 'critical'
+                ? '#F43F5E'
+                : node.status === 'degraded'
+                  ? '#F59E0B'
+                  : '#34D399';
+            return (
+              <g key={node.id}>
+                {idx < telemetry.nodes.length - 1 && (
+                  <line
+                    x1={cx + 8}
+                    y1={8}
+                    x2={cx + 93}
+                    y2={8}
+                    stroke={col}
+                    strokeOpacity={0.45}
+                    strokeWidth={1.6}
+                  />
+                )}
+                <circle cx={cx} cy={8} r={4} fill="#040B08" stroke={col} strokeWidth={1.5} />
+                <circle cx={cx} cy={8} r={1.8} fill={col} />
+              </g>
+            );
+          })}
+          <circle r="2.6" fill="#22D3EE">
+            <animateMotion dur="2.8s" repeatCount="indefinite">
+              <mpath href="#linuxBusTrack" />
+            </animateMotion>
+          </circle>
+        </svg>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 mobile-ls:grid-cols-5 gap-1.5 font-mono">
+          {telemetry.nodes.map((node) => {
+            const tone =
+              node.status === 'critical'
+                ? 'border-rose-500/70 bg-rose-950/35 hover:border-rose-400 text-rose-100'
+                : node.status === 'degraded'
+                  ? 'border-amber-500/65 bg-amber-950/30 hover:border-amber-400 text-amber-100'
+                  : 'border-emerald-600/50 bg-[#071610] hover:border-emerald-400 text-emerald-100';
+            const dot =
+              node.status === 'critical'
+                ? 'bg-rose-400'
+                : node.status === 'degraded'
+                  ? 'bg-amber-400'
+                  : 'bg-emerald-400';
+
+            return (
+              <button
+                key={node.id}
+                type="button"
+                tabIndex={-1}
+                onClick={() => onSelectNodeCmd(node.inspectCmd)}
+                title={`Kiểm tra bằng lệnh "${node.inspectCmd}"`}
+                className={`rounded-lg border px-2.5 py-2 mobile-ls:px-1.5 mobile-ls:py-1 text-left transition-colors cursor-pointer ${tone}`}
+              >
+                <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+                  <span className="truncate">{node.label}</span>
+                  <span className={`w-2 h-2 rounded-sm shrink-0 ${dot}`} aria-hidden="true" />
+                </div>
+                <div className="text-[10px] opacity-85 truncate mt-0.5 mobile-ls:hidden">{node.sublabel}</div>
+                <div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-white/10 text-[10px]">
+                  <span className="text-cyan-300 font-semibold">{node.metricText}</span>
+                  <span className="opacity-70 mobile-ls:hidden">{node.inspectCmd}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSectionProps) {
   const [screenState, setScreenState] = useState<ScreenState>(() => {
     if (typeof window !== 'undefined') {
@@ -215,6 +414,35 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
   const inputRef = useRef<HTMLInputElement | null>(null);
   const logViewportRef = useRef<HTMLDivElement | null>(null);
   const lastAlarmBucketRef = useRef<number>(0);
+
+  // Live trace refs decouple 10Hz timer ticks from React full-tree reconciliation
+  const runtimeRef = useRef<MissionRuntimeState>(runtime);
+  const traceBarRef = useRef<HTMLDivElement | null>(null);
+  const tracePctRef = useRef<HTMLSpanElement | null>(null);
+  const traceLabelRef = useRef<HTMLSpanElement | null>(null);
+  const lastReactCommitMsRef = useRef<number>(0);
+  const lastCommittedIntTraceRef = useRef<number>(Math.floor(runtime.tracePercent));
+  const [cmdPulse, setCmdPulse] = useState<'idle' | 'ok' | 'err'>('idle');
+  const cmdPulseTimerRef = useRef<number | null>(null);
+
+  const triggerCmdPulse = useCallback((kind: 'ok' | 'err') => {
+    if (cmdPulseTimerRef.current !== null) {
+      window.clearTimeout(cmdPulseTimerRef.current);
+    }
+    setCmdPulse(kind);
+    cmdPulseTimerRef.current = window.setTimeout(() => {
+      setCmdPulse('idle');
+      cmdPulseTimerRef.current = null;
+    }, 320);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cmdPulseTimerRef.current !== null) {
+        window.clearTimeout(cmdPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   const currentMission = LINUX_MISSIONS[runtime.missionIndex];
   const currentDomain = useMemo(
@@ -317,7 +545,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     [bestScore, soundEnabled]
   );
 
-  // Real-time Trace ticking loop (10Hz)
+  // Real-time Trace ticking loop (10Hz DOM-direct SLA bar + ~1Hz React sync to prevent lag)
   useEffect(() => {
     if (screenState !== 'playing') return;
     let lastTime = performance.now();
@@ -326,20 +554,55 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       const dt = Math.min(0.2, Math.max(0.01, (now - lastTime) / 1000));
       lastTime = now;
 
-      setRuntime((prev) => {
-        const next = tickMissionTrace(prev, dt, hackerMode);
-        if (next.tracePercent >= 80) {
-          const bucket = Math.floor(now / 1200);
-          if (bucket !== lastAlarmBucketRef.current) {
-            lastAlarmBucketRef.current = bucket;
-            playTerminalFx('alarm', soundEnabled, audioCtxRef);
-          }
+      const prev = runtimeRef.current;
+      const next = tickMissionTrace(prev, dt, hackerMode);
+      runtimeRef.current = next;
+
+      // Update SLA progress bar & % directly on the DOM via GPU transform (0 React renders)
+      const pct = Math.min(100, Math.max(0, next.tracePercent));
+      if (traceBarRef.current) {
+        traceBarRef.current.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+      }
+      if (tracePctRef.current) {
+        tracePctRef.current.textContent = `${Math.round(pct)}%`;
+      }
+      if (traceLabelRef.current) {
+        const rate = computeTraceRatePerSec(next, hackerMode);
+        traceLabelRef.current.textContent =
+          next.traceFreezeTimer > 0
+            ? `GIA HẠN SLA (${next.traceFreezeTimer.toFixed(1)}s)`
+            : next.tracePercent >= 75
+              ? 'NGUY HIỂM · QUÁ HẠN SLA!'
+              : `SLA ALERT (+${rate.toFixed(1)}%/s)`;
+      }
+
+      if (next.tracePercent >= 80) {
+        const bucket = Math.floor(now / 1200);
+        if (bucket !== lastAlarmBucketRef.current) {
+          lastAlarmBucketRef.current = bucket;
+          playTerminalFx('alarm', soundEnabled, audioCtxRef);
         }
-        if (next.tracePercent >= 100) {
-          window.setTimeout(() => triggerGameOver('traced', next), 0);
-        }
-        return next;
-      });
+      }
+
+      const crossedThreshold =
+        (prev.tracePercent < 45 && next.tracePercent >= 45) ||
+        (prev.tracePercent < 75 && next.tracePercent >= 75) ||
+        (prev.traceFreezeTimer > 0 && next.traceFreezeTimer === 0);
+      const nextInt = Math.floor(next.tracePercent);
+      const shouldCommitReact =
+        next.tracePercent >= 100 ||
+        crossedThreshold ||
+        (nextInt !== lastCommittedIntTraceRef.current && now - lastReactCommitMsRef.current >= 900);
+
+      if (shouldCommitReact) {
+        lastCommittedIntTraceRef.current = nextInt;
+        lastReactCommitMsRef.current = now;
+        setRuntime(next);
+      }
+
+      if (next.tracePercent >= 100) {
+        window.setTimeout(() => triggerGameOver('traced', next), 0);
+      }
     }, 100);
 
     return () => window.clearInterval(timer);
@@ -351,6 +614,9 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
         document.activeElement.blur();
       }
       const nextRuntime = createInitialMissionState(missionIdx, carryScore, carryLearned, carryEp);
+      runtimeRef.current = nextRuntime;
+      lastCommittedIntTraceRef.current = 0;
+      lastReactCommitMsRef.current = performance.now();
       setRuntime(nextRuntime);
       setCommandInput('');
       setHistoryCursor(-1);
@@ -411,8 +677,12 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
   const handleOutcome = useCallback(
     (outcome: ReturnType<typeof executeHackerCommand>) => {
+      runtimeRef.current = outcome.nextState;
+      lastCommittedIntTraceRef.current = Math.floor(outcome.nextState.tracePercent);
+      lastReactCommitMsRef.current = performance.now();
       setRuntime(outcome.nextState);
       playTerminalFx(outcome.fx, soundEnabled, audioCtxRef);
+      triggerCmdPulse(outcome.fx === 'error' ? 'err' : 'ok');
 
       if (outcome.nextState.score > bestScore) {
         setBestScore(outcome.nextState.score);
@@ -438,7 +708,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
         }
       }
     },
-    [bestScore, highestReachedMission, soundEnabled, triggerGameOver]
+    [bestScore, highestReachedMission, soundEnabled, triggerCmdPulse, triggerGameOver]
   );
 
   const runCommandString = useCallback(
@@ -452,22 +722,38 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       if (trimmed.toLowerCase() === 'hint') {
         setRevealedHintOnMission(true);
       }
-      const outcome = executeHackerCommand(runtime, trimmed);
+      const outcome = executeHackerCommand(runtimeRef.current, trimmed);
       handleOutcome(outcome);
     },
-    [handleOutcome, runtime, screenState]
+    [handleOutcome, screenState]
   );
 
   const triggerPowerup = useCallback(
     (kind: 'freeze' | 'cloak' | 'hint') => {
       if (screenState !== 'playing') return;
       if (kind === 'hint') setRevealedHintOnMission(true);
-      const outcome = useHackerPowerup(runtime, kind, hackerMode);
+      const outcome = useHackerPowerup(runtimeRef.current, kind, hackerMode);
       handleOutcome(outcome);
       inputRef.current?.focus();
     },
-    [hackerMode, handleOutcome, runtime, screenState]
+    [hackerMode, handleOutcome, screenState]
   );
+
+  const handleSelectTopologyNodeCmd = useCallback(
+    (cmd: string) => {
+      if (hackerMode === 'practice') {
+        runCommandString(cmd);
+      } else {
+        setCommandInput(cmd);
+      }
+      inputRef.current?.focus();
+    },
+    [hackerMode, runCommandString]
+  );
+
+  const handleFocusTerminalInput = useCallback(() => {
+    inputRef.current?.focus();
+  }, []);
 
   const handleSubmitForm = (e: FormEvent) => {
     e.preventDefault();
@@ -483,13 +769,16 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
     if (e.ctrlKey && e.key.toLowerCase() === 'c') {
       e.preventDefault();
-      const canceledText = `ubuntu@prod-node:${runtime.cwd}$ ${commandInput}^C`;
+      const live = runtimeRef.current;
+      const canceledText = `ubuntu@prod-node:${live.cwd}$ ${commandInput}^C`;
       setCommandInput('');
       setHistoryCursor(-1);
-      setRuntime((prev) => ({
-        ...prev,
-        logs: [...prev.logs, { id: `ctrlc-${Date.now()}`, kind: 'warn' as const, text: canceledText }].slice(-150),
-      }));
+      const updated = {
+        ...live,
+        logs: [...live.logs, { id: `ctrlc-${Date.now()}`, kind: 'warn' as const, text: canceledText }].slice(-150),
+      };
+      runtimeRef.current = updated;
+      setRuntime(updated);
       playTerminalFx('tick', soundEnabled, audioCtxRef);
       return;
     }
@@ -533,7 +822,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
   const handleToggleAsciiBridge = (port: number) => {
     if (screenState !== 'playing') return;
-    const outcome = toggleAsciiBridgeNode(runtime, port);
+    const outcome = toggleAsciiBridgeNode(runtimeRef.current, port);
     handleOutcome(outcome);
     inputRef.current?.focus();
   };
@@ -815,9 +1104,22 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 role="img"
                 aria-label="Sơ đồ cụm máy chủ Production Ubuntu 5 lớp"
               >
+                <defs>
+                  <path id="titleClusterBus" d="M 44 46 L 298 46" />
+                </defs>
                 <rect x="4" y="4" width="332" height="120" rx="8" fill="#050F0B" stroke="#14532D" strokeWidth="1.2" />
-                {/* Connecting Bus */}
-                <line x1="48" y1="48" x2="292" y2="48" stroke="#1E3A2F" strokeWidth="2" strokeDasharray="4 3" />
+                {/* Connecting Bus + Optical Packet Pulse */}
+                <use href="#titleClusterBus" fill="none" stroke="#1E3A2F" strokeWidth="2.2" strokeDasharray="4 3" />
+                <circle r="3" fill="#34D399">
+                  <animateMotion dur="2.6s" repeatCount="indefinite">
+                    <mpath href="#titleClusterBus" />
+                  </animateMotion>
+                </circle>
+                <circle r="2.5" fill="#38BDF8">
+                  <animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite">
+                    <mpath href="#titleClusterBus" />
+                  </animateMotion>
+                </circle>
                 {/* 5 Cluster Layer Nodes */}
                 {[
                   { x: 22, label: 'UFW', color: '#F43F5E', sub: 'Edge' },
@@ -828,7 +1130,8 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 ].map((n) => (
                   <g key={n.label}>
                     <rect x={n.x} y="24" width="44" height="44" rx="6" fill="#081812" stroke={n.color} strokeWidth="1.4" />
-                    <circle cx={n.x + 36} cy="32" r="3" fill={n.color} />
+                    <rect x={n.x} y="24" width="44" height="3" rx="1.5" fill={n.color} />
+                    <circle cx={n.x + 36} cy="34" r="2.5" fill={n.color} />
                     <text x={n.x + 22} y="47" textAnchor="middle" fill="#E2E8F0" fontSize="10" fontFamily='"JetBrains Mono", "Noto Sans", monospace' fontWeight="700">
                       {n.label}
                     </text>
@@ -910,17 +1213,23 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           </div>
         </div>
 
-        {/* Center: Hero SLA Alert Meter */}
+        {/* Center: Hero SLA Alert Meter (GPU-composited transform bar) */}
         <div className="flex-1 min-w-[200px] mobile-ls:min-w-[160px] max-w-md space-y-1">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className={`font-bold uppercase tracking-wider ${traceTone.split(' ')[0]}`}>
+            <span
+              ref={traceLabelRef}
+              className={`font-bold uppercase tracking-wider ${traceTone.split(' ')[0]}`}
+            >
               {runtime.traceFreezeTimer > 0
                 ? `GIA HẠN SLA (${runtime.traceFreezeTimer.toFixed(1)}s)`
                 : runtime.tracePercent >= 75
                   ? 'NGUY HIỂM · QUÁ HẠN SLA!'
                   : `SLA ALERT (+${traceRate.toFixed(1)}%/s)`}
             </span>
-            <span className="font-bold text-sm tabular-nums text-emerald-100">
+            <span
+              ref={tracePctRef}
+              className="font-bold text-sm tabular-nums text-emerald-100"
+            >
               {Math.round(runtime.tracePercent)}%
             </span>
           </div>
@@ -933,8 +1242,11 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             className={`h-2.5 w-full rounded-full bg-[#020504] border ${traceTone.split(' ')[1]} overflow-hidden`}
           >
             <div
-              className={`h-full transition-all duration-100 ${traceBarColor}`}
-              style={{ width: `${Math.min(100, Math.max(0, runtime.tracePercent))}%` }}
+              ref={traceBarRef}
+              className={`h-full w-full origin-left will-change-transform ${traceBarColor}`}
+              style={{
+                transform: `scaleX(${Math.min(1, Math.max(0, runtime.tracePercent / 100)).toFixed(4)})`,
+              }}
             />
           </div>
         </div>
@@ -1000,94 +1312,24 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
         </div>
       </div>
 
-      {/* Live Interactive Production Server Topology & Hardware Telemetry Strip */}
-      <div className="px-3 sm:px-4 mobile-ls:px-2 pt-3 mobile-ls:pt-1.5 space-y-2">
-        <div className="rounded-xl border border-emerald-900/80 bg-[#040B08] p-2.5 sm:p-3 mobile-ls:p-1.5 space-y-2.5 mobile-ls:space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-2 py-0.5 rounded border font-bold tracking-wider ${
-                  telemetry.overallHealth === 'CRITICAL'
-                    ? 'border-rose-500/70 bg-rose-950/50 text-rose-300'
-                    : telemetry.overallHealth === 'DEGRADED'
-                      ? 'border-amber-500/70 bg-amber-950/50 text-amber-300'
-                      : 'border-emerald-500/70 bg-emerald-950/50 text-emerald-300'
-                }`}
-              >
-                NODE STATUS: {telemetry.overallHealth}
-              </span>
-              <span className="text-emerald-400/85 hidden sm:inline mobile-ls:hidden">
-                Nhấp từng lớp hạ tầng để kiểm tra trạng thái qua CLI
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
-              <span className={telemetry.cpuPct >= 75 ? 'text-rose-300 font-bold' : 'text-emerald-300'}>
-                CPU {telemetry.cpuPct}%
-              </span>
-              <span className={telemetry.ramPct >= 80 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
-                RAM {telemetry.ramPct}%
-              </span>
-              <span className={telemetry.diskPct >= 85 ? 'text-rose-400 font-bold' : 'text-violet-300'}>
-                DISK {telemetry.diskPct}%
-              </span>
-              <span className={telemetry.securityScore >= 80 ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
-                SEC {telemetry.securityScore}/100
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 mobile-ls:grid-cols-5 gap-1.5 font-mono">
-            {telemetry.nodes.map((node) => {
-              const tone =
-                node.status === 'critical'
-                  ? 'border-rose-500/70 bg-rose-950/35 hover:border-rose-400 text-rose-100'
-                  : node.status === 'degraded'
-                    ? 'border-amber-500/65 bg-amber-950/30 hover:border-amber-400 text-amber-100'
-                    : 'border-emerald-600/50 bg-[#071610] hover:border-emerald-400 text-emerald-100';
-              const dot =
-                node.status === 'critical'
-                  ? 'bg-rose-400'
-                  : node.status === 'degraded'
-                    ? 'bg-amber-400'
-                    : 'bg-emerald-400';
-
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    if (hackerMode === 'practice') {
-                      runCommandString(node.inspectCmd);
-                    } else {
-                      setCommandInput(node.inspectCmd);
-                    }
-                    inputRef.current?.focus();
-                  }}
-                  title={`Kiểm tra bằng lệnh "${node.inspectCmd}"`}
-                  className={`rounded-lg border px-2.5 py-2 mobile-ls:px-1.5 mobile-ls:py-1 text-left transition-colors cursor-pointer ${tone}`}
-                >
-                  <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
-                    <span className="truncate">{node.label}</span>
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
-                  </div>
-                  <div className="text-[10px] opacity-85 truncate mt-0.5 mobile-ls:hidden">{node.sublabel}</div>
-                  <div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-white/10 text-[10px]">
-                    <span className="text-cyan-300 font-semibold">{node.metricText}</span>
-                    <span className="opacity-70 mobile-ls:hidden">{node.inspectCmd}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      {/* Live Interactive Production Server Topology & Animated Signal Bus */}
+      <ServerTopologyDeck
+        telemetry={telemetry}
+        onSelectNodeCmd={handleSelectTopologyNodeCmd}
+      />
 
       {/* Main 2-Column Workstation */}
       <div className="grid grid-cols-1 mobile-ls:grid-cols-[minmax(0,1fr)_265px] lg:grid-cols-12 gap-3 mobile-ls:gap-2 p-3 sm:p-4 mobile-ls:p-2">
         {/* LEFT: CRT Terminal + Power-ups + Guided Command Deck */}
-        <div className="mobile-ls:min-w-0 lg:col-span-8 flex flex-col rounded-xl border border-emerald-800/70 bg-[#030705] overflow-hidden">
+        <div
+          className={`mobile-ls:min-w-0 lg:col-span-8 flex flex-col rounded-xl border bg-[#030705] overflow-hidden transition-colors duration-200 ${
+            cmdPulse === 'ok'
+              ? 'border-emerald-400 shadow-[0_0_24px_-6px_rgba(52,211,153,0.45)]'
+              : cmdPulse === 'err'
+                ? 'border-rose-500 shadow-[0_0_24px_-6px_rgba(244,63,94,0.45)]'
+                : 'border-emerald-800/70'
+          }`}
+        >
           {/* Terminal Window Chrome & Mitigation Powerup Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#07110C] border-b border-emerald-900/70 font-mono text-[11px]">
             <div className="flex items-center gap-2 min-w-0">
@@ -1196,40 +1438,12 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             </div>
           </div>
 
-          {/* Scrollable Terminal Log <pre> */}
-          <div
-            ref={logViewportRef}
-            onClick={() => inputRef.current?.focus()}
-            className="h-[300px] sm:h-[345px] mobile-ls:h-[155px] overflow-y-auto p-3 sm:p-4 mobile-ls:p-2 font-mono text-xs sm:text-[13px] leading-relaxed space-y-1.5 cursor-text"
-          >
-            {runtime.logs.map((line) => {
-              const colorCls =
-                line.kind === 'cmd'
-                  ? 'text-white font-semibold border-l-2 border-emerald-400 pl-2.5 bg-emerald-950/20 py-0.5 rounded-r'
-                  : line.kind === 'success'
-                    ? 'text-emerald-300 border-l-2 border-emerald-400 pl-2.5'
-                    : line.kind === 'error'
-                      ? 'text-rose-300 border-l-2 border-rose-500 pl-2.5 bg-rose-950/20 py-0.5 rounded-r'
-                      : line.kind === 'warn'
-                        ? 'text-amber-300 border-l-2 border-amber-400 pl-2.5'
-                        : line.kind === 'ascii'
-                          ? 'text-cyan-300 font-semibold'
-                          : line.kind === 'hint'
-                            ? 'text-sky-300 border-l-2 border-sky-400 pl-2.5 bg-sky-950/20 py-0.5 rounded-r'
-                            : line.kind === 'noise'
-                              ? 'text-emerald-300/95 bg-emerald-950/35 border border-emerald-800/60 rounded-lg px-2.5 py-2'
-                              : 'text-emerald-200/90';
-
-              return (
-                <pre
-                  key={line.id}
-                  className={`whitespace-pre-wrap break-words font-mono ${colorCls}`}
-                >
-                  {line.text}
-                </pre>
-              );
-            })}
-          </div>
+          {/* Memoized Terminal Log <pre> Feed */}
+          <TerminalLogFeed
+            logs={runtime.logs}
+            logViewportRef={logViewportRef}
+            onFocusInput={handleFocusTerminalInput}
+          />
 
           {/* Quick Clickable Ubuntu Learning Command Deck */}
           <div className="px-3 py-2 bg-[#060F0B] border-t border-emerald-900/70 space-y-1.5">

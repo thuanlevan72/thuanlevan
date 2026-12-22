@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -87,6 +87,7 @@ import {
   type CanvasShockwave,
   type CanvasSpark,
 } from '../utils/trafficRouterCanvasFx.ts';
+import { compactInPlace } from '../utils/techGameFx.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 
 interface TrafficRouterGameSectionProps {
@@ -318,7 +319,7 @@ function gradeBadgeStyle(grade: 'S' | 'A' | 'B' | 'C'): string {
   return 'bg-rose-500/20 text-rose-300 border-rose-400/60';
 }
 
-function TelemetrySparkline({
+const TelemetrySparkline = memo(function TelemetrySparkline({
   values,
   maxVal,
   stroke,
@@ -335,19 +336,23 @@ function TelemetrySparkline({
 }) {
   const w = 160;
   const h = 36;
-  const pts = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
-  const safeMax = Math.max(1, maxVal);
-  const path = pts
-    .map((v, i) => {
+  const { path, areaPath, thresholdY } = useMemo(() => {
+    const pts = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
+    const safeMax = Math.max(1, maxVal);
+    let line = '';
+    for (let i = 0; i < pts.length; i++) {
       const x = (i / Math.max(1, pts.length - 1)) * w;
-      const y = h - 3 - Math.min(1, Math.max(0, v / safeMax)) * (h - 6);
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-  const thresholdY =
-    thresholdVal !== undefined
-      ? h - 3 - Math.min(1, Math.max(0, thresholdVal / safeMax)) * (h - 6)
-      : null;
+      const y = h - 3 - Math.min(1, Math.max(0, pts[i] / safeMax)) * (h - 6);
+      line += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
+    }
+    const trimmed = line.trim();
+    const area = `${trimmed} L${w},${h} L0,${h} Z`;
+    const tY =
+      thresholdVal !== undefined
+        ? h - 3 - Math.min(1, Math.max(0, thresholdVal / safeMax)) * (h - 6)
+        : null;
+    return { path: trimmed, areaPath: area, thresholdY: tY };
+  }, [maxVal, thresholdVal, values]);
 
   return (
     <div className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-[#0B1320] border border-[#1E2E4A]">
@@ -373,11 +378,12 @@ function TelemetrySparkline({
             strokeDasharray="3 3"
           />
         )}
+        <path d={areaPath} fill={stroke} fillOpacity={0.11} />
         <path d={path} fill="none" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
   );
-}
+});
 
 // ---------------------------------------------------------------------------
 // Main Component
@@ -1474,6 +1480,8 @@ export function TrafficRouterGameSection({
     let cachedTopoRev = -1;
     let cachedCombos = detectArchitectureCombos(simRef.current.nodes, simRef.current.edges);
     let cachedUnusedSet = new Set<string>();
+    let cachedNodeById = new Map<string, InfraNode>();
+    let cachedOutgoingMap = new Map<string, InfraEdge[]>();
     let cachedHighlightKey = '';
     let cachedHighlightSet: ReadonlySet<string> = EMPTY_HIGHLIGHT_SET;
     let isCanvasVisible = true;
@@ -1529,6 +1537,17 @@ export function TrafficRouterGameSection({
           dbCpu: s.dbCpu,
         });
         cachedUnusedSet = new Set(liveDiag.unusedNodeIds);
+        cachedNodeById = new Map<string, InfraNode>();
+        for (let i = 0; i < s.nodes.length; i++) {
+          cachedNodeById.set(s.nodes[i].id, s.nodes[i]);
+        }
+        cachedOutgoingMap = new Map<string, InfraEdge[]>();
+        for (let i = 0; i < s.edges.length; i++) {
+          const e = s.edges[i];
+          const arr = cachedOutgoingMap.get(e.fromId);
+          if (arr) arr.push(e);
+          else cachedOutgoingMap.set(e.fromId, [e]);
+        }
       }
 
       s.timeSec += rawDt;
@@ -1540,19 +1559,23 @@ export function TrafficRouterGameSection({
       }
 
       if (!paused) {
-        s.shockwaves = s.shockwaves
-          .map((sw) => ({ ...sw, life: sw.life - rawDt }))
-          .filter((sw) => sw.life > 0);
-        s.sparks = s.sparks
-          .map((sp) => ({
-            ...sp,
-            x: sp.x + sp.vx * rawDt,
-            y: sp.y + sp.vy * rawDt,
-            vx: sp.vx * 0.94,
-            vy: sp.vy * 0.94,
-            life: sp.life - rawDt,
-          }))
-          .filter((sp) => sp.life > 0);
+        if (s.shockwaves.length > 0) {
+          compactInPlace(s.shockwaves, (sw) => {
+            sw.life -= rawDt;
+            return sw.life > 0;
+          });
+        }
+        if (s.sparks.length > 0) {
+          const drag = Math.pow(0.94, rawDt * 60);
+          compactInPlace(s.sparks, (sp) => {
+            sp.x += sp.vx * rawDt;
+            sp.y += sp.vy * rawDt;
+            sp.vx *= drag;
+            sp.vy *= drag;
+            sp.life -= rawDt;
+            return sp.life > 0;
+          });
+        }
       }
 
       if (dt > 0) {
@@ -1768,11 +1791,11 @@ export function TrafficRouterGameSection({
             continue;
           }
 
-          const target = s.nodes.find((n) => n.id === p.toId);
+          const target = cachedNodeById.get(p.toId) ?? s.nodes.find((n) => n.id === p.toId);
           if (!target) continue;
 
           target.heat = Math.min(1, target.heat + (p.kind === 'ddos' ? 0.16 : 0.11));
-          const outgoing = s.edges.filter((e) => e.fromId === target.id);
+          const outgoing = cachedOutgoingMap.get(target.id) ?? [];
           let effectiveRoll = Math.random();
           if (lockdownActive && p.kind === 'ddos' && (target.type === 'waf' || target.type === 'rate_limiter' || target.type === 'ddos_scrubber' || target.type === 'cdn')) {
             effectiveRoll = Math.max(0, effectiveRoll - 0.28);
@@ -1987,9 +2010,16 @@ export function TrafficRouterGameSection({
           setPhase('GAME_OVER');
         }
 
-        s.fxs = s.fxs
-          .map((fx) => ({ ...fx, y: fx.y - dt * 18, life: fx.life - dt }))
-          .filter((fx) => fx.life > 0);
+        if (s.fxs.length > 28) {
+          s.fxs.splice(0, s.fxs.length - 28);
+        }
+        if (s.fxs.length > 0) {
+          compactInPlace(s.fxs, (fx) => {
+            fx.y -= dt * 18;
+            fx.life -= dt;
+            return fx.life > 0;
+          });
+        }
       }
 
       // 3. HiDPI Canvas Render via trafficRouterCanvasFx (~30fps active, ~12fps designing, 0fps when frozen/modal)
@@ -2107,7 +2137,10 @@ export function TrafficRouterGameSection({
         <div className="mb-5 mobile-ls:mb-2 rounded-xl border border-[#1E3354] bg-[#060C18] p-3 sm:p-4 overflow-hidden relative">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2 text-[11px] font-mono text-sky-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span
+                aria-hidden="true"
+                className="w-2.5 h-2.5 rounded-sm bg-emerald-400/90 ring-2 ring-emerald-400/25 shrink-0"
+              />
               <span className="tracking-wider font-bold">DATACENTER TOPOLOGY STUDIO · 20 SERVICE NODES</span>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-slate-400">
@@ -2280,11 +2313,11 @@ export function TrafficRouterGameSection({
                   >
                     <span
                       aria-hidden="true"
-                      className={`absolute left-0 top-0 bottom-0 w-1 ${
+                      className={`absolute left-0 top-0 right-0 h-[2.5px] ${
                         isSelected ? 'bg-sky-400' : savedGrade ? 'bg-emerald-400/75' : 'bg-[#263C61]'
                       }`}
                     />
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 pl-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 pt-0.5">
                       <span className="font-mono">
                         {lvl.code} · {lvl.difficulty} · {clearedModesForLvl}/{ARCH_MODES.length} Chế độ
                       </span>
@@ -2296,8 +2329,8 @@ export function TrafficRouterGameSection({
                         </span>
                       )}
                     </div>
-                    <p className="text-sm font-semibold mt-0.5 truncate pl-1">{lvl.title}</p>
-                    <p className="text-[11px] text-slate-400 truncate pl-1">{lvl.domain}</p>
+                    <p className="text-sm font-semibold mt-0.5 truncate">{lvl.title}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{lvl.domain}</p>
                   </button>
                 );
               })}
@@ -2704,9 +2737,10 @@ export function TrafficRouterGameSection({
             <div className="flex items-center justify-between px-2.5 pb-1 text-[10px] font-mono text-slate-400">
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-sm ${
                     hud.simStage === 'SIMULATING'
-                      ? 'bg-emerald-400 animate-pulse'
+                      ? 'bg-emerald-400 ring-2 ring-emerald-400/30'
                       : 'bg-sky-400'
                   }`}
                 />
@@ -3057,10 +3091,10 @@ export function TrafficRouterGameSection({
                   >
                     <span
                       aria-hidden="true"
-                      className="absolute left-0 top-0 bottom-0 w-1"
+                      className="absolute left-0 top-0 right-0 h-[2.5px]"
                       style={{ backgroundColor: item.color }}
                     />
-                    <div className="flex items-center justify-between gap-1 text-[11px] font-semibold pl-1">
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-semibold pt-0.5">
                       <span className="whitespace-nowrap" style={{ color: active ? '#FFFFFF' : item.color }}>
                         [{item.hotkey}] {item.shortName}
                       </span>
@@ -3068,7 +3102,7 @@ export function TrafficRouterGameSection({
                         {item.isDbSink ? 'DB' : `T.${item.recommendedCols[0] + 1}`}
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-300 mt-0.5 leading-tight whitespace-normal pl-1">
+                    <p className="text-[10px] text-slate-300 mt-0.5 leading-tight whitespace-normal">
                       {item.roleSummary}
                     </p>
                   </button>

@@ -20,6 +20,41 @@ import {
   type SreActionId,
   type WaveIncidentEvent,
 } from './trafficRouterEngine.ts';
+import { evalCubicBezierInto, type MutablePoint2D } from './techGameFx.ts';
+
+// Pre-allocated zero-GC scratch points & packet edge counters reused every animation frame
+const _p0: MutablePoint2D = { x: 0, y: 0 };
+const _p1: MutablePoint2D = { x: 0, y: 0 };
+const _p2: MutablePoint2D = { x: 0, y: 0 };
+const _pt: MutablePoint2D = { x: 0, y: 0 };
+
+interface EdgeTrafficSummary {
+  total: number;
+  ddos: number;
+  media: number;
+  write: number;
+}
+const _edgeTrafficStats = new Map<string, EdgeTrafficSummary>();
+let _scanBeamSprite: HTMLCanvasElement | null = null;
+
+function getScanBeamSprite(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (_scanBeamSprite) return _scanBeamSprite;
+  const c = document.createElement('canvas');
+  c.width = 84;
+  c.height = 1;
+  const sctx = c.getContext('2d');
+  if (sctx) {
+    const grad = sctx.createLinearGradient(0, 0, 84, 0);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    grad.addColorStop(0.75, 'rgba(56, 189, 248, 0.045)');
+    grad.addColorStop(1, 'rgba(125, 211, 252, 0.13)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 84, 1);
+  }
+  _scanBeamSprite = c;
+  return c;
+}
 
 export interface ActivePacketVisual {
   id: number;
@@ -259,15 +294,13 @@ function drawBlueprintBackground(
     paintStaticBg(ctx);
   }
 
-  // Sweeping NOC telemetry scan beam during active simulation
+  // Sweeping NOC telemetry scan beam during active simulation (cached offscreen sprite)
   if (simStage === 'SIMULATING') {
     const scanX = ((timeSec * 92) % (CANVAS_W + 180)) - 90;
-    const scanGrad = ctx.createLinearGradient(scanX - 70, 0, scanX + 14, 0);
-    scanGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-    scanGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.045)');
-    scanGrad.addColorStop(1, 'rgba(125, 211, 252, 0.12)');
-    ctx.fillStyle = scanGrad;
-    ctx.fillRect(Math.max(0, scanX - 70), 34, 84, CANVAS_H - 48);
+    const sprite = getScanBeamSprite();
+    if (sprite) {
+      ctx.drawImage(sprite, Math.max(0, scanX - 70), 34, 84, CANVAS_H - 48);
+    }
   }
 
   if (simStage === 'SIMULATING' && (dbCpu >= 86 || activeIncident)) {
@@ -845,12 +878,24 @@ export function renderArchitectureCanvas(
     ctx.restore();
   }
 
-  // Gather per-edge packet traffic mix for dynamic flow brightness + hover telemetry
-  const edgePacketsMap = new Map<string, ActivePacketVisual[]>();
-  for (const p of packets) {
-    const arr = edgePacketsMap.get(p.edgeId);
-    if (arr) arr.push(p);
-    else edgePacketsMap.set(p.edgeId, [p]);
+  // Gather per-edge packet traffic mix in a single pass with reused summary buckets (0 allocations)
+  for (const bucket of _edgeTrafficStats.values()) {
+    bucket.total = 0;
+    bucket.ddos = 0;
+    bucket.media = 0;
+    bucket.write = 0;
+  }
+  for (let i = 0; i < packets.length; i++) {
+    const p = packets[i];
+    let bucket = _edgeTrafficStats.get(p.edgeId);
+    if (!bucket) {
+      bucket = { total: 0, ddos: 0, media: 0, write: 0 };
+      _edgeTrafficStats.set(p.edgeId, bucket);
+    }
+    bucket.total += 1;
+    if (p.kind === 'ddos' || p.kind === 'sqli') bucket.ddos += 1;
+    else if (p.kind === 'media') bucket.media += 1;
+    else if (p.kind === 'write') bucket.write += 1;
   }
 
   // Determine hovered edge in ANY stage when cursor passes close to a wire
@@ -881,11 +926,11 @@ export function renderArchitectureCanvas(
     const isRouteHover = tool === 'route' && isHoveredEdge && simStage === 'DESIGNING';
     const isDeadBranch = unusedNodeIds.has(a.id) || unusedNodeIds.has(b.id);
 
-    const edgePkts = edgePacketsMap.get(edge.id) ?? [];
-    const load = edgePkts.length;
-    const ddosOnWire = edgePkts.filter((p) => p.kind === 'ddos' || p.kind === 'sqli').length;
-    const mediaOnWire = edgePkts.filter((p) => p.kind === 'media').length;
-    const writeOnWire = edgePkts.filter((p) => p.kind === 'write').length;
+    const bucket = _edgeTrafficStats.get(edge.id);
+    const load = bucket ? bucket.total : 0;
+    const ddosOnWire = bucket ? bucket.ddos : 0;
+    const mediaOnWire = bucket ? bucket.media : 0;
+    const writeOnWire = bucket ? bucket.write : 0;
 
     const ruleMeta = getEdgeRouteMeta(edge.routeRule);
     const hasCustomRule = Boolean(edge.routeRule && edge.routeRule !== 'all');
@@ -1073,69 +1118,70 @@ export function renderArchitectureCanvas(
     }
   }
 
-  // 4. Moving Traffic Packets along Bezier Curves with Curved Multi-Stop Comet Trails
-  for (const p of packets) {
+  // 4. Moving Traffic Packets along Bezier Curves (Zero-Allocation Comet Trails + Crisp Shapes)
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < packets.length; i++) {
+    const p = packets[i];
     const a = nodeMap.get(p.fromId);
     const b = nodeMap.get(p.toId);
     if (!a || !b) continue;
-    const t0 = Math.max(0, p.t - 0.085);
-    const t1 = Math.max(0, p.t - 0.055);
-    const t2 = Math.max(0, p.t - 0.028);
-    const p0 = computeBezierPointAndTangent(a.x, a.y, b.x, b.y, t0);
-    const p1 = computeBezierPointAndTangent(a.x, a.y, b.x, b.y, t1);
-    const p2 = computeBezierPointAndTangent(a.x, a.y, b.x, b.y, t2);
-    const pt = computeBezierPointAndTangent(a.x, a.y, b.x, b.y, p.t);
+    const t0 = Math.max(0, p.t - 0.09);
+    const t1 = Math.max(0, p.t - 0.056);
+    const t2 = Math.max(0, p.t - 0.026);
+    evalCubicBezierInto(a.x, a.y, b.x, b.y, t0, _p0);
+    evalCubicBezierInto(a.x, a.y, b.x, b.y, t1, _p1);
+    evalCubicBezierInto(a.x, a.y, b.x, b.y, t2, _p2);
+    evalCubicBezierInto(a.x, a.y, b.x, b.y, p.t, _pt);
     const meta = PACKET_META[p.kind];
+    const px = _pt.x;
+    const py = _pt.y;
 
-    ctx.save();
-    ctx.lineWidth = p.kind === 'ddos' ? 3.5 : 2.9;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.lineWidth = p.kind === 'ddos' ? 3.6 : 3;
     ctx.strokeStyle = `${meta.color}33`;
     ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
+    ctx.moveTo(_p0.x, _p0.y);
+    ctx.lineTo(_p1.x, _p1.y);
     ctx.stroke();
 
     ctx.strokeStyle = `${meta.color}88`;
     ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
+    ctx.moveTo(_p1.x, _p1.y);
+    ctx.lineTo(_p2.x, _p2.y);
     ctx.stroke();
 
     ctx.strokeStyle = meta.color;
     ctx.beginPath();
-    ctx.moveTo(p2.x, p2.y);
-    ctx.lineTo(pt.x, pt.y);
+    ctx.moveTo(_p2.x, _p2.y);
+    ctx.lineTo(px, py);
     ctx.stroke();
 
-    ctx.translate(pt.x, pt.y);
     const auraSprite = getPacketAuraSprite(meta.color);
     if (auraSprite) {
-      ctx.drawImage(auraSprite, -12, -12, 24, 24);
+      ctx.drawImage(auraSprite, px - 12, py - 12, 24, 24);
     }
 
     ctx.fillStyle = meta.color;
     if (p.kind === 'read') {
       ctx.beginPath();
-      ctx.arc(0, 0, 5.4, 0, Math.PI * 2);
+      ctx.arc(px, py, 5.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#E0F2FE';
       ctx.beginPath();
-      ctx.arc(-1, -1, 2.1, 0, Math.PI * 2);
+      ctx.arc(px - 1, py - 1, 2.1, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.kind === 'write') {
       ctx.beginPath();
-      ctx.roundRect(-5.4, -5.4, 10.8, 10.8, 2.2);
+      ctx.roundRect(px - 5.4, py - 5.4, 10.8, 10.8, 2.2);
       ctx.fill();
       ctx.fillStyle = '#FEF3C7';
-      ctx.fillRect(-2.4, -1.8, 4.8, 3.6);
+      ctx.fillRect(px - 2.4, py - 1.8, 4.8, 3.6);
     } else if (p.kind === 'media') {
       ctx.beginPath();
       for (let k = 0; k < 6; k++) {
         const ang = (Math.PI / 3) * k;
-        const rx = Math.cos(ang) * 6.4;
-        const ry = Math.sin(ang) * 6.4;
+        const rx = px + Math.cos(ang) * 6.4;
+        const ry = py + Math.sin(ang) * 6.4;
         if (k === 0) ctx.moveTo(rx, ry);
         else ctx.lineTo(rx, ry);
       }
@@ -1143,35 +1189,36 @@ export function renderArchitectureCanvas(
       ctx.fill();
       ctx.fillStyle = '#FCE7F3';
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.kind === 'ddos') {
-      ctx.rotate(timeSec * 6.5);
+      const spin = timeSec * 6.5;
       ctx.beginPath();
       for (let k = 0; k < 8; k++) {
         const r = k % 2 === 0 ? 7.6 : 3;
-        const ang = (Math.PI / 4) * k;
-        if (k === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
-        else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        const ang = spin + (Math.PI / 4) * k;
+        const rx = px + Math.cos(ang) * r;
+        const ry = py + Math.sin(ang) * r;
+        if (k === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
       }
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#FFE4E6';
       ctx.beginPath();
-      ctx.arc(0, 0, 1.9, 0, Math.PI * 2);
+      ctx.arc(px, py, 1.9, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(7, 0);
-      ctx.lineTo(0, 7);
-      ctx.lineTo(-7, 0);
+      ctx.moveTo(px, py - 7);
+      ctx.lineTo(px + 7, py);
+      ctx.lineTo(px, py + 7);
+      ctx.lineTo(px - 7, py);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#F3E8FF';
-      ctx.fillRect(-1.2, -3.2, 2.4, 6.4);
+      ctx.fillRect(px - 1.2, py - 3.2, 2.4, 6.4);
     }
-    ctx.restore();
   }
 
   // 5. 3D-Beveled Hardware Server Rack Chassis Modules (104×64)
@@ -1350,12 +1397,15 @@ export function renderArchitectureCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillText(meta.label, x0 + 28, y0 + 15.5, w - 50);
 
-    // Subtle divider line separating header from telemetry LCD screen
+    // Recessed dark telemetry LCD screen inset for crisp text legibility
+    ctx.fillStyle = isDegraded
+      ? 'rgba(32, 8, 16, 0.72)'
+      : 'rgba(5, 11, 22, 0.74)';
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x0 + 6, y0 + 25.5);
-    ctx.lineTo(x0 + w - 13, y0 + 25.5);
+    ctx.roundRect(x0 + 5.5, y0 + 25.5, w - 18, h - 34, 4);
+    ctx.fill();
     ctx.stroke();
 
     // Operational Telemetry Line 1 & Line 2
@@ -1369,7 +1419,7 @@ export function renderArchitectureCanvas(
           : isWarning
             ? '#FDE68A'
             : '#E2E8F0';
-    ctx.fillText(tel.line1, node.x - 2, node.y + 4.5, w - 16);
+    ctx.fillText(tel.line1, node.x - 3, node.y + 4.5, w - 20);
 
     ctx.font = '600 8px ui-monospace, SFMono-Regular, monospace';
     ctx.fillStyle =
@@ -1378,7 +1428,7 @@ export function renderArchitectureCanvas(
         : isDb && localCpu >= 85
           ? '#FCA5A5'
           : '#94A3B8';
-    ctx.fillText(tel.line2, node.x - 2, node.y + 17.5, w - 16);
+    ctx.fillText(tel.line2, node.x - 3, node.y + 17.5, w - 20);
 
     // Bottom Segmented SLA Thermal Bar (10 discrete LED segments)
     const loadPct = isDb
@@ -1539,12 +1589,12 @@ export function renderArchitectureCanvas(
     ctx.restore();
   }
 
-  // 6. Dual-Ring Impact Shockwaves
-  for (const sw of shockwaves) {
+  // 6. Dual-Ring Impact Shockwaves (zero ctx.save/restore per wave)
+  for (let i = 0; i < shockwaves.length; i++) {
+    const sw = shockwaves[i];
     const progress = 1 - sw.life / Math.max(0.01, sw.maxLife);
     const r = 10 + (sw.maxRadius - 10) * progress;
     const baseAlpha = Math.max(0, (sw.life / sw.maxLife) * 0.78);
-    ctx.save();
     ctx.globalAlpha = baseAlpha;
     ctx.strokeStyle = sw.color;
     ctx.lineWidth = 2.4 * (1 - progress * 0.5);
@@ -1558,12 +1608,11 @@ export function renderArchitectureCanvas(
       ctx.arc(sw.x, sw.y, Math.max(6, r * 0.64), 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.restore();
   }
 
-  // 7. Sparks with crisp specular highlight
-  for (const sp of sparks) {
-    ctx.save();
+  // 7. Sparks with crisp specular highlight (zero ctx.save/restore)
+  for (let i = 0; i < sparks.length; i++) {
+    const sp = sparks[i];
     ctx.globalAlpha = Math.max(0, sp.life / Math.max(0.01, sp.maxLife));
     ctx.fillStyle = sp.color;
     ctx.beginPath();
@@ -1573,23 +1622,24 @@ export function renderArchitectureCanvas(
     ctx.beginPath();
     ctx.arc(sp.x, sp.y, sp.size * 0.42, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
 
-  // 8. Floating Telemetry Text FX
-  for (const fx of fxs) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, fx.life / Math.max(0.1, fx.maxLife * 0.45));
+  // 8. Floating Telemetry Text FX (zero ctx.save/restore)
+  if (fxs.length > 0) {
     ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(7, 14, 26, 0.94)';
-    ctx.strokeText(fx.text, fx.x, fx.y);
-    ctx.fillStyle = fx.color;
-    ctx.fillText(fx.text, fx.x, fx.y);
-    ctx.restore();
+    for (let i = 0; i < fxs.length; i++) {
+      const fx = fxs[i];
+      ctx.globalAlpha = Math.min(1, fx.life / Math.max(0.1, fx.maxLife * 0.45));
+      ctx.strokeText(fx.text, fx.x, fx.y);
+      ctx.fillStyle = fx.color;
+      ctx.fillText(fx.text, fx.x, fx.y);
+    }
   }
+  ctx.globalAlpha = 1;
 
   // 9. Active Production Incident Alert Strip
   if (simStage === 'SIMULATING' && activeIncident) {

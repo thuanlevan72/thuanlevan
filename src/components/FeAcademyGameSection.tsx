@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowDown,
@@ -47,6 +47,13 @@ import {
   TreeDefenseShieldId,
   type LayoutCoord,
 } from '../utils/feAcademyEngine.ts';
+import {
+  createLaserBurst,
+  drawLaserBurst,
+  stepLaserBurst,
+  type LaserBurstState,
+  type LaserTargetPoint,
+} from '../utils/techGameFx.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 
 interface FeAcademyGameSectionProps {
@@ -77,6 +84,31 @@ function saveBestXp(xp: number): void {
   }
 }
 
+const MissionTimerDisplay = memo(function MissionTimerDisplay({
+  active,
+  resetKey,
+}: {
+  active: boolean;
+  resetKey: string;
+}) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    setSec(0);
+  }, [resetKey]);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => {
+      setSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return (
+    <div className="font-mono tabular-nums text-xs text-slate-300">
+      Thời gian: <strong className="text-white">{sec}s</strong>
+    </div>
+  );
+});
+
 export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProps) {
   const [phase, setPhase] = useState<AcademyPhase>(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1') {
@@ -96,7 +128,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
   const [muted, setMuted] = useState<boolean>(false);
   const [showBeginnerGuide, setShowBeginnerGuide] = useState<boolean>(true);
 
-  const [missionElapsedSec, setMissionElapsedSec] = useState<number>(0);
+  const missionStartTsRef = useRef<number>(typeof performance !== 'undefined' ? performance.now() : 0);
   const [missionBanner, setMissionBanner] = useState<{
     tone: 'neutral' | 'success' | 'error';
     text: string;
@@ -104,11 +136,15 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
   } | null>(null);
   const [stageCleared, setStageCleared] = useState<boolean>(false);
 
-  // Station 1: DOM Sniper state
+  // Station 1: DOM Sniper state & pooled laser RAF loop
   const [sniperInput, setSniperInput] = useState<string>('');
   const [sniperDestroyedIds, setSniperDestroyedIds] = useState<string[]>([]);
   const sniperArenaRef = useRef<HTMLDivElement | null>(null);
   const laserCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const laserRafRef = useRef<number>(0);
+  const laserBurstRef = useRef<LaserBurstState | null>(null);
+  const treeFlashTimerRef = useRef<number | null>(null);
+  const heistMeasureTimerRef = useRef<number | null>(null);
 
   // Station 2: Layout Heist state
   const [heistCssInput, setHeistCssInput] = useState<string>('');
@@ -188,6 +224,14 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
     });
   }, [playTone]);
 
+  useEffect(() => {
+    return () => {
+      if (laserRafRef.current) window.cancelAnimationFrame(laserRafRef.current);
+      if (treeFlashTimerRef.current !== null) window.clearTimeout(treeFlashTimerRef.current);
+      if (heistMeasureTimerRef.current !== null) window.clearTimeout(heistMeasureTimerRef.current);
+    };
+  }, []);
+
   // ---------------------------------------------------------------------------
   // Reset per-station / level local workspace
   // ---------------------------------------------------------------------------
@@ -195,7 +239,17 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
     (station: FeStationId, idx: number) => {
       setStageCleared(false);
       setMissionBanner(null);
-      setMissionElapsedSec(0);
+      missionStartTsRef.current = typeof performance !== 'undefined' ? performance.now() : 0;
+
+      if (laserRafRef.current) {
+        window.cancelAnimationFrame(laserRafRef.current);
+        laserRafRef.current = 0;
+      }
+      laserBurstRef.current = null;
+      if (heistMeasureTimerRef.current !== null) {
+        window.clearTimeout(heistMeasureTimerRef.current);
+        heistMeasureTimerRef.current = null;
+      }
 
       if (station === 'dom_sniper') {
         setSniperInput('');
@@ -265,7 +319,11 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
   const grantMissionClear = useCallback(
     (baseXp: number, timeLimit: number, takeaway: string) => {
       if (stageCleared) return;
-      const ratio = Math.max(0.1, 1 - missionElapsedSec / Math.max(1, timeLimit));
+      const elapsedSec =
+        typeof performance !== 'undefined'
+          ? Math.max(0, (performance.now() - missionStartTsRef.current) / 1000)
+          : 0;
+      const ratio = Math.max(0.1, 1 - elapsedSec / Math.max(1, timeLimit));
       const earned = calculateMissionScore(baseXp, streak, ratio, true, assistMode);
       const nextXp = xp + earned;
       const key = `${activeStation}:${levelIdx}`;
@@ -284,7 +342,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
       });
       playWinFanfare();
     },
-    [activeStation, assistMode, bestXp, levelIdx, missionElapsedSec, playWinFanfare, stageCleared, streak, xp]
+    [activeStation, assistMode, bestXp, levelIdx, playWinFanfare, stageCleared, streak, xp]
   );
 
   const applyMistake = useCallback(
@@ -332,21 +390,18 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, startFreshRun]);
 
-  // Mission elapsed ticker + Event Loop Main Thread drift
+  // Event Loop Main Thread drift (only ticks React when Event Loop station is active)
   useEffect(() => {
-    if (phase !== 'playing' || stageCleared) return;
+    if (phase !== 'playing' || stageCleared || activeStation !== 'event_loop') return;
     const timer = window.setInterval(() => {
-      setMissionElapsedSec((s) => s + 1);
-      if (activeStation === 'event_loop') {
-        setMainThreadBlockedPct((prev) => {
-          const next = Math.min(100, prev + 2.2);
-          if (next >= 100) {
-            applyMistake('Main Thread Blocked 100% gây treo tab! Thử lại nhịp Event Loop.');
-            return 12;
-          }
-          return Number(next.toFixed(1));
-        });
-      }
+      setMainThreadBlockedPct((prev) => {
+        const next = Math.min(100, prev + 2.2);
+        if (next >= 100) {
+          applyMistake('Main Thread Blocked 100% gây treo tab! Thử lại nhịp Event Loop.');
+          return 12;
+        }
+        return Number(next.toFixed(1));
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [activeStation, applyMistake, phase, stageCleared]);
@@ -420,49 +475,57 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
 
     const result = evaluateSniperShot(activeSniperMission, sniperInput, matchedIds);
 
-    // Draw dual-core glowing laser beams + shockwave rings to every matched element
+    // Build zero-shadowBlur pooled plasma burst & auto-stopping 60fps animation
     const originX = canvas.width / 2;
     const originY = canvas.height - 6;
+    const targets: LaserTargetPoint[] = [];
 
     matchedEls.forEach((el) => {
       const id = el.getAttribute('data-dom-id');
       if (!id) return;
       const b = el.getBoundingClientRect();
-      const tx = b.left - rect.left + b.width / 2;
-      const ty = b.top - rect.top + b.height / 2;
-      const isHostage = result.hitHostageIds.includes(id);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      ctx.lineTo(tx, ty);
-      ctx.strokeStyle = isHostage ? '#FB7185' : '#34D399';
-      ctx.lineWidth = 4.5;
-      ctx.shadowColor = isHostage ? '#F43F5E' : '#10B981';
-      ctx.shadowBlur = 16;
-      ctx.stroke();
-
-      // White inner plasma beam
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      ctx.lineTo(tx, ty);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.4;
-      ctx.shadowBlur = 0;
-      ctx.stroke();
-
-      // Impact ring
-      ctx.beginPath();
-      ctx.arc(tx, ty, 15, 0, Math.PI * 2);
-      ctx.strokeStyle = isHostage ? '#FDA4AF' : '#A7F3D0';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.restore();
+      targets.push({
+        tx: b.left - rect.left + b.width / 2,
+        ty: b.top - rect.top + b.height / 2,
+        isHostage: result.hitHostageIds.includes(id),
+      });
     });
 
-    window.setTimeout(() => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }, 750);
+    if (laserRafRef.current) {
+      window.cancelAnimationFrame(laserRafRef.current);
+      laserRafRef.current = 0;
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const burst = createLaserBurst(originX, originY, targets, 0.56);
+    laserBurstRef.current = burst;
+
+    if (burst.active) {
+      let lastTs = performance.now();
+      const stepFrame = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        const currentBurst = laserBurstRef.current;
+        if (!currentBurst) {
+          laserRafRef.current = 0;
+          return;
+        }
+        const stillActive = stepLaserBurst(currentBurst, dt);
+        drawLaserBurst(ctx, currentBurst, reducedMotion);
+        if (stillActive) {
+          laserRafRef.current = window.requestAnimationFrame(stepFrame);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          laserBurstRef.current = null;
+          laserRafRef.current = 0;
+        }
+      };
+      drawLaserBurst(ctx, burst, reducedMotion);
+      laserRafRef.current = window.requestAnimationFrame(stepFrame);
+    }
 
     if (result.won) {
       setSniperDestroyedIds(result.hitEnemyIds);
@@ -503,7 +566,11 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
       playTone(540, 0.06, 'sine', 0.05);
 
       // Update live slot alignment feedback after transition settles
-      window.setTimeout(() => {
+      if (heistMeasureTimerRef.current !== null) {
+        window.clearTimeout(heistMeasureTimerRef.current);
+      }
+      heistMeasureTimerRef.current = window.setTimeout(() => {
+        heistMeasureTimerRef.current = null;
         if (!heistFloorRef.current || !heistContainerRef.current) return;
         const floorRect = heistFloorRef.current.getBoundingClientRect();
         if (floorRect.width <= 0 || floorRect.height <= 0) return;
@@ -536,7 +603,11 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
     playTone(540, 0.08, 'sine', 0.07);
 
     // Measure actual agent positions after CSS transition settles (430ms)
-    window.setTimeout(() => {
+    if (heistMeasureTimerRef.current !== null) {
+      window.clearTimeout(heistMeasureTimerRef.current);
+    }
+    heistMeasureTimerRef.current = window.setTimeout(() => {
+      heistMeasureTimerRef.current = null;
       if (!heistFloorRef.current || !heistContainerRef.current) return;
       const floorRect = heistFloorRef.current.getBoundingClientRect();
       if (floorRect.width <= 0 || floorRect.height <= 0) return;
@@ -685,7 +756,13 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
         return next;
       });
       setFlashingNodeIds(sim.renderedNodeIds);
-      window.setTimeout(() => setFlashingNodeIds([]), 220);
+      if (treeFlashTimerRef.current !== null) {
+        window.clearTimeout(treeFlashTimerRef.current);
+      }
+      treeFlashTimerRef.current = window.setTimeout(() => {
+        setFlashingNodeIds([]);
+        treeFlashTimerRef.current = null;
+      }, 220);
 
       setTreeFps(sim.resultingFps);
       setCpuHeat((h) => Math.max(32, Math.min(100, Number((h + sim.cpuHeatDelta).toFixed(1)))));
@@ -934,8 +1011,39 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
 
       {/* GAME OVER / READY BRIEFING BANNER OR ACTIVE STATION PLAYFIELD */}
       {phase === 'ready' ? (
-        <div className="rounded-xl border border-slate-700 bg-[#10192A] p-5 sm:p-6 mobile-ls:p-3 flex flex-col md:flex-row mobile-ls:flex-row md:items-center mobile-ls:items-center justify-between gap-4 mobile-ls:gap-3">
-          <div className="space-y-2 max-w-2xl">
+        <div className="rounded-xl border border-slate-700 bg-gradient-to-br from-[#0F182A] via-[#0B1220] to-[#08121E] p-5 sm:p-6 mobile-ls:p-3 flex flex-col md:flex-row mobile-ls:flex-row md:items-center mobile-ls:items-center justify-between gap-4 mobile-ls:gap-3">
+          <div className="space-y-2.5 max-w-2xl">
+            {/* Compact 5-Station Animated Signal Schematic */}
+            <svg viewBox="0 0 420 26" className="w-full max-w-md h-6 block" aria-hidden="true">
+              <path id="feReadyBus" d="M 22 13 L 398 13" fill="none" stroke="#1E293B" strokeWidth="1.6" strokeDasharray="4 4" />
+              {[
+                { cx: 22, c: '#F43F5E', t: 'DOM' },
+                { cx: 116, c: '#38BDF8', t: 'CSS' },
+                { cx: 210, c: '#34D399', t: 'LOOP' },
+                { cx: 304, c: '#FBBF24', t: 'BUG' },
+                { cx: 398, c: '#A78BFA', t: '60FPS' },
+              ].map((s) => (
+                <g key={s.t}>
+                  <circle cx={s.cx} cy={13} r={8.5} fill="#070C16" stroke={s.c} strokeWidth="1.4" />
+                  <text
+                    x={s.cx}
+                    y={15.5}
+                    textAnchor="middle"
+                    fill={s.c}
+                    fontSize="5.8"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    fontWeight="700"
+                  >
+                    {s.t}
+                  </text>
+                </g>
+              ))}
+              <circle r="2.8" fill="#34D399">
+                <animateMotion dur="3.1s" repeatCount="indefinite">
+                  <mpath href="#feReadyBus" />
+                </animateMotion>
+              </circle>
+            </svg>
             <h2 className="text-base sm:text-lg font-bold text-white">
               Học Làm Web Qua 5 Trò Chơi Trực Quan — Không Cần Biết Code Trước!
             </h2>
@@ -951,7 +1059,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
             type="button"
             data-start="true"
             onClick={startFreshRun}
-            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm whitespace-nowrap shrink-0 cursor-pointer shadow-[0_8px_24px_-8px_rgba(52,211,153,0.65)]"
           >
             Vào Học & Chơi Ngay
           </button>
@@ -1000,9 +1108,10 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{showBeginnerGuide ? 'Thu gọn giải thích dễ hiểu' : 'Xem giải thích cho người mới'}</span>
                 </button>
-                <div className="font-mono tabular-nums text-xs text-slate-300">
-                  Thời gian: <strong className="text-white">{missionElapsedSec}s</strong>
-                </div>
+                <MissionTimerDisplay
+                  active={phase === 'playing' && !stageCleared}
+                  resetKey={`${activeStation}:${levelIdx}:${phase}`}
+                />
               </div>
             </div>
 
@@ -1204,6 +1313,13 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-20 w-full h-full"
                 />
+                {/* Cybernetic Laser Turret Emitter at Bottom Center */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center"
+                >
+                  <span className="w-7 h-1.5 rounded-t bg-emerald-400/80 border-x border-t border-emerald-200/70" />
+                </div>
                 <div ref={sniperArenaRef} className="relative z-10 space-y-3">
                   {/* Structured DOM Tree Crowd matching Mission 1, 2, or 3 */}
                   {activeSniperMission.id === 'sniper-1' && (
@@ -1642,7 +1758,9 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                       </span>
                     </div>
                   )}
-                  <span className="text-emerald-300">Đưa A, B, C vào đúng ô ◆</span>
+                  <span className="text-emerald-300 font-semibold tabular-nums">
+                    Đưa A, B, C vào đúng ô ◆ ({heistMatchedSlotsCount}/{activeHeistLevel.agents.length} khớp)
+                  </span>
                 </div>
 
                 <div
@@ -1938,14 +2056,23 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                     </span>
                   </div>
 
-                  {/* Resizable Live Sandbox */}
+                  {/* Resizable Live Sandbox with DevTools Browser Chrome Bezel */}
                   <div className="w-full overflow-x-auto flex justify-center py-2 bg-[#090E19] rounded-lg border border-slate-800">
                     <div
                       ref={miniPreviewRef}
                       data-testid="devtools-preview-frame"
                       style={{ width: `${previewWidthPx}px` }}
-                      className="max-w-full rounded-lg border border-slate-600 bg-slate-900 p-3 text-slate-100 transition-all duration-150 overflow-hidden"
+                      className="max-w-full rounded-lg border border-slate-600 bg-slate-900 text-slate-100 transition-[width] duration-150 overflow-hidden shadow-lg"
                     >
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-slate-950 border-b border-slate-700/80 text-[10px] font-mono text-slate-400">
+                        <span className="flex items-center gap-1" aria-hidden="true">
+                          <span className="w-2 h-2 rounded-full bg-rose-500/80" />
+                          <span className="w-2 h-2 rounded-full bg-amber-400/80" />
+                          <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
+                        </span>
+                        <span className="truncate">localhost:3000 · {previewWidthPx}px</span>
+                      </div>
+                      <div className="p-3">
                       {activeBugLevel.id === 'bug-1' && (
                         <div className="space-y-3">
                           <div className="text-xs font-bold text-white flex items-center justify-between">
@@ -2036,6 +2163,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                           </div>
                         </div>
                       )}
+                      </div>
                     </div>
                   </div>
 
@@ -2231,8 +2359,15 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                         shieldLabel={activeShields.includes('split_state') ? 'State Split ✓' : undefined}
                       />
                     </div>
-                    <div aria-hidden="true" className="h-4 w-px bg-slate-700" />
-                    <div aria-hidden="true" className="hidden sm:block w-2/3 h-px bg-slate-700" />
+                    {/* Optical SVG Signal Harness connecting Root -> Children */}
+                    <svg viewBox="0 0 360 22" className="hidden sm:block w-2/3 h-5" aria-hidden="true">
+                      <line x1="180" y1="0" x2="180" y2="10" stroke={activeShields.includes('split_state') ? '#34D399' : '#475569'} strokeWidth="2" />
+                      <line x1="60" y1="10" x2="300" y2="10" stroke={activeShields.includes('split_state') ? '#34D399' : '#475569'} strokeWidth="2" />
+                      <line x1="60" y1="10" x2="60" y2="22" stroke="#38BDF8" strokeWidth="2" />
+                      <line x1="180" y1="10" x2="180" y2="22" stroke={activeShields.includes('split_state') ? '#34D399' : '#F43F5E'} strokeWidth="2" />
+                      <line x1="300" y1="10" x2="300" y2="22" stroke={activeShields.includes('split_state') ? '#34D399' : '#F43F5E'} strokeWidth="2" />
+                    </svg>
+                    <div aria-hidden="true" className="sm:hidden h-4 w-px bg-slate-700" />
                   </div>
 
                   {/* Level 2 Children */}
@@ -2296,7 +2431,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
   );
 }
 
-function TreeNodeCard({
+const TreeNodeCard = memo(function TreeNodeCard({
   label,
   renders,
   flashing,
@@ -2309,7 +2444,7 @@ function TreeNodeCard({
 }) {
   return (
     <div
-      className={`rounded-xl border p-3 font-mono transition-colors duration-150 ${
+      className={`relative overflow-hidden rounded-xl border p-3 font-mono transition-colors duration-150 ${
         flashing
           ? 'border-rose-400 bg-rose-950/60 ring-2 ring-rose-500/60'
           : shieldLabel
@@ -2317,7 +2452,13 @@ function TreeNodeCard({
             : 'border-slate-700 bg-[#0D1422]'
       }`}
     >
-      <div className="text-xs font-bold text-white truncate">{label}</div>
+      <span
+        aria-hidden="true"
+        className={`absolute left-0 top-0 right-0 h-[2.5px] ${
+          flashing ? 'bg-rose-400' : shieldLabel ? 'bg-emerald-400' : 'bg-slate-600'
+        }`}
+      />
+      <div className="text-xs font-bold text-white truncate pt-0.5">{label}</div>
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
         <span className={flashing ? 'text-rose-300 font-bold' : 'text-slate-400'}>
           số lần vẽ: {renders}
@@ -2326,4 +2467,4 @@ function TreeNodeCard({
       </div>
     </div>
   );
-}
+});
