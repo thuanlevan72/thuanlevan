@@ -27,6 +27,7 @@ export interface VirtualFile {
   dir: string;
   permissions: string;
   owner: string;
+  group?: string;
   size: string;
   hidden?: boolean;
   executable?: boolean;
@@ -36,6 +37,12 @@ export interface VirtualFile {
   content: string;
   execOutput?: string;
   highlightCode?: string;
+  archiveEntries?: {
+    name: string;
+    content: string;
+    permissions?: string;
+    size?: string;
+  }[];
 }
 
 export interface VirtualProcess {
@@ -109,15 +116,18 @@ export interface UbuntuCodexEntry {
 export const UBUNTU_CODEX: readonly UbuntuCodexEntry[] = [
   { key: 'ls', domainId: 1, cmd: 'ls -la', title: 'Liệt kê tệp & tệp ẩn', desc: 'Hiển thị tệp ẩn (.) và thư mục con kèm phân quyền Unix.' },
   { key: 'cd', domainId: 1, cmd: 'cd / pwd', title: 'Điều hướng thư mục', desc: 'Di chuyển theo cấu trúc cây thư mục thực và xác định vị trí.' },
+  { key: 'mkdir', domainId: 1, cmd: 'mkdir / touch / cp / mv', title: 'Tạo & Sắp xếp tệp', desc: 'Tạo thư mục (-p), tệp rỗng, sao chép (cp) và đổi tên/di chuyển (mv).' },
   { key: 'cat', domainId: 1, cmd: 'cat / tail', title: 'Đọc & soi đuôi log', desc: 'Đọc nhanh nội dung hoặc N dòng cuối cùng mới nhất của syslog.' },
   { key: 'grep', domainId: 1, cmd: 'grep <từ>', title: 'Lọc log cực nhanh', desc: 'Tìm chính xác dòng lỗi giữa hàng nghìn dòng log production.' },
   { key: 'find', domainId: 1, cmd: 'find / -name', title: 'Tìm tệp toàn hệ thống', desc: 'Quét đệ quy mọi thư mục để định vị file cấu hình hoặc key.' },
   { key: 'chmod', domainId: 2, cmd: 'chmod +x', title: 'Cấp quyền chạy script', desc: 'Bật cờ thực thi (x) cho Bash script trước khi chạy ./script.sh.' },
+  { key: 'nano', domainId: 2, cmd: 'nano / echo >', title: 'Sửa tệp & Ghi file (>/>>)', desc: 'Mở trình soạn thảo nano trong terminal hoặc ghi/nối dòng cấu hình.' },
   { key: 'pipe', domainId: 2, cmd: 'cmd1 | cmd2 | wc -l', title: 'Ống dẫn Unix Pipe đa tầng', desc: 'Nối nhiều lệnh liên tiếp (grep | wc -l, echo | base64 -d).' },
   { key: 'env', domainId: 2, cmd: 'env / export', title: 'Biến môi trường Shell', desc: 'Kiểm tra biến env rò rỉ hoặc đặt export cấu hình runtime.' },
   { key: 'ps', domainId: 3, cmd: 'ps aux', title: 'Giám sát tiến trình', desc: 'Soi PID, User, %CPU để phát hiện tiến trình treo hoặc chiếm CPU.' },
   { key: 'kill', domainId: 3, cmd: 'kill -9 PID', title: 'Ngắt tiến trình treo', desc: 'Gửi tín hiệu SIGKILL chấm dứt ngay tiến trình gây nghẽn.' },
   { key: 'df', domainId: 3, cmd: 'df -h / du -sh / rm', title: 'Dung lượng đĩa & Dọn rác', desc: 'Kiểm tra phân vùng đầy 99%, đo kích thước file (du -sh) và xóa.' },
+  { key: 'apt', domainId: 3, cmd: 'apt update / tar -xzvf', title: 'Cài gói APT & Giải nén', desc: 'Cập nhật kho gói Ubuntu, cài công cụ và giải nén release .tar.gz.' },
   { key: 'systemctl', domainId: 3, cmd: 'systemctl / crontab', title: 'Systemd & Lịch Cron', desc: 'Kiểm tra service systemd bị kẹt, đọc crontab và khởi động lại.' },
   { key: 'ss', domainId: 4, cmd: 'ss -tulpn', title: 'Quét cổng Socket mạng', desc: 'Liệt kê socket TCP/UDP đang lắng nghe trên server.' },
   { key: 'ip', domainId: 4, cmd: 'ip a / ping', title: 'Card mạng & Ping', desc: 'Kiểm tra địa chỉ IP eth0 và độ trễ kết nối tới gateway.' },
@@ -126,6 +136,8 @@ export const UBUNTU_CODEX: readonly UbuntuCodexEntry[] = [
   { key: 'nginx', domainId: 6, cmd: 'nginx -t / reload', title: 'Kiểm thử Nginx & Reload', desc: 'Kiểm tra cú pháp app.conf trước khi reload không downtime.' },
   { key: 'curl', domainId: 6, cmd: 'curl -I / git / pm2', title: 'Healthcheck HTTP & PM2', desc: 'Xác minh HTTP 200 OK sau deploy git pull & pm2 restart.' },
   { key: 'ufw', domainId: 7, cmd: 'ufw status / deny / allow', title: 'Tường lửa UFW & SSH 600', desc: 'Chặn IP tấn công SSH brute-force bằng ufw deny và siết chmod 600.' },
+  { key: 'chown', domainId: 7, cmd: 'chown / usermod / id', title: 'Chủ sở hữu & Nhóm quyền', desc: 'Sửa chủ sở hữu thư mục (-R user:group) và thêm user vào nhóm docker.' },
+  { key: 'ssh', domainId: 7, cmd: 'ssh-keygen / scp', title: 'Khóa SSH & Truyền tệp', desc: 'Tạo cặp khóa Ed25519 và chép file cấu hình bảo mật qua scp.' },
   { key: 'base64', domainId: 7, cmd: 'base64 -d / auth.log', title: 'Giải mã & Truy vết SSH', desc: 'Giải mã payload Base64 và phân tích đăng nhập thất bại auth.log.' },
   { key: 'kubectl', domainId: 8, cmd: 'kubectl get/logs/scale', title: 'Điều phối Kubernetes', desc: 'Xử lý Pod CrashLoopBackOff, xem logs và scale replica.' },
   { key: 'terraform', domainId: 8, cmd: 'terraform apply', title: 'Infrastructure as Code', desc: 'Đồng bộ và khôi phục tài nguyên Cloud an toàn với Terraform.' },
@@ -146,6 +158,10 @@ export interface LinuxMissionDefinition {
   initialCwd: string;
   targetToken: string;
   requireTokenVerify: boolean;
+  initialDirectories?: string[];
+  initialPackages?: string[];
+  initialUserGroups?: string[];
+  validateNginxConfigPath?: string;
   requireTargetDir?: string;
   requireExecFile?: string;
   requireServiceRestart?: string;
@@ -159,6 +175,15 @@ export interface LinuxMissionDefinition {
   requireChmod600?: string;
   requireK8sScale?: boolean;
   requireTerraformApply?: boolean;
+  requireAptPackages?: string[];
+  requireDirectories?: string[];
+  requireExtractedPaths?: string[];
+  requireOwnership?: { path: string; owner: string; group?: string };
+  requireUserGroup?: string;
+  requireFileEdits?: { path: string; mustContain: string[]; mustNotContain?: string[]; label: string };
+  requireSshKeygen?: boolean;
+  requireScpTransferred?: boolean;
+  requireJournalctlInspect?: string;
   envVars?: Record<string, string>;
   crontabLines?: string[];
   diskUsagePct?: number;
@@ -193,6 +218,10 @@ export interface MissionRuntimeState {
   mistakesCount: number;
   learnedCommands: string[];
   commandHistory: string[];
+  directories: string[];
+  installedPackages: string[];
+  aptUpdated: boolean;
+  userGroups: string[];
   files: VirtualFile[];
   processes: VirtualProcess[];
   ports: VirtualPort[];
@@ -215,6 +244,9 @@ export interface MissionRuntimeState {
   pm2Restarted: boolean;
   ufwHardened: boolean;
   sshKeyHardened: boolean;
+  sshKeyGenerated: boolean;
+  scpTransferred: boolean;
+  journalInspected: boolean;
   k8sScaled: boolean;
   terraformApplied: boolean;
   crackedToken: boolean;
@@ -232,11 +264,17 @@ export interface MissionObjectivesStatus {
 }
 
 const MAN_PAGES: Record<string, string> = {
-  ls: 'ls [-la] [dir] — Liệt kê tệp và thư mục. Cờ -l hiện chi tiết quyền/kích thước, -a hiện tệp ẩn (.) như .env.',
+  ls: 'ls [-la] [dir] — Liệt kê tệp và thư mục. Cờ -l hiện chi tiết quyền/chủ sở hữu, -a hiện tệp ẩn (.) như .env.',
   cd: 'cd <dir> — Di chuyển tới thư mục đích (hỗ trợ .., ~, đường dẫn tuyệt đối hoặc tương đối).',
   pwd: 'pwd — In ra đường dẫn thư mục hiện tại bạn đang đứng.',
+  mkdir: 'mkdir [-p] <dir> — Tạo thư mục mới. Cờ -p tự tạo cả thư mục cha nếu chưa tồn tại.',
+  touch: 'touch <file> — Tạo một tệp văn bản rỗng mới trong thư mục hiện tại.',
+  cp: 'cp [-r] <nguồn> <đích> — Sao chép tệp hoặc thư mục sang vị trí/tên mới (dùng -r cho thư mục).',
+  mv: 'mv <nguồn> <đích> — Di chuyển tệp sang thư mục khác hoặc đổi tên tệp.',
+  nano: 'nano <file> — Mở trình soạn thảo văn bản trực tiếp trong terminal để sửa file cấu hình (.conf, .env).',
+  vi: 'vi <file> / nano <file> — Mở trình soạn thảo tệp cấu hình.',
   whoami: 'whoami — Hiển thị tên tài khoản người dùng đang đăng nhập (ví dụ: ubuntu).',
-  id: 'id — Xem UID, GID và các nhóm quyền (như sudo, docker) của tài khoản hiện tại.',
+  id: 'id — Xem UID, GID và các nhóm quyền (như sudo, docker, www-data) của tài khoản hiện tại.',
   uname: 'uname -a — Xem phiên bản nhân Linux Kernel và kiến trúc CPU của máy chủ.',
   free: 'free -h — Kiểm tra dung lượng RAM đang dùng và còn trống (đơn vị dễ đọc GB/MB).',
   uptime: 'uptime — Xem máy chủ đã chạy liên tục bao lâu và mức tải trung bình (load average).',
@@ -248,12 +286,22 @@ const MAN_PAGES: Record<string, string> = {
   grep: 'grep <từ_khóa> [file] — Lọc các dòng có chứa từ khóa (hoặc dùng sau dấu pipe |).',
   find: 'find <thư_mục> -name <mẫu> — Tìm file đệ quy trên toàn hệ thống theo tên (vd: find / -name *.log).',
   chmod: 'chmod +x <script> | chmod 600 <key> — Cấp quyền chạy script (+x) hoặc siết quyền riêng tư SSH key (600).',
+  chown: 'chown [-R] <user>[:group] <path> — Đổi chủ sở hữu và nhóm quyền tệp/thư mục (-R áp dụng đệ quy bên trong).',
+  usermod: 'sudo usermod -aG <nhóm> <user> — Thêm người dùng vào nhóm quyền (vd: docker, www-data) mà không mất nhóm cũ.',
+  apt: 'sudo apt update && sudo apt install <gói> — Cập nhật danh mục gói phần mềm Ubuntu rồi cài đặt gói mới.',
+  dpkg: 'dpkg -l — Liệt kê các gói phần mềm .deb đã cài trên hệ thống.',
+  tar: 'tar -xzvf <file.tar.gz> [-C <thư_mục>] — Giải nén gói lưu trữ .tar.gz vào thư mục đích.',
+  unzip: 'unzip <file.zip> [-d <thư_mục>] — Giải nén tệp nén định dạng .zip.',
+  'ssh-keygen': 'ssh-keygen -t ed25519 — Tạo cặp khóa SSH công khai/riêng tư trong ~/.ssh/.',
+  scp: 'scp <tệp_nguồn> <user@host:đường_dẫn> — Truyền tệp an toàn qua giao thức SSH sang máy chủ khác.',
+  ssh: 'ssh <user@host> — Kết nối điều khiển máy chủ Ubuntu từ xa qua SSH.',
   ps: 'ps aux — Liệt kê toàn bộ tiến trình đang chạy kèm PID, User và %CPU/%RAM.',
   kill: 'kill -9 <PID> — Gửi tín hiệu SIGKILL buộc dừng tiến trình đang bị treo hoặc ngốn CPU.',
   df: 'df -h — Kiểm tra dung lượng trống/đầy của các phân vùng ổ đĩa (h = human-readable).',
   du: 'du -sh [path] — Đo dung lượng thực tế của tệp/thư mục để tìm file rác gây đầy đĩa.',
-  rm: 'rm <file> — Xóa tệp rác không cần thiết để giải phóng dung lượng đĩa.',
+  rm: 'rm <file> — Xóa tệp rác hoặc tệp tạm không cần thiết để giải phóng dung lượng đĩa.',
   systemctl: 'systemctl <status|restart|reload> <service> — Kiểm tra và quản lý dịch vụ chạy nền systemd.',
+  journalctl: 'journalctl -u <service> — Đọc nhật ký chi tiết của dịch vụ systemd (web-api, nginx...).',
   service: 'service <name> <status|restart> — Quản lý dịch vụ hệ thống (tương đương systemctl trên Ubuntu).',
   crontab: 'crontab -l — Liệt kê các lịch tác vụ chạy ngầm định kỳ (cronjob).',
   ss: 'ss -tulpn — Liệt kê cổng TCP/UDP đang mở lắng nghe và tiến trình sử dụng cổng đó.',
@@ -1536,6 +1584,380 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       'link 9000',
     ],
   },
+
+  // === 9. THỰC TẾ ĐI LÀM: APT, TAR, CHOWN, NANO, SSH-KEYGEN, SCP ===
+  {
+    id: 17,
+    domainId: 3,
+    codeName: 'INC-17-APT-TAR',
+    title: 'Bài 17 · Cài Gói Phần Mềm & Giải Nén Mã Nguồn',
+    subtitle: 'Ubuntu Package & Archive: apt update, apt install, mkdir -p & tar -xzvf',
+    briefing:
+      'Bạn vừa nhận một VPS Ubuntu mới để triển khai bản release! Hãy cập nhật danh sách gói "sudo apt update", cài công cụ "sudo apt install jq", tạo thư mục "/var/www/app" bằng "mkdir -p /var/www/app" rồi giải nén "release-v2.tar.gz" vào thư mục đó.',
+    workContext:
+      'Khi nhận server mới hoặc deploy bản build đóng gói (.tar.gz), 90% kỹ sư Ubuntu bắt đầu với apt update -> apt install -> mkdir -p -> tar -xzvf.',
+    beginnerSteps: [
+      '1. Chạy "sudo apt update" để đồng bộ danh sách gói mới nhất từ máy chủ Ubuntu.',
+      '2. Cài công cụ "sudo apt install jq" và tạo thư mục đích "mkdir -p /var/www/app".',
+      '3. Giải nén gói phát hành bằng "tar -xzvf release-v2.tar.gz -C /var/www/app" rồi kiểm tra với "ls -la /var/www/app".',
+    ],
+    ubuntuTopic: 'Cài đặt gói phần mềm (apt) & giải nén lưu trữ (.tar.gz)',
+    productionLesson:
+      'Trên Ubuntu mới tinh, "apt install" thường báo không tìm thấy gói nếu bạn quên chạy "sudo apt update" trước. Cờ "-C" trong lệnh tar giúp bung file thẳng vào đúng thư mục deploy mà không làm bừa bộn thư mục hiện tại.',
+    baseTracePerSec: 0.2,
+    initialCwd: '/home/ubuntu',
+    initialDirectories: ['/home/ubuntu', '/var', '/var/www'],
+    initialPackages: ['curl', 'openssh-client', 'nginx'],
+    targetToken: 'PKG_701J',
+    requireTokenVerify: false,
+    requireAptPackages: ['jq'],
+    requireDirectories: ['/var/www/app'],
+    requireExtractedPaths: ['/var/www/app/server.js'],
+    files: [
+      {
+        path: '/home/ubuntu/DEPLOY_NOTE.txt',
+        name: 'DEPLOY_NOTE.txt',
+        dir: '/home/ubuntu',
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '420B',
+        content: 'Hướng dẫn triển khai:\n1. Cập nhật apt và cài gói jq\n2. Tạo thư mục /var/www/app\n3. Giải nén release-v2.tar.gz vào /var/www/app',
+      },
+      {
+        path: '/home/ubuntu/release-v2.tar.gz',
+        name: 'release-v2.tar.gz',
+        dir: '/home/ubuntu',
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '14.2M',
+        highlightCode: 'PKG_701J',
+        content: '[Gói lưu trữ Gzipped TAR — Giải nén bằng: tar -xzvf release-v2.tar.gz -C /var/www/app]',
+        archiveEntries: [
+          {
+            name: 'server.js',
+            permissions: '-rw-r--r--',
+            size: '4.8K',
+            content: 'import http from "node:http";\n// Release v2.0.0 ready :: PKG_701J\nhttp.createServer((_, res) => res.end("OK")).listen(3000);',
+          },
+          {
+            name: 'package.json',
+            permissions: '-rw-r--r--',
+            size: '620B',
+            content: '{\n  "name": "prod-web-api",\n  "version": "2.0.0",\n  "main": "server.js"\n}',
+          },
+        ],
+      },
+    ],
+    processes: [],
+    ports: [],
+    bridges: [],
+    lessonTips: [
+      {
+        cmd: 'sudo apt update && sudo apt install jq',
+        syntax: 'sudo apt update && sudo apt install <tên_gói>',
+        meaning: 'Cập nhật chỉ mục kho gói phần mềm Ubuntu rồi cài đặt gói jq.',
+        whyUse: 'Đây là cặp lệnh tiêu chuẩn mỗi khi cài công cụ mới (nginx, docker, jq, htop) trên Ubuntu.',
+        parts: [
+          { token: 'apt update', explain: 'tải danh sách phiên bản gói mới nhất về máy' },
+          { token: 'apt install', explain: 'tải và cài đặt phần mềm chỉ định' },
+        ],
+      },
+      {
+        cmd: 'mkdir -p /var/www/app',
+        syntax: 'mkdir -p <đường_dẫn>',
+        meaning: 'Tạo thư mục triển khai /var/www/app.',
+        parts: [{ token: '-p', explain: 'tự tạo cả thư mục cha nếu chưa có và không báo lỗi nếu đã tồn tại' }],
+      },
+      {
+        cmd: 'tar -xzvf release-v2.tar.gz -C /var/www/app',
+        syntax: 'tar -xzvf <file.tar.gz> -C <thư_mục_đích>',
+        meaning: 'Giải nén toàn bộ mã nguồn vào đúng thư mục /var/www/app.',
+        parts: [
+          { token: '-xzvf', explain: 'x = giải nén (extract), z = gzip (.gz), v = hiện chi tiết, f = tên file' },
+          { token: '-C', explain: 'chọn thư mục đích sẽ bung file vào' },
+        ],
+      },
+    ],
+    quickCommands: [
+      'sudo apt update',
+      'sudo apt install jq',
+      'mkdir -p /var/www/app',
+      'tar -xzvf release-v2.tar.gz -C /var/www/app',
+      'ls -la /var/www/app',
+    ],
+  },
+  {
+    id: 18,
+    domainId: 7,
+    codeName: 'INC-18-CHOWN-GROUP',
+    title: 'Bài 18 · Sửa Lỗi Phân Quyền Ownership & Group',
+    subtitle: 'Linux Ownership: id, ls -la, chown -R & usermod -aG',
+    briefing:
+      'Web app bị lỗi "Permission denied" khi ghi ảnh vào /var/www/html/uploads vì thư mục thuộc về root, đồng thời tài khoản ubuntu chưa có quyền chạy Docker! Hãy kiểm tra "id", đổi chủ sở hữu bằng "sudo chown -R ubuntu:www-data /var/www/html/uploads" và thêm nhóm docker với "sudo usermod -aG docker ubuntu".',
+    workContext:
+      'Lỗi "Permission denied" sau khi copy file bằng sudo hoặc mới cài Docker là lỗi số 1 của người mới dùng Ubuntu Server.',
+    beginnerSteps: [
+      '1. Gõ "id" và "ls -la /var/www/html/uploads" để thấy file đang thuộc root:root và user chưa có nhóm docker.',
+      '2. Gõ "sudo chown -R ubuntu:www-data /var/www/html/uploads" để chuyển quyền sở hữu cho ubuntu & nhóm web www-data.',
+      '3. Gõ "sudo usermod -aG docker ubuntu" để thêm quyền chạy Docker cho tài khoản ubuntu.',
+    ],
+    ubuntuTopic: 'Đổi chủ sở hữu (chown -R) & phân nhóm quyền người dùng (usermod -aG)',
+    productionLesson:
+      'Luôn dùng cả hai cờ "-aG" (append Group) khi chạy "usermod". Nếu quên chữ "-a", lệnh sẽ XÓA sạch các nhóm cũ (như sudo) và khiến tài khoản mất quyền quản trị!',
+    baseTracePerSec: 0.2,
+    initialCwd: '/var/www/html',
+    initialDirectories: ['/var', '/var/www', '/var/www/html', '/var/www/html/uploads'],
+    initialUserGroups: ['ubuntu', 'sudo'],
+    targetToken: 'OWN_88D',
+    requireTokenVerify: false,
+    requireOwnership: { path: '/var/www/html/uploads/avatar.png', owner: 'ubuntu', group: 'www-data' },
+    requireUserGroup: 'docker',
+    files: [
+      {
+        path: '/var/www/html/uploads/avatar.png',
+        name: 'avatar.png',
+        dir: '/var/www/html/uploads',
+        permissions: '-rw-r--r--',
+        owner: 'root',
+        group: 'root',
+        size: '42.0K',
+        content: '[BINARY IMAGE FILE] Hiện thuộc root:root nên tiến trình web không thể ghi đè.',
+      },
+      {
+        path: '/var/log/app-perm.log',
+        name: 'app-perm.log',
+        dir: '/var/log',
+        permissions: '-rw-r-----',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '1.1K',
+        highlightCode: 'OWN_88D',
+        content: 'EACCES: permission denied, open "/var/www/html/uploads/avatar.png" (owner=root)\nPERMISSION_ERR: user ubuntu is not in group "docker" :: REF=[OWN_88D]',
+      },
+    ],
+    processes: [],
+    ports: [],
+    bridges: [],
+    lessonTips: [
+      {
+        cmd: 'id && ls -la /var/www/html/uploads',
+        syntax: 'id && ls -la <thư_mục>',
+        meaning: 'Kiểm tra các nhóm quyền hiện có của bạn và chủ sở hữu hiện tại của thư mục.',
+      },
+      {
+        cmd: 'sudo chown -R ubuntu:www-data /var/www/html/uploads',
+        syntax: 'sudo chown -R <user>:<group> <đường_dẫn>',
+        meaning: 'Đổi chủ sở hữu thư mục và mọi tệp bên trong sang ubuntu:www-data.',
+        parts: [
+          { token: '-R', explain: 'Recursive — áp dụng cho toàn bộ thư mục con và tệp bên trong' },
+          { token: 'ubuntu:www-data', explain: 'user sở hữu là ubuntu, nhóm sở hữu là www-data' },
+        ],
+      },
+      {
+        cmd: 'sudo usermod -aG docker ubuntu',
+        syntax: 'sudo usermod -aG <nhóm> <tài_khoản>',
+        meaning: 'Thêm tài khoản ubuntu vào nhóm docker mà vẫn giữ nguyên nhóm sudo cũ.',
+        parts: [{ token: '-aG', explain: 'a = append (thêm vào, không ghi đè), G = danh sách nhóm phụ' }],
+      },
+    ],
+    quickCommands: [
+      'id',
+      'ls -la /var/www/html/uploads',
+      'sudo chown -R ubuntu:www-data /var/www/html/uploads',
+      'sudo usermod -aG docker ubuntu',
+    ],
+  },
+  {
+    id: 19,
+    domainId: 6,
+    codeName: 'INC-19-NANO-NGINX',
+    title: 'Bài 19 · Tự Sửa Cấu Hình Nginx Bằng Trình Soạn Thảo Nano',
+    subtitle: 'Real Config Repair: nano app.conf, nginx -t, systemctl reload & curl',
+    briefing:
+      'File cấu hình /etc/nginx/sites-enabled/app.conf bị lỗi cú pháp và trỏ nhầm cổng upstream 9999 (khiến "nginx -t" báo lỗi và web trả 502)! Hãy mở file bằng "nano app.conf", sửa dòng proxy_pass thành "proxy_pass http://127.0.0.1:3000;" (nhớ dấu chấm phẩy ;), lưu lại, rồi chạy "nginx -t" và "systemctl reload nginx".',
+    workContext:
+      'Đi làm không bao giờ chỉ đọc log: 70% công việc là tự mở file cấu hình (.conf, .env, .yaml) bằng nano/vim để sửa đúng thông số rồi kiểm thử lại dịch vụ.',
+    beginnerSteps: [
+      '1. Thử chạy "nginx -t" để thấy dòng báo lỗi thiếu dấu ";" trong app.conf.',
+      '2. Gõ "nano app.conf" để mở trình soạn thảo ngay trên terminal, sửa "9999" thành "3000;" rồi bấm Lưu (Ctrl+O) & Thoát (Ctrl+X).',
+      '3. Chạy lại "nginx -t", sau đó "systemctl reload nginx" và kiểm tra "curl -I http://localhost" ra 200 OK.',
+    ],
+    ubuntuTopic: 'Chỉnh sửa file cấu hình bằng nano & kiểm tra cú pháp dịch vụ thực tế',
+    productionLesson:
+      'Trong Nginx, mỗi dòng chỉ thị bắt buộc kết thúc bằng dấu chấm phẩy ";". Luôn kiểm chứng lại bằng "nginx -t" trước khi "systemctl reload nginx" để không làm sập trang web đang chạy.',
+    baseTracePerSec: 0.18,
+    initialCwd: '/etc/nginx/sites-enabled',
+    initialDirectories: ['/etc', '/etc/nginx', '/etc/nginx/sites-enabled'],
+    validateNginxConfigPath: '/etc/nginx/sites-enabled/app.conf',
+    targetToken: 'CFG_3000',
+    requireTokenVerify: false,
+    requireFileEdits: {
+      path: '/etc/nginx/sites-enabled/app.conf',
+      mustContain: ['127.0.0.1:3000;'],
+      mustNotContain: ['9999'],
+      label: 'Mở nano app.conf và sửa proxy_pass thành http://127.0.0.1:3000;',
+    },
+    requireNginxValidate: true,
+    files: [
+      {
+        path: '/etc/nginx/sites-enabled/app.conf',
+        name: 'app.conf',
+        dir: '/etc/nginx/sites-enabled',
+        permissions: '-rw-r--r--',
+        owner: 'root',
+        group: 'root',
+        size: '268B',
+        highlightCode: 'CFG_3000',
+        content: [
+          'server {',
+          '    listen 80;',
+          '    server_name prod.example.com;',
+          '',
+          '    location / {',
+          '        proxy_pass http://127.0.0.1:9999',
+          '        proxy_set_header Host $host;',
+          '    }',
+          '}',
+        ].join('\n'),
+      },
+      {
+        path: '/etc/nginx/README_PORT.txt',
+        name: 'README_PORT.txt',
+        dir: '/etc/nginx/sites-enabled',
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '140B',
+        content: 'App Node.js thực tế đang lắng nghe tại 127.0.0.1:3000 (không phải 9999).',
+      },
+    ],
+    processes: [],
+    ports: [
+      { port: 80, proto: 'tcp', service: 'nginx-http', state: 'OPEN', bypassed: true, needsBypass: false, note: 'Cổng HTTP 80 đang mở' },
+    ],
+    bridges: [],
+    lessonTips: [
+      {
+        cmd: 'nginx -t',
+        syntax: 'nginx -t',
+        meaning: 'Kiểm tra cú pháp thực tế của app.conf để phát hiện dòng thiếu dấu ";".',
+      },
+      {
+        cmd: 'nano app.conf',
+        syntax: 'nano <tên_file>',
+        meaning: 'Mở trình soạn thảo văn bản để sửa "http://127.0.0.1:9999" thành "http://127.0.0.1:3000;".',
+        whyUse: 'nano rất trực quan cho người mới: gõ sửa trực tiếp, Ctrl+O để Lưu, Ctrl+X để Thoát.',
+      },
+      {
+        cmd: 'systemctl reload nginx && curl -I http://localhost',
+        syntax: 'systemctl reload nginx && curl -I http://localhost',
+        meaning: 'Nạp cấu hình mới và xác nhận HTTP/1.1 200 OK.',
+      },
+    ],
+    quickCommands: [
+      'nginx -t',
+      'nano app.conf',
+      'cat app.conf',
+      'systemctl reload nginx',
+      'curl -I http://localhost',
+    ],
+  },
+  {
+    id: 20,
+    domainId: 7,
+    codeName: 'INC-20-SSH-SCP-OPS',
+    title: 'Bài 20 · Tạo Khóa SSH, Siết Key & Truyền Tệp SCP',
+    subtitle: 'Remote Ops: ssh-keygen, chmod 600, scp & journalctl -u',
+    briefing:
+      'Bước cuối tốt nghiệp thực hành Ubuntu! Hãy tạo cặp khóa SSH mới "ssh-keygen -t ed25519", siết quyền file khóa riêng tư "chmod 600 ~/.ssh/bastion.pem", truyền tệp "scp deploy.env ubuntu@10.42.0.50:/srv/app/.env" rồi xem log dịch vụ bằng "journalctl -u web-api".',
+    workContext:
+      'Kỹ sư thực tế dùng ssh-keygen tạo khóa kết nối server không cần mật khẩu, bảo vệ khóa bằng chmod 600, truyền cấu hình bằng scp và soi lỗi dịch vụ qua journalctl.',
+    beginnerSteps: [
+      '1. Chạy "ssh-keygen -t ed25519" để tạo cặp khóa ~/.ssh/id_ed25519 & id_ed25519.pub.',
+      '2. Chạy "chmod 600 ~/.ssh/bastion.pem" (nếu bỏ qua bước này, scp sẽ từ chối khóa quá lỏng lẻo!).',
+      '3. Chạy "scp deploy.env ubuntu@10.42.0.50:/srv/app/.env" và "journalctl -u web-api" để hoàn tất toàn khóa.',
+    ],
+    ubuntuTopic: 'Quản lý khóa SSH (ssh-keygen, chmod 600), truyền tệp (scp) & log systemd (journalctl)',
+    productionLesson:
+      'OpenSSH từ chối sử dụng khóa riêng tư (.pem hoặc id_rsa) nếu người dùng khác trên cùng máy có thể đọc nó. Luôn đặt quyền "chmod 600" cho file khóa và dùng "journalctl -u <service>" khi cần xem log dịch vụ systemd.',
+    baseTracePerSec: 0.18,
+    initialCwd: '/home/ubuntu',
+    initialDirectories: ['/home/ubuntu', '/home/ubuntu/.ssh', '/srv', '/srv/app', '/var', '/var/log'],
+    targetToken: 'OPS_999Z',
+    requireTokenVerify: false,
+    requireSshKeygen: true,
+    requireChmod600: '/home/ubuntu/.ssh/bastion.pem',
+    requireScpTransferred: true,
+    requireJournalctlInspect: 'web-api',
+    files: [
+      {
+        path: '/home/ubuntu/deploy.env',
+        name: 'deploy.env',
+        dir: '/home/ubuntu',
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '190B',
+        content: 'PORT=3000\nNODE_ENV=production\nAPI_CLUSTER_TAG=OPS_999Z',
+      },
+      {
+        path: '/home/ubuntu/.ssh/bastion.pem',
+        name: 'bastion.pem',
+        dir: '/home/ubuntu/.ssh',
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '1.7K',
+        content: '-----BEGIN OPENSSH PRIVATE KEY-----\nCảnh báo: Quyền -rw-r--r-- quá lỏng! Chạy chmod 600 ~/.ssh/bastion.pem trước khi scp.',
+      },
+      {
+        path: '/var/log/web-api.log',
+        name: 'web-api.log',
+        dir: '/var/log',
+        permissions: '-rw-r-----',
+        owner: 'syslog',
+        group: 'adm',
+        size: '840B',
+        highlightCode: 'OPS_999Z',
+        content: '[systemd] Started web-api.service — Listening on :3000 · ENV loaded from /srv/app/.env [OPS_999Z]',
+      },
+    ],
+    processes: [],
+    ports: [],
+    bridges: [],
+    lessonTips: [
+      {
+        cmd: 'ssh-keygen -t ed25519',
+        syntax: 'ssh-keygen -t ed25519',
+        meaning: 'Tạo cặp khóa SSH hiện đại Ed25519 trong thư mục ~/.ssh/.',
+        parts: [{ token: '-t ed25519', explain: 'chọn thuật toán khóa Ed25519 nhanh và an toàn hơn RSA cũ' }],
+      },
+      {
+        cmd: 'chmod 600 ~/.ssh/bastion.pem',
+        syntax: 'chmod 600 ~/.ssh/bastion.pem',
+        meaning: 'Siết quyền đọc/ghi file khóa để OpenSSH cho phép sử dụng.',
+      },
+      {
+        cmd: 'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env',
+        syntax: 'scp <tệp_nguồn> <user@host:đích>',
+        meaning: 'Sao chép bảo mật file deploy.env lên máy chủ đích qua SSH.',
+      },
+      {
+        cmd: 'journalctl -u web-api',
+        syntax: 'journalctl -u <tên_service>',
+        meaning: 'Xem nhật ký systemd của dịch vụ web-api.',
+        parts: [{ token: '-u', explain: 'Unit — lọc log riêng cho service chỉ định' }],
+      },
+    ],
+    quickCommands: [
+      'ssh-keygen -t ed25519',
+      'chmod 600 ~/.ssh/bastion.pem',
+      'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env',
+      'journalctl -u web-api',
+    ],
+  },
 ];
 
 let logSeq = 1;
@@ -1566,7 +1988,8 @@ export function normalizeVfsPath(cwd: string, rawDest: string): string {
 
 export function getSubdirectoriesInCwd(
   files: readonly VirtualFile[],
-  dir: string
+  dir: string,
+  directories: readonly string[] = []
 ): string[] {
   const prefix = dir === '/' ? '/' : `${dir}/`;
   const subdirs = new Set<string>();
@@ -1578,11 +2001,18 @@ export function getSubdirectoriesInCwd(
       if (childName) subdirs.add(childName);
     }
   }
+  for (const d of directories) {
+    if (d !== dir && d.startsWith(prefix)) {
+      const rest = d.slice(prefix.length);
+      const childName = rest.split('/')[0];
+      if (childName) subdirs.add(childName);
+    }
+  }
   return Array.from(subdirs).sort();
 }
 
 function directoryExistsInVfs(
-  state: Pick<MissionRuntimeState, 'files' | 'missionIndex'>,
+  state: Pick<MissionRuntimeState, 'files' | 'missionIndex' | 'directories'>,
   targetDir: string
 ): boolean {
   const def = LINUX_MISSIONS[state.missionIndex];
@@ -1591,14 +2021,67 @@ function directoryExistsInVfs(
     targetDir === '/home' ||
     targetDir === '/home/ubuntu' ||
     targetDir === def.initialCwd ||
-    targetDir === def.requireTargetDir
+    targetDir === def.requireTargetDir ||
+    state.directories.includes(targetDir)
   ) {
     return true;
   }
   const prefix = `${targetDir}/`;
+  if (state.directories.some((d) => d === targetDir || d.startsWith(prefix))) {
+    return true;
+  }
   return state.files.some(
     (f) => !f.deleted && (f.dir === targetDir || f.dir.startsWith(prefix))
   );
+}
+
+function formatByteSizeLabel(text: string): string {
+  const bytes = Math.max(1, text.length);
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)}K`;
+  return `${bytes}B`;
+}
+
+function checkFileEditRequirements(
+  files: readonly VirtualFile[],
+  req: LinuxMissionDefinition['requireFileEdits']
+): boolean {
+  if (!req) return true;
+  const f = files.find((item) => !item.deleted && item.path === req.path);
+  if (!f) return false;
+  const content = f.content;
+  const hasAll = req.mustContain.every((needle) => content.includes(needle));
+  const lacksForbidden = (req.mustNotContain ?? []).every((bad) => !content.includes(bad));
+  return hasAll && lacksForbidden;
+}
+
+function validateNginxFileText(content: string): { ok: true; hasWrongPortWarning: boolean } | { ok: false; err: string } {
+  let openBraces = 0;
+  let closeBraces = 0;
+  const lines = content.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    for (const ch of line) {
+      if (ch === '{') openBraces += 1;
+      if (ch === '}') closeBraces += 1;
+    }
+    const isBlockOpenOrClose = line.endsWith('{') || line === '}';
+    if (!isBlockOpenOrClose && !line.endsWith(';')) {
+      return {
+        ok: false,
+        err: `nginx: [emerg] unexpected end of parameter, expecting ";" in /etc/nginx/sites-enabled/app.conf:${i + 1}\n  Dòng ${i + 1}: "${line}" (Thiếu dấu chấm phẩy ";" ở cuối dòng!)\nnginx: configuration file /etc/nginx/nginx.conf test failed`,
+      };
+    }
+  }
+  if (openBraces !== closeBraces) {
+    return {
+      ok: false,
+      err: 'nginx: [emerg] unexpected end of file, expecting "}" in /etc/nginx/sites-enabled/app.conf\nnginx: configuration file /etc/nginx/nginx.conf test failed',
+    };
+  }
+  const hasWrongPortWarning = content.includes('127.0.0.1:9999');
+  return { ok: true, hasWrongPortWarning };
 }
 
 export function createInitialMissionState(
@@ -1610,6 +2093,17 @@ export function createInitialMissionState(
   const safeIdx = Math.max(0, Math.min(LINUX_MISSIONS.length - 1, missionIndex));
   const def = LINUX_MISSIONS[safeIdx];
   const domainInfo = KNOWLEDGE_DOMAINS.find((d) => d.id === def.domainId);
+
+  const initialDirs = new Set<string>(['/', '/home', '/home/ubuntu', def.initialCwd]);
+  for (const d of def.initialDirectories ?? []) initialDirs.add(d);
+  for (const f of def.files) {
+    const parts = f.dir.split('/').filter(Boolean);
+    let acc = '';
+    for (const p of parts) {
+      acc += `/${p}`;
+      initialDirs.add(acc);
+    }
+  }
 
   return {
     missionIndex: safeIdx,
@@ -1625,7 +2119,14 @@ export function createInitialMissionState(
     mistakesCount: 0,
     learnedCommands: [...carryLearned],
     commandHistory: [],
-    files: def.files.map((f) => ({ ...f })),
+    directories: Array.from(initialDirs).sort(),
+    installedPackages: [...(def.initialPackages ?? ['curl', 'openssh-client', 'systemd', 'ufw'])],
+    aptUpdated: false,
+    userGroups: [...(def.initialUserGroups ?? ['ubuntu', 'sudo', 'docker'])],
+    files: def.files.map((f) => ({
+      ...f,
+      group: f.group ?? (f.owner === 'root' ? 'root' : f.owner === 'syslog' ? 'adm' : 'ubuntu'),
+    })),
     processes: def.processes.map((p) => ({ ...p })),
     ports: def.ports.map((pt) => ({ ...pt })),
     bridges: def.bridges.map((b) => ({ ...b })),
@@ -1647,6 +2148,9 @@ export function createInitialMissionState(
     pm2Restarted: !def.requirePm2Restart,
     ufwHardened: !def.requireUfwHarden,
     sshKeyHardened: !def.requireChmod600,
+    sshKeyGenerated: !def.requireSshKeygen,
+    scpTransferred: !def.requireScpTransferred,
+    journalInspected: !def.requireJournalctlInspect,
     k8sScaled: !def.requireK8sScale,
     terraformApplied: !def.requireTerraformApply,
     crackedToken: !def.requireTokenVerify,
@@ -1717,6 +2221,33 @@ export function getMissionObjectives(state: MissionRuntimeState): MissionObjecti
     steps.push({ id: 'visit-dir', label: `Di chuyển tới thư mục đích (cd ${def.requireTargetDir})`, done: state.visitedTargetDir });
   }
 
+  if (def.requireAptPackages && def.requireAptPackages.length > 0) {
+    const installedAll = def.requireAptPackages.every((pkg) => state.installedPackages.includes(pkg));
+    steps.push({
+      id: 'apt-install',
+      label: `Cập nhật kho gói & cài đặt (${def.requireAptPackages.join(', ')})`,
+      done: installedAll,
+    });
+  }
+
+  if (def.requireDirectories && def.requireDirectories.length > 0) {
+    const createdAll = def.requireDirectories.every((dir) => state.directories.includes(dir));
+    steps.push({
+      id: 'mkdir-dirs',
+      label: `Tạo thư mục triển khai (mkdir -p ${def.requireDirectories.join(', ')})`,
+      done: createdAll,
+    });
+  }
+
+  if (def.requireExtractedPaths && def.requireExtractedPaths.length > 0) {
+    const extractedAll = def.requireExtractedPaths.every((p) => state.files.some((f) => !f.deleted && f.path === p));
+    steps.push({
+      id: 'tar-extract',
+      label: `Giải nén gói release vào /var/www/app (tar -xzvf ...)`,
+      done: extractedAll,
+    });
+  }
+
   const activeThreats = state.processes.filter((p) => p.isThreat);
   if (activeThreats.length > 0) {
     const killedCount = activeThreats.filter((p) => p.killed).length;
@@ -1749,6 +2280,14 @@ export function getMissionObjectives(state: MissionRuntimeState): MissionObjecti
     steps.push({ id: 'docker-restart', label: `Khởi động lại container (docker restart ${def.requireDockerInspectOrRestart})`, done: state.dockerHandled });
   }
 
+  if (def.requireFileEdits) {
+    steps.push({
+      id: 'edit-file',
+      label: def.requireFileEdits.label,
+      done: checkFileEditRequirements(state.files, def.requireFileEdits),
+    });
+  }
+
   if (def.requireNginxValidate) {
     steps.push({ id: 'nginx-test', label: `Kiểm tra & nạp Nginx (nginx -t → systemctl reload nginx)`, done: state.nginxValidated });
   }
@@ -1761,8 +2300,43 @@ export function getMissionObjectives(state: MissionRuntimeState): MissionObjecti
     steps.push({ id: 'ufw-harden', label: `Chặn IP brute-force trên UFW (ufw deny from 185.220.101.9)`, done: state.ufwHardened });
   }
 
+  if (def.requireOwnership) {
+    const targetFile = state.files.find((f) => !f.deleted && f.path === def.requireOwnership!.path);
+    const ownerOk = Boolean(
+      targetFile &&
+      targetFile.owner === def.requireOwnership.owner &&
+      (!def.requireOwnership.group || targetFile.group === def.requireOwnership.group)
+    );
+    steps.push({
+      id: 'chown-owner',
+      label: `Đổi chủ sở hữu thư mục (chown -R ${def.requireOwnership.owner}${def.requireOwnership.group ? `:${def.requireOwnership.group}` : ''} /var/www/html/uploads)`,
+      done: ownerOk,
+    });
+  }
+
+  if (def.requireUserGroup) {
+    steps.push({
+      id: 'usermod-group',
+      label: `Thêm tài khoản ubuntu vào nhóm ${def.requireUserGroup} (usermod -aG ${def.requireUserGroup} ubuntu)`,
+      done: state.userGroups.includes(def.requireUserGroup),
+    });
+  }
+
+  if (def.requireSshKeygen) {
+    steps.push({ id: 'ssh-keygen', label: `Tạo cặp khóa SSH mới (ssh-keygen -t ed25519)`, done: state.sshKeyGenerated });
+  }
+
   if (def.requireChmod600) {
-    steps.push({ id: 'ssh-chmod', label: `Siết quyền khóa SSH (chmod 600 id_rsa)`, done: state.sshKeyHardened });
+    const keyName = def.requireChmod600.split('/').pop() ?? 'id_rsa';
+    steps.push({ id: 'ssh-chmod', label: `Siết quyền khóa SSH (chmod 600 ${keyName})`, done: state.sshKeyHardened });
+  }
+
+  if (def.requireScpTransferred) {
+    steps.push({ id: 'scp-transfer', label: `Truyền tệp qua SSH (scp deploy.env ubuntu@10.42.0.50:/srv/app/.env)`, done: state.scpTransferred });
+  }
+
+  if (def.requireJournalctlInspect) {
+    steps.push({ id: 'journalctl-check', label: `Kiểm tra log systemd (journalctl -u ${def.requireJournalctlInspect})`, done: state.journalInspected });
   }
 
   if (def.requireBase64Decode) {
@@ -1820,6 +2394,30 @@ export function getSmartNextHint(state: MissionRuntimeState): {
     return { command: `cd ${def.requireTargetDir}`, reason: `Di chuyển vào thư mục ${def.requireTargetDir}.` };
   }
 
+  if (def.requireAptPackages && def.requireAptPackages.length > 0) {
+    const missing = def.requireAptPackages.find((pkg) => !state.installedPackages.includes(pkg));
+    if (missing) {
+      if (!state.aptUpdated) {
+        return { command: 'sudo apt update', reason: 'Cập nhật danh sách kho gói Ubuntu trước khi cài đặt phần mềm.' };
+      }
+      return { command: `sudo apt install ${missing}`, reason: `Cài đặt gói "${missing}" bằng trình quản lý APT.` };
+    }
+  }
+
+  if (def.requireDirectories && def.requireDirectories.length > 0) {
+    const missingDir = def.requireDirectories.find((d) => !state.directories.includes(d));
+    if (missingDir) {
+      return { command: `mkdir -p ${missingDir}`, reason: `Tạo thư mục triển khai ${missingDir}.` };
+    }
+  }
+
+  if (def.requireExtractedPaths && def.requireExtractedPaths.length > 0) {
+    const missingExtract = def.requireExtractedPaths.some((p) => !state.files.some((f) => !f.deleted && f.path === p));
+    if (missingExtract) {
+      return { command: 'tar -xzvf release-v2.tar.gz -C /var/www/app', reason: 'Giải nén gói phát hành .tar.gz vào thư mục /var/www/app.' };
+    }
+  }
+
   const aliveThreat = state.processes.find((p) => p.isThreat && !p.killed);
   if (aliveThreat) {
     return { command: `kill -9 ${aliveThreat.pid}`, reason: `Tắt tiến trình PID ${aliveThreat.pid} đang chiếm tài nguyên CPU.` };
@@ -1851,6 +2449,11 @@ export function getSmartNextHint(state: MissionRuntimeState): {
     return { command: `docker restart ${def.requireDockerInspectOrRestart}`, reason: `Khởi động lại container ${def.requireDockerInspectOrRestart}.` };
   }
 
+  if (def.requireFileEdits && !checkFileEditRequirements(state.files, def.requireFileEdits)) {
+    const fileName = def.requireFileEdits.path.split('/').pop() ?? 'app.conf';
+    return { command: `nano ${fileName}`, reason: def.requireFileEdits.label };
+  }
+
   if (def.requireNginxValidate && !state.nginxValidated) {
     return { command: 'nginx -t', reason: 'Kiểm tra cú pháp app.conf trước khi reload Nginx.' };
   }
@@ -1863,8 +2466,45 @@ export function getSmartNextHint(state: MissionRuntimeState): {
     return { command: 'ufw deny from 185.220.101.9', reason: 'Chặn IP brute-force trên tường lửa UFW.' };
   }
 
+  if (def.requireOwnership) {
+    const targetFile = state.files.find((f) => !f.deleted && f.path === def.requireOwnership!.path);
+    const ownerOk = Boolean(
+      targetFile &&
+      targetFile.owner === def.requireOwnership.owner &&
+      (!def.requireOwnership.group || targetFile.group === def.requireOwnership.group)
+    );
+    if (!ownerOk) {
+      return {
+        command: `sudo chown -R ${def.requireOwnership.owner}${def.requireOwnership.group ? `:${def.requireOwnership.group}` : ''} /var/www/html/uploads`,
+        reason: 'Đổi chủ sở hữu thư mục uploads để web app ghi được tệp.',
+      };
+    }
+  }
+
+  if (def.requireUserGroup && !state.userGroups.includes(def.requireUserGroup)) {
+    return {
+      command: `sudo usermod -aG ${def.requireUserGroup} ubuntu`,
+      reason: `Thêm tài khoản ubuntu vào nhóm ${def.requireUserGroup}.`,
+    };
+  }
+
+  if (def.requireSshKeygen && !state.sshKeyGenerated) {
+    return { command: 'ssh-keygen -t ed25519', reason: 'Tạo cặp khóa SSH Ed25519 để xác thực an toàn.' };
+  }
+
   if (def.requireChmod600 && !state.sshKeyHardened) {
-    return { command: 'chmod 600 id_rsa', reason: 'Siết quyền đọc/ghi khóa riêng tư SSH về 600.' };
+    const keyShort = def.requireChmod600.startsWith('/home/ubuntu/')
+      ? `~/.ssh/${def.requireChmod600.split('/').pop()}`
+      : (def.requireChmod600.split('/').pop() ?? 'id_rsa');
+    return { command: `chmod 600 ${keyShort}`, reason: 'Siết quyền đọc/ghi khóa riêng tư SSH về 600.' };
+  }
+
+  if (def.requireScpTransferred && !state.scpTransferred) {
+    return { command: 'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env', reason: 'Truyền tệp cấu hình deploy.env lên máy chủ đích.' };
+  }
+
+  if (def.requireJournalctlInspect && !state.journalInspected) {
+    return { command: `journalctl -u ${def.requireJournalctlInspect}`, reason: `Kiểm tra nhật ký dịch vụ ${def.requireJournalctlInspect} với journalctl.` };
   }
 
   if (def.requireBase64Decode && !state.decodedCipher) {
@@ -1940,6 +2580,9 @@ function suggestTypoCorrection(cmd: string): string | null {
     grpe: 'grep',
     kll: 'kill -9',
     chmd: 'chmod +x',
+    chwon: 'chown -R',
+    mkidr: 'mkdir -p',
+    nnao: 'nano',
     systmctl: 'systemctl',
     dokcer: 'docker ps',
     dockre: 'docker ps',
@@ -1968,6 +2611,76 @@ export interface CommandOutcome {
   nextState: MissionRuntimeState;
   missionCleared: boolean;
   fx: 'tick' | 'hit' | 'kill' | 'link' | 'error' | 'clear_mission';
+  openNanoPath?: string;
+}
+
+export function saveNanoFile(
+  state: MissionRuntimeState,
+  rawTargetPath: string,
+  newContent: string
+): CommandOutcome {
+  const def = LINUX_MISSIONS[state.missionIndex];
+  const resolvedPath = normalizeVfsPath(state.cwd, rawTargetPath);
+  const slashIdx = resolvedPath.lastIndexOf('/');
+  const dir = slashIdx <= 0 ? '/' : resolvedPath.slice(0, slashIdx);
+  const name = resolvedPath.slice(slashIdx + 1) || 'untitled.txt';
+
+  const existingIdx = state.files.findIndex((f) => !f.deleted && f.path === resolvedPath);
+  const nextFiles =
+    existingIdx !== -1
+      ? state.files.map((f, i) =>
+          i === existingIdx ? { ...f, content: newContent, size: formatByteSizeLabel(newContent) } : f
+        )
+      : [
+          ...state.files,
+          {
+            path: resolvedPath,
+            name,
+            dir,
+            permissions: '-rw-r--r--',
+            owner: 'ubuntu',
+            group: 'ubuntu',
+            size: formatByteSizeLabel(newContent),
+            hidden: name.startsWith('.'),
+            content: newContent,
+          },
+        ];
+
+  const nextDirs = state.directories.includes(dir) ? state.directories : [...state.directories, dir].sort();
+  const invalidatedNginx = Boolean(def.validateNginxConfigPath && resolvedPath === def.validateNginxConfigPath);
+  const nextCombo = state.combo + 1;
+  const lineCount = newContent.split('\n').length;
+
+  const updatedState: MissionRuntimeState = {
+    ...state,
+    files: nextFiles,
+    directories: nextDirs,
+    nginxValidated: invalidatedNginx ? false : state.nginxValidated,
+    combo: nextCombo,
+    maxCombo: Math.max(state.maxCombo, nextCombo),
+    validCommandsCount: state.validCommandsCount + 1,
+    score: state.score + 75,
+    learnedCommands: recordLearned(state.learnedCommands, 'nano'),
+    logs: [
+      ...state.logs,
+      {
+        id: nextLogId(),
+        kind: 'success' as const,
+        text: `[NANO SAVED] Đã ghi ${lineCount} dòng vào ${resolvedPath}${invalidatedNginx ? ' — Hãy chạy "nginx -t" & "systemctl reload nginx" để kiểm chứng!' : ''}`,
+      },
+    ].slice(-150),
+  };
+
+  const objectives = getMissionObjectives(updatedState);
+  if (objectives.allComplete) {
+    updatedState.score += Math.round((100 - updatedState.tracePercent) * 6) + def.id * 120;
+  }
+
+  return {
+    nextState: updatedState,
+    missionCleared: objectives.allComplete,
+    fx: objectives.allComplete ? 'clear_mission' : 'hit',
+  };
 }
 
 export function useHackerPowerup(
@@ -2141,6 +2854,41 @@ function produceStageOutput(
   if (cmd === 'echo') {
     return { ok: true, text: args.join(' ').replace(/^["']|["']$/g, '') };
   }
+  if (cmd === 'whoami') {
+    return { ok: true, text: 'ubuntu' };
+  }
+  if (cmd === 'pwd') {
+    return { ok: true, text: state.cwd, learned: ['cd'] };
+  }
+  if (cmd === 'id') {
+    const gidMap: Record<string, number> = { ubuntu: 1000, sudo: 27, docker: 999, 'www-data': 33, adm: 4 };
+    const groupsFormatted = state.userGroups.map((g, idx) => `${gidMap[g] ?? 1000 + idx}(${g})`).join(',');
+    return { ok: true, text: `uid=1000(ubuntu) gid=1000(ubuntu) groups=${groupsFormatted}`, learned: ['chown'] };
+  }
+  if (cmd === 'groups') {
+    return { ok: true, text: state.userGroups.join(' '), learned: ['chown'] };
+  }
+  if (cmd === 'uname') {
+    return { ok: true, text: args.includes('-a') ? 'Linux prod-node 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux' : 'Linux' };
+  }
+  if (cmd === 'ls' || cmd === 'll' || cmd === 'dir') {
+    const showAll = cmd === 'll' || args.some((a) => a.includes('a'));
+    const longFmt = cmd === 'll' || args.some((a) => a.includes('l'));
+    const pathArg = args.find((a) => !a.startsWith('-'));
+    const targetDir = pathArg ? normalizeVfsPath(state.cwd, pathArg) : state.cwd;
+    if (!directoryExistsInVfs(state, targetDir)) {
+      return { ok: false, err: `ls: cannot access '${pathArg}': No such file or directory` };
+    }
+    const activeFiles = state.files.filter((f) => !f.deleted && f.dir === targetDir);
+    const childDirs = getSubdirectoriesInCwd(state.files, targetDir, state.directories);
+    const visibleDirs = childDirs.filter((d) => showAll || !d.startsWith('.'));
+    const visibleFiles = activeFiles.filter((f) => showAll || !f.hidden);
+    const dirLines = visibleDirs.map((d) => (longFmt ? `drwxr-xr-x 2 ubuntu   ubuntu     4.0K ${d}/` : `${d}/`));
+    const fileLines = visibleFiles.map((f) =>
+      longFmt ? `${f.permissions} 1 ${f.owner.padEnd(8)} ${(f.group ?? f.owner).padEnd(8)} ${f.size.padStart(6)} ${f.name}` : f.name
+    );
+    return { ok: true, text: [...dirLines, ...fileLines].join('\n'), learned: ['ls'] };
+  }
   if (cmd === 'env' || cmd === 'printenv') {
     return {
       ok: true,
@@ -2269,10 +3017,14 @@ export function executeHackerCommand(
     let current = { ...state, commandHistory: nextHistory };
     let cleared = false;
     let lastFx: CommandOutcome['fx'] = 'tick';
+    let pendingNanoPath: string | undefined;
     for (const part of parts) {
       const outcome = executeHackerCommand(current, part, mode);
       current = outcome.nextState;
       lastFx = outcome.fx;
+      if (outcome.openNanoPath) {
+        pendingNanoPath = outcome.openNanoPath;
+      }
       // Short-circuit && just like real Bash: abort remaining chain if command fails!
       if (outcome.fx === 'error') {
         break;
@@ -2282,7 +3034,190 @@ export function executeHackerCommand(
         break;
       }
     }
-    return { nextState: current, missionCleared: cleared, fx: lastFx };
+    return { nextState: current, missionCleared: cleared, fx: lastFx, openNanoPath: pendingNanoPath };
+  }
+
+  // Output redirection (> overwrite or >> append)
+  const redirMatch = (() => {
+    let inSingle = false;
+    let inDouble = false;
+    let matchIdx = -1;
+    let matchLen = 0;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (ch === "'" && !inDouble) {
+        inSingle = !inSingle;
+      } else if (ch === '"' && !inSingle) {
+        inDouble = !inDouble;
+      } else if (!inSingle && !inDouble && ch === '>') {
+        const prev = i > 0 ? trimmed[i - 1] : '';
+        if (prev === '-' || prev === '=') continue;
+        if (trimmed[i + 1] === '>') {
+          matchIdx = i;
+          matchLen = 2;
+          i += 1;
+        } else {
+          matchIdx = i;
+          matchLen = 1;
+        }
+      }
+    }
+    if (matchIdx === -1) return null;
+    const cmdPart = trimmed.slice(0, matchIdx).trim();
+    const targetRaw = trimmed.slice(matchIdx + matchLen).trim().replace(/^["']|["']$/g, '');
+    if (!cmdPart || !targetRaw) return null;
+    return {
+      cmdPart,
+      redirOp: (matchLen === 2 ? '>>' : '>') as '>>' | '>',
+      targetRaw,
+    };
+  })();
+
+  if (redirMatch) {
+    let outputText = '';
+    let learnedSet = new Set<string>(state.learnedCommands);
+
+    if (redirMatch.cmdPart.includes('|')) {
+      const segments = redirMatch.cmdPart.split('|').map((s) => s.trim()).filter(Boolean);
+      const firstStage = segments.length > 0 ? produceStageOutput(state, segments[0]) : { ok: false as const, err: 'Lệnh trước pipe trống.' };
+      if (!firstStage.ok) {
+        return {
+          fx: 'error',
+          missionCleared: false,
+          nextState: {
+            ...state,
+            commandHistory: nextHistory,
+            commandsExecuted: state.commandsExecuted + 1,
+            mistakesCount: state.mistakesCount + 1,
+            logs: [...state.logs, { id: nextLogId(), kind: 'cmd' as const, text: promptEcho }, { id: nextLogId(), kind: 'error' as const, text: firstStage.err }].slice(-150),
+          },
+        };
+      }
+      outputText = firstStage.text;
+      for (const tag of firstStage.learned ?? []) learnedSet.add(tag);
+      learnedSet.add('pipe');
+      for (let i = 1; i < segments.length; i++) {
+        const res = applyPipeFilter(outputText, segments[i]);
+        if (!res.ok) {
+          return {
+            fx: 'error',
+            missionCleared: false,
+            nextState: {
+              ...state,
+              commandHistory: nextHistory,
+              commandsExecuted: state.commandsExecuted + 1,
+              mistakesCount: state.mistakesCount + 1,
+              logs: [...state.logs, { id: nextLogId(), kind: 'cmd' as const, text: promptEcho }, { id: nextLogId(), kind: 'error' as const, text: res.err }].slice(-150),
+            },
+          };
+        }
+        outputText = res.text;
+        for (const tag of res.learned ?? []) learnedSet.add(tag);
+      }
+    } else {
+      const stage = produceStageOutput(state, redirMatch.cmdPart);
+      if (!stage.ok) {
+        return {
+          fx: 'error',
+          missionCleared: false,
+          nextState: {
+            ...state,
+            commandHistory: nextHistory,
+            commandsExecuted: state.commandsExecuted + 1,
+            mistakesCount: state.mistakesCount + 1,
+            logs: [...state.logs, { id: nextLogId(), kind: 'cmd' as const, text: promptEcho }, { id: nextLogId(), kind: 'error' as const, text: stage.err }].slice(-150),
+          },
+        };
+      }
+      outputText = stage.text;
+      for (const tag of stage.learned ?? []) learnedSet.add(tag);
+    }
+
+    const resolvedTarget = normalizeVfsPath(state.cwd, redirMatch.targetRaw);
+    const slashIdx = resolvedTarget.lastIndexOf('/');
+    const targetDir = slashIdx <= 0 ? '/' : resolvedTarget.slice(0, slashIdx);
+    const targetName = resolvedTarget.slice(slashIdx + 1);
+    if (!targetName || !directoryExistsInVfs(state, targetDir)) {
+      return {
+        fx: 'error',
+        missionCleared: false,
+        nextState: {
+          ...state,
+          commandHistory: nextHistory,
+          commandsExecuted: state.commandsExecuted + 1,
+          mistakesCount: state.mistakesCount + 1,
+          logs: [
+            ...state.logs,
+            { id: nextLogId(), kind: 'cmd' as const, text: promptEcho },
+            { id: nextLogId(), kind: 'error' as const, text: `bash: ${redirMatch.targetRaw}: No such file or directory` },
+          ].slice(-150),
+        },
+      };
+    }
+
+    const existingIdx = state.files.findIndex((f) => !f.deleted && f.path === resolvedTarget);
+    const existingContent = existingIdx !== -1 ? state.files[existingIdx].content : '';
+    const nextContent =
+      redirMatch.redirOp === '>>'
+        ? existingContent.length > 0
+          ? `${existingContent}\n${outputText}`
+          : outputText
+        : outputText;
+
+    const nextFiles =
+      existingIdx !== -1
+        ? state.files.map((f, i) =>
+            i === existingIdx ? { ...f, content: nextContent, size: formatByteSizeLabel(nextContent) } : f
+          )
+        : [
+            ...state.files,
+            {
+              path: resolvedTarget,
+              name: targetName,
+              dir: targetDir,
+              permissions: '-rw-r--r--',
+              owner: 'ubuntu',
+              group: 'ubuntu',
+              size: formatByteSizeLabel(nextContent),
+              hidden: targetName.startsWith('.'),
+              content: nextContent,
+            },
+          ];
+
+    learnedSet.add('nano');
+    const invalidatedNginx = Boolean(def.validateNginxConfigPath && resolvedTarget === def.validateNginxConfigPath);
+    const nextCombo = state.combo + 1;
+    const merged: MissionRuntimeState = {
+      ...state,
+      commandHistory: nextHistory,
+      files: nextFiles,
+      nginxValidated: invalidatedNginx ? false : state.nginxValidated,
+      combo: nextCombo,
+      maxCombo: Math.max(state.maxCombo, nextCombo),
+      exploitPoints: state.exploitPoints + 12,
+      score: state.score + 55 + nextCombo * 8,
+      commandsExecuted: state.commandsExecuted + 1,
+      validCommandsCount: state.validCommandsCount + 1,
+      learnedCommands: Array.from(learnedSet),
+      logs: [
+        ...state.logs,
+        { id: nextLogId(), kind: 'cmd' as const, text: promptEcho },
+        {
+          id: nextLogId(),
+          kind: 'success' as const,
+          text: `[REDIR ${redirMatch.redirOp}] Đã ${redirMatch.redirOp === '>>' ? 'ghi nối' : 'ghi đè'} vào ${resolvedTarget}`,
+        },
+      ].slice(-150),
+    };
+    const objectives = getMissionObjectives(merged);
+    if (objectives.allComplete) {
+      merged.score += Math.round((100 - merged.tracePercent) * 6) + def.id * 120;
+    }
+    return {
+      nextState: merged,
+      missionCleared: objectives.allComplete,
+      fx: objectives.allComplete ? 'clear_mission' : 'hit',
+    };
   }
 
   // Multi-stage Unix Pipe (|)
@@ -2463,7 +3398,18 @@ export function executeHackerCommand(
     return appendCmdLog([{ kind: 'info', text: 'ubuntu' }], {}, 'tick', true);
   }
   if (cmd === 'id') {
-    return appendCmdLog([{ kind: 'info', text: 'uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),27(sudo),999(docker)' }], {}, 'tick', true);
+    const gidMap: Record<string, number> = { ubuntu: 1000, sudo: 27, docker: 999, 'www-data': 33, adm: 4 };
+    const groupsFormatted = state.userGroups.map((g, idx) => `${gidMap[g] ?? 1000 + idx}(${g})`).join(',');
+    return appendCmdLog(
+      [{ kind: 'info', text: `uid=1000(ubuntu) gid=1000(ubuntu) groups=${groupsFormatted}` }],
+      { score: state.score + 20 },
+      'hit',
+      true,
+      'chown'
+    );
+  }
+  if (cmd === 'groups') {
+    return appendCmdLog([{ kind: 'info', text: state.userGroups.join(' ') }], {}, 'tick', true, 'chown');
   }
   if (cmd === 'hostname') {
     return appendCmdLog([{ kind: 'info', text: 'prod-node' }], {}, 'tick', true);
@@ -2503,13 +3449,186 @@ export function executeHackerCommand(
   if (cmd === 'echo') {
     return appendCmdLog([{ kind: 'info', text: args.join(' ').replace(/^["']|["']$/g, '') }], {}, 'tick', true);
   }
-  if (cmd === 'touch' || cmd === 'mkdir') {
+
+  if (cmd === 'mkdir') {
+    const hasParents = args.some((a) => a === '-p' || a === '--parents' || (a.startsWith('-') && a.includes('p')));
+    const dirArgs = args.filter((a) => !a.startsWith('-'));
+    if (dirArgs.length === 0) {
+      return appendCmdLog([{ kind: 'error', text: 'mkdir: thiếu tên thư mục (vd: mkdir -p /var/www/app)' }], {}, 'error', false);
+    }
+    const nextDirs = new Set(state.directories);
+    const created: string[] = [];
+    for (const rawDir of dirArgs) {
+      const resolved = normalizeVfsPath(state.cwd, rawDir);
+      const slashIdx = resolved.lastIndexOf('/');
+      const parentDir = slashIdx <= 0 ? '/' : resolved.slice(0, slashIdx);
+      if (!hasParents && !directoryExistsInVfs({ ...state, directories: Array.from(nextDirs) }, parentDir)) {
+        return appendCmdLog(
+          [{ kind: 'error', text: `mkdir: cannot create directory '${rawDir}': No such file or directory (Thêm cờ "-p": mkdir -p ${rawDir})` }],
+          {},
+          'error',
+          false
+        );
+      }
+      if (hasParents) {
+        const segs = resolved.split('/').filter(Boolean);
+        let acc = '';
+        for (const s of segs) {
+          acc += `/${s}`;
+          nextDirs.add(acc);
+        }
+      } else {
+        if (nextDirs.has(resolved)) {
+          return appendCmdLog([{ kind: 'error', text: `mkdir: cannot create directory '${rawDir}': File exists` }], {}, 'error', false);
+        }
+        nextDirs.add(resolved);
+      }
+      created.push(resolved);
+    }
     return appendCmdLog(
-      [{ kind: 'info', text: `[Ubuntu VFS] Bài thực hành này tập trung vào đọc/chẩn đoán log và dịch vụ sẵn có trên máy chủ.` }],
-      {},
-      'tick',
-      true
+      [{ kind: 'success', text: `[MKDIR OK] Đã tạo thư mục: ${created.join(', ')}` }],
+      { directories: Array.from(nextDirs).sort(), score: state.score + 45 },
+      'hit',
+      true,
+      'mkdir'
     );
+  }
+
+  if (cmd === 'touch') {
+    const fileArgs = args.filter((a) => !a.startsWith('-'));
+    if (fileArgs.length === 0) {
+      return appendCmdLog([{ kind: 'error', text: 'touch: thiếu tên tệp (vd: touch .env)' }], {}, 'error', false);
+    }
+    let nextFiles = [...state.files];
+    const touched: string[] = [];
+    for (const rawFile of fileArgs) {
+      const resolved = normalizeVfsPath(state.cwd, rawFile);
+      const slashIdx = resolved.lastIndexOf('/');
+      const dir = slashIdx <= 0 ? '/' : resolved.slice(0, slashIdx);
+      const name = resolved.slice(slashIdx + 1);
+      if (!name || !directoryExistsInVfs(state, dir)) {
+        return appendCmdLog([{ kind: 'error', text: `touch: cannot touch '${rawFile}': No such file or directory` }], {}, 'error', false);
+      }
+      const existing = nextFiles.find((f) => !f.deleted && f.path === resolved);
+      if (!existing) {
+        nextFiles = [
+          ...nextFiles,
+          {
+            path: resolved,
+            name,
+            dir,
+            permissions: '-rw-r--r--',
+            owner: 'ubuntu',
+            group: 'ubuntu',
+            size: '0B',
+            hidden: name.startsWith('.'),
+            content: '',
+          },
+        ];
+      }
+      touched.push(resolved);
+    }
+    return appendCmdLog(
+      [{ kind: 'success', text: `[TOUCH OK] ${touched.join(', ')}` }],
+      { files: nextFiles, score: state.score + 30 },
+      'hit',
+      true,
+      'mkdir'
+    );
+  }
+
+  if (cmd === 'cp' || cmd === 'mv') {
+    const fileArgs = args.filter((a) => !a.startsWith('-'));
+    const srcArg = fileArgs[0];
+    const dstArg = fileArgs[1];
+    if (!srcArg || !dstArg) {
+      return appendCmdLog([{ kind: 'error', text: `Cú pháp: ${cmd} <nguồn> <đích>` }], {}, 'error', false);
+    }
+    const srcFile = resolveFileMatch(state.files, state.cwd, srcArg);
+    if (!srcFile) {
+      return appendCmdLog([{ kind: 'error', text: `${cmd}: cannot stat '${srcArg}': No such file or directory` }], {}, 'error', false);
+    }
+    const rawDstPath = normalizeVfsPath(state.cwd, dstArg);
+    const dstIsDir = directoryExistsInVfs(state, rawDstPath);
+    const destPath = dstIsDir
+      ? rawDstPath === '/'
+        ? `/${srcFile.name}`
+        : `${rawDstPath}/${srcFile.name}`
+      : rawDstPath;
+    const slashIdx = destPath.lastIndexOf('/');
+    const destDir = slashIdx <= 0 ? '/' : destPath.slice(0, slashIdx);
+    const destName = destPath.slice(slashIdx + 1);
+    if (!destName || !directoryExistsInVfs(state, destDir)) {
+      return appendCmdLog([{ kind: 'error', text: `${cmd}: cannot access '${dstArg}': No such directory` }], {}, 'error', false);
+    }
+
+    const filtered = state.files.filter((f) => {
+      if (!f.deleted && f.path === destPath) return false;
+      if (cmd === 'mv' && f.path === srcFile.path) return false;
+      return true;
+    });
+    const newEntry: VirtualFile = {
+      ...srcFile,
+      path: destPath,
+      dir: destDir,
+      name: destName,
+      hidden: destName.startsWith('.'),
+    };
+    const invalidatedNginx = Boolean(
+      def.validateNginxConfigPath &&
+        (srcFile.path === def.validateNginxConfigPath || destPath === def.validateNginxConfigPath)
+    );
+    return appendCmdLog(
+      [{ kind: 'success', text: `[${cmd.toUpperCase()} OK] ${srcFile.path} -> ${destPath}` }],
+      {
+        files: [...filtered, newEntry],
+        nginxValidated: invalidatedNginx ? false : state.nginxValidated,
+        score: state.score + 40,
+      },
+      'hit',
+      true,
+      'mkdir'
+    );
+  }
+
+  if (cmd === 'nano' || cmd === 'vi' || cmd === 'vim') {
+    const targetArg = args.find((a) => !a.startsWith('-'));
+    if (!targetArg) {
+      return appendCmdLog([{ kind: 'error', text: `Cú pháp: ${cmd} <tên_file> (vd: nano app.conf)` }], {}, 'error', false);
+    }
+    const resolvedPath = normalizeVfsPath(state.cwd, targetArg);
+    const slashIdx = resolvedPath.lastIndexOf('/');
+    const parentDir = slashIdx <= 0 ? '/' : resolvedPath.slice(0, slashIdx);
+    const fileName = resolvedPath.slice(slashIdx + 1);
+    if (!fileName || !directoryExistsInVfs(state, parentDir)) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `${cmd}: Thư mục "${parentDir}" chưa tồn tại (Hãy chạy "mkdir -p ${parentDir}" trước).` }],
+        {},
+        'error',
+        false
+      );
+    }
+    return {
+      fx: 'hit',
+      missionCleared: false,
+      openNanoPath: resolvedPath,
+      nextState: {
+        ...state,
+        commandHistory: nextHistory,
+        commandsExecuted: state.commandsExecuted + 1,
+        validCommandsCount: state.validCommandsCount + 1,
+        learnedCommands: recordLearned(state.learnedCommands, 'nano'),
+        logs: [
+          ...state.logs,
+          { id: nextLogId(), kind: 'cmd' as const, text: promptEcho },
+          {
+            id: nextLogId(),
+            kind: 'info' as const,
+            text: `[NANO] Mở trình soạn thảo ${resolvedPath} (Ctrl+O để Lưu · Ctrl+X để Thoát).`,
+          },
+        ].slice(-150),
+      },
+    };
   }
 
   if (cmd === 'man') {
@@ -2526,7 +3645,7 @@ export function executeHackerCommand(
 
   if (cmd === 'help') {
     const tips = def.lessonTips.map((t) => `  • ${t.syntax.padEnd(28, ' ')} → ${t.meaning}`).join('\n');
-    return appendCmdLog([{ kind: 'hint', text: `=== GỢI Ý BÀI ${def.id} (${def.codeName}) ===\n${tips}\nMẹo: Gõ whoami, pwd, ls -la, free -h, uptime, man <lệnh> bất cứ lúc nào.` }], {}, 'tick', true);
+    return appendCmdLog([{ kind: 'hint', text: `=== GỢI Ý BÀI ${def.id} (${def.codeName}) ===\n${tips}\nMẹo: Gõ whoami, id, pwd, ls -la, free -h, uptime, nano <file>, man <lệnh> bất cứ lúc nào.` }], {}, 'tick', true);
   }
 
   if (cmd === 'pwd') {
@@ -2570,7 +3689,7 @@ export function executeHackerCommand(
     }
 
     const activeFiles = state.files.filter((f) => !f.deleted && f.dir === targetDir);
-    const childDirs = getSubdirectoriesInCwd(state.files, targetDir);
+    const childDirs = getSubdirectoriesInCwd(state.files, targetDir, state.directories);
     const visibleDirs = childDirs.filter((d) => showAll || !d.startsWith('.'));
     const visibleFiles = activeFiles.filter((f) => showAll || !f.hidden);
 
@@ -2585,10 +3704,10 @@ export function executeHackerCommand(
     }
 
     const dirLines = visibleDirs.map((d) =>
-      longFmt ? `drwxr-xr-x 2 ubuntu   4.0K   ${d}/` : `${d}/`
+      longFmt ? `drwxr-xr-x 2 ubuntu   ubuntu     4.0K ${d}/` : `${d}/`
     );
     const fileLines = visibleFiles.map((f) =>
-      longFmt ? `${f.permissions} 1 ${f.owner.padEnd(8)} ${f.size.padStart(6)} ${f.name}` : f.name
+      longFmt ? `${f.permissions} 1 ${f.owner.padEnd(8)} ${(f.group ?? f.owner).padEnd(8)} ${f.size.padStart(6)} ${f.name}` : f.name
     );
     return appendCmdLog(
       [{ kind: 'info', text: [...dirLines, ...fileLines].join('\n') }],
@@ -2719,17 +3838,46 @@ export function executeHackerCommand(
 
   if (cmd === 'rm') {
     const target = args.find((a) => !a.startsWith('-'));
-    const file = target ? resolveFileMatch(state.files, state.cwd, target) : undefined;
-    if (!file || !file.isJunkBomb) {
-      return appendCmdLog([{ kind: 'error', text: `rm: Chỉ được xóa tệp rác gây đầy đĩa (vd: rm malware_bomb.tmp)` }], {}, 'error', false);
+    if (!target) {
+      return appendCmdLog([{ kind: 'error', text: 'rm: thiếu tên tệp cần xóa (vd: rm note.txt)' }], {}, 'error', false);
+    }
+    const file = resolveFileMatch(state.files, state.cwd, target);
+    if (!file) {
+      return appendCmdLog([{ kind: 'error', text: `rm: cannot remove '${target}': No such file or directory` }], {}, 'error', false);
+    }
+    if (file.isJunkBomb) {
+      const nextFiles = state.files.map((f) => (f.path === file.path ? { ...f, deleted: true } : f));
+      return appendCmdLog(
+        [{ kind: 'success', text: `[DISK CLEANED] Đã xóa ${file.name}! Dung lượng về 28% & SLA Alert giảm -18%!` }],
+        { files: nextFiles, diskUsagePct: 28, cleanedJunk: true, tracePercent: Math.max(0, state.tracePercent - 18), score: state.score + 95 },
+        'kill',
+        true,
+        'df'
+      );
+    }
+    const isProtected =
+      file.path === def.requireExecFile ||
+      file.path === def.requireFileEdits?.path ||
+      file.path === def.requireChmod600 ||
+      file.path === def.validateNginxConfigPath ||
+      file.path.startsWith('/etc/') ||
+      file.path.startsWith('/var/log/') ||
+      file.path.startsWith('/var/backups/');
+    if (isProtected) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `rm: từ chối xóa tệp hệ thống/bài học quan trọng "${file.name}".` }],
+        {},
+        'error',
+        false
+      );
     }
     const nextFiles = state.files.map((f) => (f.path === file.path ? { ...f, deleted: true } : f));
     return appendCmdLog(
-      [{ kind: 'success', text: `[DISK CLEANED] Đã xóa ${file.name}! Dung lượng về 28% & SLA Alert giảm -18%!` }],
-      { files: nextFiles, diskUsagePct: 28, cleanedJunk: true, tracePercent: Math.max(0, state.tracePercent - 18), score: state.score + 95 },
-      'kill',
+      [{ kind: 'success', text: `[RM OK] Đã xóa tệp ${file.path}.` }],
+      { files: nextFiles, score: state.score + 20 },
+      'hit',
       true,
-      'df'
+      'mkdir'
     );
   }
 
@@ -2806,8 +3954,339 @@ export function executeHackerCommand(
     }
   }
 
+  // Package Management (apt / dpkg) & Archives (tar / unzip)
+  if (cmd === 'apt' || cmd === 'apt-get') {
+    const sub = (args[0] ?? '').toLowerCase();
+    if (sub === 'update') {
+      return appendCmdLog(
+        [
+          {
+            kind: 'success',
+            text:
+              'Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 126 kB in 1s\nReading package lists... Done · Kho gói Ubuntu đã sẵn sàng!',
+          },
+        ],
+        { aptUpdated: true, score: state.score + 45 },
+        'hit',
+        true,
+        'apt'
+      );
+    }
+    if (sub === 'install') {
+      const pkgs = args.slice(1).filter((a) => !a.startsWith('-'));
+      if (pkgs.length === 0) {
+        return appendCmdLog([{ kind: 'error', text: 'Cú pháp: sudo apt install <tên_gói> (vd: sudo apt install jq)' }], {}, 'error', false);
+      }
+      if (!state.aptUpdated) {
+        return appendCmdLog(
+          [{ kind: 'error', text: `E: Unable to locate package ${pkgs[0]}\nDanh sách kho gói chưa được đồng bộ — hãy chạy "sudo apt update" trước!` }],
+          {},
+          'error',
+          false
+        );
+      }
+      const nextPkgs = Array.from(new Set([...state.installedPackages, ...pkgs]));
+      return appendCmdLog(
+        [{ kind: 'success', text: `Reading package lists... Done\nUnpacking ${pkgs.join(', ')}...\nSetting up ${pkgs.join(', ')}... Done!` }],
+        { installedPackages: nextPkgs, score: state.score + 80 },
+        'hit',
+        true,
+        'apt'
+      );
+    }
+    if (sub === 'list') {
+      const rows = state.installedPackages.map((p) => `${p}/noble,now 1.0 amd64 [installed]`);
+      return appendCmdLog([{ kind: 'info', text: rows.join('\n') }], {}, 'tick', true, 'apt');
+    }
+    return appendCmdLog([{ kind: 'error', text: 'Hỗ trợ: sudo apt update | sudo apt install <gói> | apt list --installed' }], {}, 'error', false);
+  }
+
+  if (cmd === 'dpkg') {
+    const rows = state.installedPackages.map((p, i) => `ii  ${p.padEnd(18)} ${i + 1}.0-ubuntu1   amd64`);
+    return appendCmdLog([{ kind: 'info', text: rows.join('\n') }], {}, 'tick', true, 'apt');
+  }
+
+  if (cmd === 'tar' || cmd === 'unzip') {
+    let destArg: string | null = null;
+    const positional: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      const tok = args[i];
+      if ((cmd === 'tar' && tok === '-C') || (cmd === 'unzip' && tok === '-d')) {
+        destArg = args[i + 1] ?? null;
+        i += 1;
+      } else if (cmd === 'tar' && tok.startsWith('-C') && tok.length > 2) {
+        destArg = tok.slice(2);
+      } else if (!tok.startsWith('-')) {
+        positional.push(tok);
+      }
+    }
+    const archiveTarget = positional[0];
+    if (!archiveTarget) {
+      return appendCmdLog(
+        [{ kind: 'error', text: cmd === 'tar' ? 'Cú pháp: tar -xzvf <file.tar.gz> -C <thư_mục>' : 'Cú pháp: unzip <file.zip> -d <thư_mục>' }],
+        {},
+        'error',
+        false
+      );
+    }
+    const archiveFile = resolveFileMatch(state.files, state.cwd, archiveTarget);
+    if (!archiveFile) {
+      return appendCmdLog([{ kind: 'error', text: `${cmd}: ${archiveTarget}: Cannot open: No such file or directory` }], {}, 'error', false);
+    }
+    const extractDir = destArg ? normalizeVfsPath(state.cwd, destArg) : state.cwd;
+    if (!directoryExistsInVfs(state, extractDir)) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `${cmd}: ${extractDir}: Cannot chdir: No such file or directory (Hãy chạy "mkdir -p ${extractDir}" trước!)` }],
+        {},
+        'error',
+        false
+      );
+    }
+    const entries = archiveFile.archiveEntries ?? [];
+    if (entries.length === 0) {
+      return appendCmdLog([{ kind: 'warn', text: `${archiveFile.name}: Gói lưu trữ trống hoặc không có tệp con.` }], {}, 'tick', true, 'apt');
+    }
+    let nextFiles = [...state.files];
+    const extractedPaths: string[] = [];
+    for (const entry of entries) {
+      const outPath = extractDir === '/' ? `/${entry.name}` : `${extractDir}/${entry.name}`;
+      nextFiles = nextFiles.filter((f) => f.deleted || f.path !== outPath);
+      nextFiles.push({
+        path: outPath,
+        name: entry.name,
+        dir: extractDir,
+        permissions: entry.permissions ?? '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: entry.size ?? formatByteSizeLabel(entry.content),
+        content: entry.content,
+      });
+      extractedPaths.push(outPath);
+    }
+    return appendCmdLog(
+      [{ kind: 'success', text: `[EXTRACT OK]\n${extractedPaths.map((p) => `  -> ${p}`).join('\n')}` }],
+      { files: nextFiles, score: state.score + 85 },
+      'hit',
+      true,
+      'apt'
+    );
+  }
+
+  // Ownership & Group Management (chown / usermod)
+  if (cmd === 'chown') {
+    const recursive = args.some((a) => a === '-R' || a === '--recursive');
+    const cleanArgs = args.filter((a) => !a.startsWith('-'));
+    const ownerSpec = cleanArgs[0] ?? '';
+    const targetArg = cleanArgs[1] ?? '';
+    if (!ownerSpec || !targetArg) {
+      return appendCmdLog([{ kind: 'error', text: 'Cú pháp: sudo chown -R <user>:<group> <đường_dẫn>' }], {}, 'error', false);
+    }
+    const [newOwner, newGroup] = ownerSpec.split(':');
+    if (!newOwner) {
+      return appendCmdLog([{ kind: 'error', text: 'chown: thiếu tên chủ sở hữu (vd: ubuntu:www-data)' }], {}, 'error', false);
+    }
+    const resolvedTarget = normalizeVfsPath(state.cwd, targetArg);
+    const dirPrefix = resolvedTarget === '/' ? '/' : `${resolvedTarget}/`;
+    const isDirTarget = directoryExistsInVfs(state, resolvedTarget);
+    const matchedSingle = !isDirTarget ? resolveFileMatch(state.files, state.cwd, targetArg) : undefined;
+    let touchedCount = 0;
+    const nextFiles = state.files.map((f) => {
+      if (f.deleted) return f;
+      const matches = isDirTarget
+        ? recursive
+          ? f.path === resolvedTarget || f.dir === resolvedTarget || f.dir.startsWith(dirPrefix)
+          : f.path === resolvedTarget || f.dir === resolvedTarget
+        : matchedSingle?.path === f.path;
+      if (!matches) return f;
+      touchedCount += 1;
+      return {
+        ...f,
+        owner: newOwner,
+        group: newGroup || f.group || newOwner,
+      };
+    });
+    if (touchedCount === 0 && !isDirTarget) {
+      return appendCmdLog([{ kind: 'error', text: `chown: cannot access '${targetArg}': No such file or directory` }], {}, 'error', false);
+    }
+    return appendCmdLog(
+      [
+        {
+          kind: 'success',
+          text: `[CHOWN OK] Đã đổi quyền sở hữu ${resolvedTarget} thành ${newOwner}${newGroup ? `:${newGroup}` : ''} (${touchedCount} tệp cập nhật)`,
+        },
+      ],
+      { files: nextFiles, score: state.score + 85 },
+      'hit',
+      true,
+      'chown'
+    );
+  }
+
+  if (cmd === 'usermod') {
+    const hasAppend = args.some((a) => a === '-aG' || a === '-a' || a === '-Ga');
+    const hasGroupFlag = args.some((a) => a === '-aG' || a === '-G' || a === '-Ga');
+    const cleanArgs = args.filter((a) => !a.startsWith('-'));
+    const groupName = cleanArgs[0] ?? '';
+    const userName = cleanArgs[1] ?? 'ubuntu';
+    if (!hasGroupFlag || !groupName) {
+      return appendCmdLog([{ kind: 'error', text: 'Cú pháp: sudo usermod -aG <nhóm> <user> (vd: sudo usermod -aG docker ubuntu)' }], {}, 'error', false);
+    }
+    if (!hasAppend) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `Cảnh báo: Thiếu cờ "-a" (append)! Hãy dùng "sudo usermod -aG ${groupName} ${userName}" để không làm mất nhóm sudo cũ.` }],
+        {},
+        'error',
+        false
+      );
+    }
+    if (userName !== 'ubuntu') {
+      return appendCmdLog([{ kind: 'error', text: `usermod: user '${userName}' does not exist` }], {}, 'error', false);
+    }
+    const nextGroups = state.userGroups.includes(groupName) ? state.userGroups : [...state.userGroups, groupName];
+    return appendCmdLog(
+      [{ kind: 'success', text: `[USERMOD OK] Đã thêm "${userName}" vào nhóm "${groupName}" (groups: ${nextGroups.join(', ')})` }],
+      { userGroups: nextGroups, score: state.score + 85 },
+      'hit',
+      true,
+      'chown'
+    );
+  }
+
+  // SSH Keygen, SCP & Remote SSH
+  if (cmd === 'ssh-keygen') {
+    const sshDir = '/home/ubuntu/.ssh';
+    const nextDirs = state.directories.includes(sshDir)
+      ? state.directories
+      : [...state.directories, sshDir].sort();
+    const privPath = `${sshDir}/id_ed25519`;
+    const pubPath = `${sshDir}/id_ed25519.pub`;
+    let nextFiles = state.files.filter((f) => f.deleted || (f.path !== privPath && f.path !== pubPath));
+    nextFiles = [
+      ...nextFiles,
+      {
+        path: privPath,
+        name: 'id_ed25519',
+        dir: sshDir,
+        permissions: '-rw-------',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '411B',
+        content: '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ==\n-----END OPENSSH PRIVATE KEY-----',
+      },
+      {
+        path: pubPath,
+        name: 'id_ed25519.pub',
+        dir: sshDir,
+        permissions: '-rw-r--r--',
+        owner: 'ubuntu',
+        group: 'ubuntu',
+        size: '98B',
+        content: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpsProdCluster2025 ubuntu@prod-node',
+      },
+    ];
+    return appendCmdLog(
+      [
+        {
+          kind: 'success',
+          text:
+            `Generating public/private ed25519 key pair.\nYour identification has been saved in ${privPath}\nYour public key has been saved in ${pubPath}\nSHA256:9xProdKeyEd25519Verified ubuntu@prod-node`,
+        },
+      ],
+      { directories: nextDirs, files: nextFiles, sshKeyGenerated: true, score: state.score + 85 },
+      'hit',
+      true,
+      'ssh'
+    );
+  }
+
+  if (cmd === 'scp' || cmd === 'ssh') {
+    if (def.requireChmod600 && !state.sshKeyHardened) {
+      const keyName = def.requireChmod600.split('/').pop() ?? 'bastion.pem';
+      return appendCmdLog(
+        [
+          {
+            kind: 'error',
+            text:
+              `@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@         WARNING: UNPROTECTED PRIVATE KEY FILE!          @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nPermissions 0644 for '${def.requireChmod600}' are too open.\nHãy siết quyền khóa bằng "chmod 600 ~/.ssh/${keyName}" rồi thử lại!`,
+          },
+        ],
+        {},
+        'error',
+        false
+      );
+    }
+
+    if (cmd === 'ssh') {
+      const targetHost = args.find((a) => !a.startsWith('-')) ?? 'ubuntu@10.42.0.50';
+      return appendCmdLog(
+        [{ kind: 'success', text: `[SSH] Xác thực khóa Ed25519 thành công tới ${targetHost} (connection verified).` }],
+        { score: state.score + 55 },
+        'hit',
+        true,
+        'ssh'
+      );
+    }
+
+    const cleanScpArgs: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '-i' || args[i] === '-P') {
+        i += 1;
+        continue;
+      }
+      if (!args[i].startsWith('-')) {
+        cleanScpArgs.push(args[i]);
+      }
+    }
+    const srcArg = cleanScpArgs[0] ?? '';
+    const dstArg = cleanScpArgs[1] ?? '';
+    if (!srcArg || !dstArg) {
+      return appendCmdLog([{ kind: 'error', text: 'Cú pháp: scp <tệp_nguồn> <user@host:đích>' }], {}, 'error', false);
+    }
+    const srcFile = resolveFileMatch(state.files, state.cwd, srcArg);
+    if (!srcFile) {
+      return appendCmdLog([{ kind: 'error', text: `scp: ${srcArg}: No such file or directory` }], {}, 'error', false);
+    }
+    return appendCmdLog(
+      [{ kind: 'success', text: `${srcFile.name}                                  100%  ${srcFile.size}   2.4MB/s   00:00\n[SCP OK] Đã truyền ${srcFile.name} tới ${dstArg}!` }],
+      { scpTransferred: true, score: state.score + 90 },
+      'link',
+      true,
+      'ssh'
+    );
+  }
+
   // Domain 6: Web Server & Deployment
   if (cmd === 'nginx') {
+    if (def.validateNginxConfigPath) {
+      const cfgFile = state.files.find((f) => !f.deleted && f.path === def.validateNginxConfigPath);
+      if (!cfgFile) {
+        return appendCmdLog(
+          [{ kind: 'error', text: `nginx: [emerg] open() "${def.validateNginxConfigPath}" failed (2: No such file)` }],
+          { nginxValidated: false },
+          'error',
+          false
+        );
+      }
+      const syntaxCheck = validateNginxFileText(cfgFile.content);
+      if (!syntaxCheck.ok) {
+        return appendCmdLog([{ kind: 'error', text: syntaxCheck.err }], { nginxValidated: false }, 'error', false);
+      }
+      if (syntaxCheck.hasWrongPortWarning || !checkFileEditRequirements(state.files, def.requireFileEdits)) {
+        return appendCmdLog(
+          [
+            {
+              kind: 'warn',
+              text:
+                'nginx: configuration syntax is ok, NHƯNG proxy_pass vẫn đang trỏ cổng 9999 (App thật chạy ở :3000)!\nHãy mở "nano app.conf" để sửa thành "proxy_pass http://127.0.0.1:3000;".',
+            },
+          ],
+          { nginxValidated: false },
+          'hit',
+          true,
+          'nginx'
+        );
+      }
+    }
     return appendCmdLog(
       [{ kind: 'success', text: 'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful' }],
       { nginxValidated: true, score: state.score + 75 },
@@ -2817,10 +4296,12 @@ export function executeHackerCommand(
     );
   }
   if (cmd === 'curl') {
-    const out = def.requireNginxValidate && !state.nginxValidated
-      ? 'HTTP/1.1 502 Bad Gateway\nServer: nginx/1.24.0 (Gợi ý: chạy "nginx -t" & "systemctl reload nginx")'
-      : `HTTP/1.1 200 OK\nServer: nginx/1.24.0\nX-Deploy-Verify: ${def.targetToken}`;
-    return appendCmdLog([{ kind: 'success', text: out }], { score: state.score + 45 }, 'hit', true, 'curl');
+    const fileEditsBroken = Boolean(def.requireFileEdits && !checkFileEditRequirements(state.files, def.requireFileEdits));
+    const out =
+      def.requireNginxValidate && (!state.nginxValidated || fileEditsBroken)
+        ? 'HTTP/1.1 502 Bad Gateway\nServer: nginx/1.24.0 (Gợi ý: sửa cấu hình qua "nano app.conf", chạy "nginx -t" & "systemctl reload nginx")'
+        : `HTTP/1.1 200 OK\nServer: nginx/1.24.0\nX-Deploy-Verify: ${def.targetToken}`;
+    return appendCmdLog([{ kind: fileEditsBroken ? 'warn' : 'success', text: out }], { score: state.score + 45 }, 'hit', true, 'curl');
   }
   if (cmd === 'git') {
     return appendCmdLog(
@@ -3030,9 +4511,35 @@ export function executeHackerCommand(
   }
 
   if (cmd === 'systemctl' || cmd === 'journalctl' || cmd === 'service') {
+    if (cmd === 'journalctl') {
+      const uIdx = args.indexOf('-u');
+      const svc =
+        uIdx !== -1
+          ? (args[uIdx + 1] ?? def.requireJournalctlInspect ?? 'nginx')
+          : (args.find((a) => !a.startsWith('-')) ?? def.requireJournalctlInspect ?? 'nginx');
+      const logFile = state.files.find((f) => !f.deleted && f.path === `/var/log/${svc}.log`);
+      const matchedJournal = Boolean(def.requireJournalctlInspect && svc.includes(def.requireJournalctlInspect));
+      const threatAlive = state.processes.some((p) => p.isThreat && !p.killed);
+      const output = logFile
+        ? `-- Journal begins at Ubuntu 24.04 boot --\n${logFile.content}`
+        : threatAlive
+          ? `● ${svc}.service — FAILED (Treo bởi tiến trình đang chạy ngầm)`
+          : `● ${svc}.service — ${state.restartedService ? 'ACTIVE' : 'READY'}`;
+      return appendCmdLog(
+        [{ kind: logFile ? 'success' : threatAlive ? 'warn' : 'success', text: output }],
+        {
+          journalInspected: state.journalInspected || matchedJournal,
+          score: state.score + (matchedJournal ? 75 : 25),
+        },
+        'hit',
+        true,
+        matchedJournal ? 'ssh' : 'systemctl'
+      );
+    }
+
     const sub = cmd === 'service' ? (args[1] ?? 'status').toLowerCase() : (args[0] ?? 'status').toLowerCase();
     const svc = cmd === 'service' ? (args[0] ?? def.requireServiceRestart ?? 'nginx') : (args[1] ?? def.requireServiceRestart ?? 'nginx');
-    if (cmd === 'journalctl' || sub === 'status') {
+    if (sub === 'status') {
       const threatAlive = state.processes.some((p) => p.isThreat && !p.killed);
       return appendCmdLog(
         [{ kind: threatAlive ? 'warn' : 'success', text: threatAlive ? `● ${svc}.service — FAILED (Treo bởi tiến trình đang chạy ngầm)` : `● ${svc}.service — ${state.restartedService ? 'ACTIVE' : 'READY'}` }],
@@ -3043,6 +4550,26 @@ export function executeHackerCommand(
       );
     }
     if (sub === 'reload' && svc.includes('nginx')) {
+      if (def.validateNginxConfigPath) {
+        const cfgFile = state.files.find((f) => !f.deleted && f.path === def.validateNginxConfigPath);
+        const syntaxCheck = cfgFile ? validateNginxFileText(cfgFile.content) : { ok: false as const, err: 'Không tìm thấy app.conf' };
+        if (!syntaxCheck.ok) {
+          return appendCmdLog(
+            [{ kind: 'error', text: `Job for nginx.service failed! Lỗi cú pháp:\n${syntaxCheck.err}` }],
+            { nginxValidated: false },
+            'error',
+            false
+          );
+        }
+        if (syntaxCheck.hasWrongPortWarning || !checkFileEditRequirements(state.files, def.requireFileEdits)) {
+          return appendCmdLog(
+            [{ kind: 'error', text: 'nginx reload: file app.conf vẫn còn cổng sai 9999! Hãy sửa thành "proxy_pass http://127.0.0.1:3000;" bằng "nano app.conf".' }],
+            { nginxValidated: false },
+            'error',
+            false
+          );
+        }
+      }
       return appendCmdLog(
         [{ kind: 'success', text: `[NGINX RELOADED] Cấu hình mới đã áp dụng không downtime!` }],
         { nginxValidated: true, score: state.score + 85 },
@@ -3082,6 +4609,15 @@ export function executeHackerCommand(
         false
       );
     }
+    if (def.requireAptPackages && def.requireAptPackages.some((pkg) => !state.installedPackages.includes(pkg))) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy "sudo apt update && sudo apt install ..." trước!' }], {}, 'error', false);
+    }
+    if (def.requireDirectories && def.requireDirectories.some((d) => !state.directories.includes(d))) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy tạo thư mục bằng "mkdir -p ..." trước!' }], {}, 'error', false);
+    }
+    if (def.requireExtractedPaths && def.requireExtractedPaths.some((p) => !state.files.some((f) => !f.deleted && f.path === p))) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy giải nén gói .tar.gz bằng "tar -xzvf ..." trước!' }], {}, 'error', false);
+    }
     if (def.requireExecFile && !state.executedScript) {
       return appendCmdLog([{ kind: 'warn', text: 'Hãy chạy script ("chmod +x ... && ./...") trước!' }], {}, 'error', false);
     }
@@ -3091,8 +4627,32 @@ export function executeHackerCommand(
     if (def.requireDockerInspectOrRestart && !state.dockerHandled) {
       return appendCmdLog([{ kind: 'warn', text: `Hãy "docker restart ${def.requireDockerInspectOrRestart}" trước!` }], {}, 'error', false);
     }
+    if (def.requireFileEdits && !checkFileEditRequirements(state.files, def.requireFileEdits)) {
+      return appendCmdLog([{ kind: 'warn', text: `Hãy mở "nano ..." để sửa file cấu hình trước!` }], {}, 'error', false);
+    }
     if (def.requireNginxValidate && !state.nginxValidated) {
       return appendCmdLog([{ kind: 'warn', text: 'Hãy kiểm tra "nginx -t" hoặc "systemctl reload nginx" trước!' }], {}, 'error', false);
+    }
+    if (def.requireOwnership) {
+      const targetFile = state.files.find((f) => !f.deleted && f.path === def.requireOwnership!.path);
+      if (!targetFile || targetFile.owner !== def.requireOwnership.owner || (def.requireOwnership.group && targetFile.group !== def.requireOwnership.group)) {
+        return appendCmdLog([{ kind: 'warn', text: 'Hãy đổi quyền sở hữu bằng "sudo chown -R ..." trước!' }], {}, 'error', false);
+      }
+    }
+    if (def.requireUserGroup && !state.userGroups.includes(def.requireUserGroup)) {
+      return appendCmdLog([{ kind: 'warn', text: `Hãy thêm nhóm ${def.requireUserGroup} bằng "sudo usermod -aG ${def.requireUserGroup} ubuntu" trước!` }], {}, 'error', false);
+    }
+    if (def.requireSshKeygen && !state.sshKeyGenerated) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy tạo khóa SSH bằng "ssh-keygen -t ed25519" trước!' }], {}, 'error', false);
+    }
+    if (def.requireChmod600 && !state.sshKeyHardened) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy siết quyền khóa SSH bằng "chmod 600 ..." trước!' }], {}, 'error', false);
+    }
+    if (def.requireScpTransferred && !state.scpTransferred) {
+      return appendCmdLog([{ kind: 'warn', text: 'Hãy truyền tệp qua "scp ..." trước!' }], {}, 'error', false);
+    }
+    if (def.requireJournalctlInspect && !state.journalInspected) {
+      return appendCmdLog([{ kind: 'warn', text: `Hãy kiểm tra "journalctl -u ${def.requireJournalctlInspect}" trước!` }], {}, 'error', false);
     }
     if (def.requireK8sScale && !state.k8sScaled) {
       return appendCmdLog([{ kind: 'warn', text: 'Hãy chạy "kubectl scale --replicas=3" trước!' }], {}, 'error', false);
@@ -3132,6 +4692,8 @@ export function getAutocompleteSuggestion(
     ...def.quickCommands,
     'ls -la',
     'whoami',
+    'id',
+    'groups',
     'free -h',
     'uptime',
     'uname -a',
@@ -3141,13 +4703,25 @@ export function getAutocompleteSuggestion(
     'ss -tulpn',
     'docker ps',
     'nginx -t',
+    'systemctl reload nginx',
     'ufw status',
+    'sudo apt update',
+    'sudo apt install jq',
+    'mkdir -p /var/www/app',
+    'tar -xzvf release-v2.tar.gz -C /var/www/app',
+    'sudo chown -R ubuntu:www-data /var/www/html/uploads',
+    'sudo usermod -aG docker ubuntu',
+    'ssh-keygen -t ed25519',
+    'chmod 600 ~/.ssh/bastion.pem',
+    'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env',
+    'journalctl -u web-api',
     'kubectl get pods',
     'terraform apply',
     'history',
     'man ls',
     'help',
     ...state.files.filter((f) => !f.deleted).map((f) => `cat ${f.name}`),
+    ...state.files.filter((f) => !f.deleted).map((f) => `nano ${f.name}`),
     ...state.processes.filter((p) => !p.killed).map((p) => `kill -9 ${p.pid}`),
     ...state.ports.map((p) => `ufw allow ${p.port}`),
     ...state.ports.map((p) => `bypass -p ${p.port}`),
@@ -3234,26 +4808,57 @@ export function computeServerTelemetrySnapshot(
   if (def.requireJunkClean && !state.cleanedJunk) penalties += 14;
   if (def.requireDockerInspectOrRestart && !state.dockerHandled) penalties += 16;
   if (def.requireNginxValidate && !state.nginxValidated) penalties += 14;
+  if (def.requireFileEdits && !checkFileEditRequirements(state.files, def.requireFileEdits)) penalties += 18;
+  if (def.requireAptPackages && def.requireAptPackages.some((pkg) => !state.installedPackages.includes(pkg))) penalties += 14;
+  if (def.requireDirectories && def.requireDirectories.some((d) => !state.directories.includes(d))) penalties += 12;
+  if (def.requireExtractedPaths && def.requireExtractedPaths.some((p) => !state.files.some((f) => !f.deleted && f.path === p))) penalties += 14;
+  if (def.requireOwnership) {
+    const tf = state.files.find((f) => !f.deleted && f.path === def.requireOwnership!.path);
+    if (!tf || tf.owner !== def.requireOwnership.owner || (def.requireOwnership.group && tf.group !== def.requireOwnership.group)) {
+      penalties += 18;
+    }
+  }
+  if (def.requireUserGroup && !state.userGroups.includes(def.requireUserGroup)) penalties += 14;
+  if (def.requireSshKeygen && !state.sshKeyGenerated) penalties += 14;
+  if (def.requireScpTransferred && !state.scpTransferred) penalties += 14;
+  if (def.requireJournalctlInspect && !state.journalInspected) penalties += 12;
   if (def.requireK8sScale && !state.k8sScaled) penalties += 16;
   if (def.requireTerraformApply && !state.terraformApplied) penalties += 16;
   if (def.requireTokenVerify && !state.crackedToken) penalties += 15;
 
   const securityScore = Math.max(8, Math.min(100, 100 - penalties));
 
-  const fwCritical = (def.requireUfwHarden && !state.ufwHardened) || Boolean(def.requireChmod600 && !state.sshKeyHardened);
-  const netCritical = unbypassedVulns > 0 || openBridgesLeft > 0;
-  const hostCritical = aliveThreats > 0 || Boolean(def.requireSafeEnvVar && !state.safeEnvSet);
+  const ownershipPending = Boolean(
+    def.requireOwnership &&
+      (() => {
+        const tf = state.files.find((f) => !f.deleted && f.path === def.requireOwnership!.path);
+        return !tf || tf.owner !== def.requireOwnership.owner || (def.requireOwnership.group && tf.group !== def.requireOwnership.group);
+      })()
+  );
+
+  const fwCritical =
+    (def.requireUfwHarden && !state.ufwHardened) ||
+    Boolean(def.requireChmod600 && !state.sshKeyHardened) ||
+    Boolean(def.requireSshKeygen && !state.sshKeyGenerated) ||
+    Boolean(def.requireUserGroup && !state.userGroups.includes(def.requireUserGroup));
+  const netCritical = unbypassedVulns > 0 || openBridgesLeft > 0 || Boolean(def.requireScpTransferred && !state.scpTransferred);
+  const hostCritical = aliveThreats > 0 || Boolean(def.requireSafeEnvVar && !state.safeEnvSet) || ownershipPending;
   const runtimeCritical =
     failingPods > 0 ||
     (def.requireDockerInspectOrRestart !== undefined && !state.dockerHandled) ||
     (def.requireNginxValidate === true && !state.nginxValidated) ||
+    Boolean(def.requireFileEdits && !checkFileEditRequirements(state.files, def.requireFileEdits)) ||
     (def.requireServiceRestart !== undefined && !state.restartedService) ||
     (def.requirePm2Restart === true && !state.pm2Restarted) ||
-    (def.requireTerraformApply === true && !state.terraformApplied);
+    (def.requireTerraformApply === true && !state.terraformApplied) ||
+    Boolean(def.requireJournalctlInspect && !state.journalInspected);
   const storageCritical =
     diskPct >= 85 ||
     (def.requireJunkClean === true && !state.cleanedJunk) ||
-    (def.requireExecFile !== undefined && !state.executedScript);
+    (def.requireExecFile !== undefined && !state.executedScript) ||
+    Boolean(def.requireDirectories && def.requireDirectories.some((d) => !state.directories.includes(d))) ||
+    Boolean(def.requireExtractedPaths && def.requireExtractedPaths.some((p) => !state.files.some((f) => !f.deleted && f.path === p))) ||
+    Boolean(def.requireAptPackages && def.requireAptPackages.some((pkg) => !state.installedPackages.includes(pkg)));
 
   const serviceCmd = state.k8sPods.length > 0
     ? 'kubectl get pods'
@@ -3261,9 +4866,11 @@ export function computeServerTelemetrySnapshot(
       ? 'docker ps'
       : def.requireNginxValidate
         ? 'nginx -t'
-        : def.requireTerraformApply
-          ? 'terraform apply'
-          : 'pm2 status';
+        : def.requireJournalctlInspect
+          ? `journalctl -u ${def.requireJournalctlInspect}`
+          : def.requireTerraformApply
+            ? 'terraform apply'
+            : 'pm2 status';
 
   const nodes: ServerTopologyNode[] = [
     {

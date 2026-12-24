@@ -14,6 +14,7 @@ import {
   LINUX_MISSIONS,
   MissionRuntimeState,
   renderAsciiPatchDiagram,
+  saveNanoFile,
   tickMissionTrace,
   toggleAsciiBridgeNode,
   UBUNTU_CODEX,
@@ -24,14 +25,14 @@ function recentLogText(state: MissionRuntimeState, count = 3): string {
   return state.logs.slice(-count).map((l) => l.text).join('\n');
 }
 
-test('LINUX_MISSIONS covers all 8 required domains across 16 production incidents with lessons', () => {
+test('LINUX_MISSIONS covers all 8 required domains across 20 production incidents with lessons', () => {
   assert.equal(KNOWLEDGE_DOMAINS.length, 8);
-  assert.equal(LINUX_MISSIONS.length, 16);
+  assert.equal(LINUX_MISSIONS.length, 20);
   const tokens = new Set(LINUX_MISSIONS.map((m) => m.targetToken));
-  assert.equal(tokens.size, 16);
+  assert.equal(tokens.size, 20);
   const domains = new Set(LINUX_MISSIONS.map((m) => m.domainId));
   assert.deepEqual([...domains], [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.equal(UBUNTU_CODEX.length, 22);
+  assert.equal(UBUNTU_CODEX.length, 27);
 
   for (const m of LINUX_MISSIONS) {
     assert.ok(m.productionLesson.length >= 40, `Mission ${m.id} missing productionLesson`);
@@ -40,7 +41,7 @@ test('LINUX_MISSIONS covers all 8 required domains across 16 production incident
   const verifyRequiredIds = LINUX_MISSIONS.filter((m) => m.requireTokenVerify).map((m) => m.id);
   const autoClearIds = LINUX_MISSIONS.filter((m) => !m.requireTokenVerify).map((m) => m.id);
   assert.deepEqual(verifyRequiredIds, [1, 2, 3, 4, 9, 14]);
-  assert.deepEqual(autoClearIds, [5, 6, 7, 8, 10, 11, 12, 13, 15, 16]);
+  assert.deepEqual(autoClearIds, [5, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20]);
 });
 
 test('Domain 1 (Linux Fundamentals): ls -la, grep, pipe wc -l, find, cd, tail & verify/crack', () => {
@@ -306,7 +307,7 @@ test('Live server telemetry snapshot & 8-domain codex mastery track remediation 
   // Domain mastery summary
   const summary = computeDomainProgressSummary(['ls', 'grep', 'chmod', 'kill']);
   assert.equal(summary.totalUnlocked, 4);
-  assert.equal(summary.totalCodex, 22);
+  assert.equal(summary.totalCodex, 27);
   assert.equal(summary.domains.length, 8);
   assert.ok(summary.pct > 0 && summary.pct < 100);
 });
@@ -347,5 +348,93 @@ test('Beginner-friendly study mode has infinite time, generous speed pacing, and
   const linked80 = executeHackerCommand(m7, 'link 80', 'practice');
   assert.equal(linked80.fx, 'link');
 });
+
+test('Real VFS operations (mkdir, touch, cp, mv, rm) and output redirection (> / >>)', () => {
+  let st = createInitialMissionState(0);
+  // Creating nested dir without -p fails cleanly
+  assert.equal(executeHackerCommand(st, 'mkdir /tmp/newapp/logs').fx, 'error');
+  st = executeHackerCommand(st, 'mkdir -p /home/ubuntu/workspace/logs').nextState;
+  assert.ok(st.directories.includes('/home/ubuntu/workspace/logs'));
+
+  st = executeHackerCommand(st, 'cd /home/ubuntu/workspace/logs').nextState;
+  st = executeHackerCommand(st, 'touch app.env').nextState;
+  assert.ok(st.files.some((f) => !f.deleted && f.path === '/home/ubuntu/workspace/logs/app.env'));
+
+  st = executeHackerCommand(st, 'echo "PORT=3000" > app.env').nextState;
+  st = executeHackerCommand(st, 'echo "NODE_ENV=production" >> app.env').nextState;
+  const catOut = executeHackerCommand(st, 'cat app.env').nextState;
+  assert.match(recentLogText(catOut, 2), /PORT=3000/);
+  assert.match(recentLogText(catOut, 2), /NODE_ENV=production/);
+
+  st = executeHackerCommand(st, 'cp app.env app.env.bak').nextState;
+  st = executeHackerCommand(st, 'mv app.env.bak backup.env').nextState;
+  assert.ok(st.files.some((f) => !f.deleted && f.path === '/home/ubuntu/workspace/logs/backup.env'));
+  st = executeHackerCommand(st, 'rm backup.env').nextState;
+  assert.equal(st.files.some((f) => !f.deleted && f.path === '/home/ubuntu/workspace/logs/backup.env'), false);
+});
+
+test('Missions 17-20 cover apt/tar, chown/usermod, interactive nano/nginx -t, and ssh-keygen/scp/journalctl', () => {
+  // Mission 17: apt update enforcement, apt install jq, mkdir -p, tar -xzvf
+  let m17 = createInitialMissionState(16);
+  assert.equal(executeHackerCommand(m17, 'sudo apt install jq').fx, 'error');
+  m17 = executeHackerCommand(m17, 'sudo apt update').nextState;
+  assert.equal(m17.aptUpdated, true);
+  m17 = executeHackerCommand(m17, 'sudo apt install jq').nextState;
+  assert.ok(m17.installedPackages.includes('jq'));
+  m17 = executeHackerCommand(m17, 'mkdir -p /var/www/app').nextState;
+  const m17Clear = executeHackerCommand(m17, 'tar -xzvf release-v2.tar.gz -C /var/www/app');
+  assert.equal(m17Clear.missionCleared, true);
+  assert.ok(m17Clear.nextState.files.some((f) => !f.deleted && f.path === '/var/www/app/server.js'));
+
+  // Mission 18: id, chown -R, usermod -aG enforcement
+  let m18 = createInitialMissionState(17);
+  m18 = executeHackerCommand(m18, 'id').nextState;
+  assert.doesNotMatch(recentLogText(m18, 2), /docker/);
+  assert.equal(executeHackerCommand(m18, 'sudo usermod -G docker ubuntu').fx, 'error');
+  m18 = executeHackerCommand(m18, 'sudo chown -R ubuntu:www-data /var/www/html/uploads').nextState;
+  const m18Clear = executeHackerCommand(m18, 'sudo usermod -aG docker ubuntu');
+  assert.equal(m18Clear.missionCleared, true);
+  m18 = executeHackerCommand(m18Clear.nextState, 'id').nextState;
+  assert.match(recentLogText(m18, 2), /999\(docker\)/);
+
+  // Mission 19: nginx -t fails on initial broken app.conf, nano + saveNanoFile repairs it, reload + curl 200 OK
+  let m19 = createInitialMissionState(18);
+  assert.equal(executeHackerCommand(m19, 'nginx -t').fx, 'error');
+  m19 = executeHackerCommand(m19, 'curl -I http://localhost').nextState;
+  assert.match(recentLogText(m19, 2), /502 Bad Gateway/);
+
+  const nanoRes = executeHackerCommand(m19, 'nano app.conf');
+  assert.equal(nanoRes.openNanoPath, '/etc/nginx/sites-enabled/app.conf');
+  const edited = [
+    'server {',
+    '    listen 80;',
+    '    server_name prod.example.com;',
+    '    location / {',
+    '        proxy_pass http://127.0.0.1:3000;',
+    '        proxy_set_header Host $host;',
+    '    }',
+    '}',
+  ].join('\n');
+  m19 = saveNanoFile(nanoRes.nextState, '/etc/nginx/sites-enabled/app.conf', edited).nextState;
+  const m19NginxOk = executeHackerCommand(m19, 'nginx -t');
+  assert.equal(m19NginxOk.fx, 'clear_mission');
+  assert.equal(m19NginxOk.missionCleared, true);
+  const m19Curl = executeHackerCommand(m19NginxOk.nextState, 'curl -I http://localhost');
+  assert.match(recentLogText(m19Curl.nextState, 2), /200 OK/);
+
+  // Mission 20: ssh-keygen, OpenSSH chmod 600 check on scp, scp, journalctl -u web-api
+  let m20 = createInitialMissionState(19);
+  assert.equal(executeHackerCommand(m20, 'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env').fx, 'error');
+  m20 = executeHackerCommand(m20, 'ssh-keygen -t ed25519').nextState;
+  assert.equal(m20.sshKeyGenerated, true);
+  m20 = executeHackerCommand(m20, 'chmod 600 ~/.ssh/bastion.pem').nextState;
+  assert.equal(m20.sshKeyHardened, true);
+  m20 = executeHackerCommand(m20, 'scp deploy.env ubuntu@10.42.0.50:/srv/app/.env').nextState;
+  assert.equal(m20.scpTransferred, true);
+  const m20Clear = executeHackerCommand(m20, 'journalctl -u web-api');
+  assert.equal(m20Clear.nextState.journalInspected, true);
+  assert.equal(m20Clear.missionCleared, true);
+});
+
 
 

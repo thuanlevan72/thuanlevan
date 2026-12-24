@@ -13,6 +13,7 @@ import {
   Cpu,
   Eraser,
   EyeOff,
+  FileEdit,
   FolderOpen,
   HardDrive,
   Lightbulb,
@@ -46,11 +47,13 @@ import {
   LINUX_MISSIONS,
   MissionRuntimeState,
   renderAsciiPatchDiagram,
+  saveNanoFile,
   tickMissionTrace,
   toggleAsciiBridgeNode,
   UBUNTU_CODEX,
   useHackerPowerup,
 } from '../utils/linuxHackerEngine.ts';
+import { LinuxNanoEditor } from './LinuxNanoEditor.tsx';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 
 type ScreenState = 'title' | 'playing' | 'paused' | 'mission_clear' | 'gameover';
@@ -334,11 +337,10 @@ const ServerTopologyDeck = memo(function ServerTopologyDeck({
               </g>
             );
           })}
-          <circle r="2.6" fill="#22D3EE">
-            <animateMotion dur="2.8s" repeatCount="indefinite">
-              <mpath href="#linuxBusTrack" />
-            </animateMotion>
-          </circle>
+          <circle cx="98" cy="8" r="2.2" fill="#22D3EE" opacity="0.85" />
+          <circle cx="199" cy="8" r="2.2" fill="#22D3EE" opacity="0.85" />
+          <circle cx="300" cy="8" r="2.2" fill="#22D3EE" opacity="0.85" />
+          <circle cx="401" cy="8" r="2.2" fill="#22D3EE" opacity="0.85" />
         </svg>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 mobile-ls:grid-cols-5 gap-1.5 font-mono">
@@ -406,6 +408,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
   const [revealedHintOnMission, setRevealedHintOnMission] = useState<boolean>(false);
 
   const [runtime, setRuntime] = useState<MissionRuntimeState>(() => createInitialMissionState(0));
+  const [nanoState, setNanoState] = useState<{ path: string; draft: string; dirty: boolean } | null>(null);
   const [commandInput, setCommandInput] = useState<string>('');
   const [cmdHistory, setCmdHistory] = useState<string[]>([]);
   const [historyCursor, setHistoryCursor] = useState<number>(-1);
@@ -649,6 +652,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       lastCommittedIntTraceRef.current = 0;
       lastReactCommitMsRef.current = performance.now();
       setRuntime(nextRuntime);
+      setNanoState(null);
       setCommandInput('');
       setHistoryCursor(-1);
       setRevealedHintOnMission(false);
@@ -681,6 +685,11 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (nanoState) {
+          setNanoState(null);
+          window.requestAnimationFrame(() => inputRef.current?.focus());
+          return;
+        }
         setScreenState((prev) => (prev === 'playing' ? 'paused' : prev === 'paused' ? 'playing' : prev));
         return;
       }
@@ -704,7 +713,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [codexUnlocked, handleStartFromTitle, runtime.missionIndex, screenState, startMission]);
+  }, [codexUnlocked, handleStartFromTitle, nanoState, runtime.missionIndex, screenState, startMission]);
 
   const handleOutcome = useCallback(
     (outcome: ReturnType<typeof executeHackerCommand>) => {
@@ -715,17 +724,28 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       playTerminalFx(outcome.fx, soundEnabled, audioCtxRef);
       triggerCmdPulse(outcome.fx === 'error' ? 'err' : 'ok');
 
+      if (outcome.openNanoPath) {
+        const targetFile = outcome.nextState.files.find((f) => !f.deleted && f.path === outcome.openNanoPath);
+        setNanoState({
+          path: outcome.openNanoPath,
+          draft: targetFile?.content ?? '',
+          dirty: false,
+        });
+      }
+
       if (outcome.nextState.score > bestScore) {
         setBestScore(outcome.nextState.score);
         saveNumber(SAVE_BEST_KEY, outcome.nextState.score);
       }
 
       if (outcome.nextState.tracePercent >= 100) {
+        setNanoState(null);
         triggerGameOver('traced', outcome.nextState);
         return;
       }
 
       if (outcome.missionCleared) {
+        setNanoState(null);
         const nextStage = Math.min(LINUX_MISSIONS.length - 1, outcome.nextState.missionIndex + 1);
         if (nextStage > highestReachedMission) {
           setHighestReachedMission(nextStage);
@@ -741,6 +761,20 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     },
     [bestScore, highestReachedMission, soundEnabled, triggerCmdPulse, triggerGameOver]
   );
+
+  const handleSaveNano = useCallback(() => {
+    if (!nanoState || screenState !== 'playing') return;
+    const outcome = saveNanoFile(runtimeRef.current, nanoState.path, nanoState.draft);
+    setNanoState((prev) => (prev ? { ...prev, dirty: false } : null));
+    handleOutcome(outcome);
+  }, [handleOutcome, nanoState, screenState]);
+
+  const handleCloseNano = useCallback(() => {
+    setNanoState(null);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }, []);
 
   const runCommandString = useCallback(
     (rawCmd: string) => {
@@ -926,7 +960,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                   UBUNTU 24.04 LTS · SRE WORKSTATION
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>16 BÀI HỌC · 8 CHỦ ĐỀ</span>
+                <span>{LINUX_MISSIONS.length} BÀI HỌC · 8 CHỦ ĐỀ</span>
               </div>
               <div className="text-xs font-mono text-cyan-300 tabular-nums">
                 LÀM CHỦ {domainProgress.totalUnlocked}/{domainProgress.totalCodex} NHÓM LỆNH ({domainProgress.pct}%)
@@ -938,7 +972,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 Ubuntu CLI Thực Tế · Học &amp; Thực Hành Công Việc
               </h2>
               <p className="text-xs sm:text-sm text-emerald-100/80 max-w-2xl leading-relaxed">
-                Luyện từng bước <strong className="text-cyan-300">16 bài thực hành Ubuntu sát môi trường đi làm</strong>: giải thích rõ từng tham số cờ lệnh, thực hành không giới hạn thời gian ở chế độ Học Tập, từ cơ bản (ls, grep, chmod) tới Docker, Nginx, UFW &amp; Kubernetes.
+                Luyện từng bước <strong className="text-cyan-300">{LINUX_MISSIONS.length} bài thực hành Ubuntu sát môi trường đi làm</strong>: tự tạo thư mục &amp; sửa file bằng <code className="text-amber-300">nano</code>, cài gói <code className="text-amber-300">apt</code>, phân quyền <code className="text-amber-300">chown</code>, khóa SSH/SCP tới Docker, Nginx &amp; Kubernetes.
               </p>
             </div>
 
@@ -1014,7 +1048,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                   <span className="text-[10px] text-cyan-300 shrink-0">Không hết giờ</span>
                 </div>
                 <p className="text-[11px] text-emerald-200/80 mt-1 leading-snug">
-                  Mở sẵn 16/16 bài, thoải mái suy nghĩ &amp; đọc giải nghĩa từng cờ lệnh trước khi gõ.
+                  Mở sẵn {LINUX_MISSIONS.length}/{LINUX_MISSIONS.length} bài, thoải mái suy nghĩ &amp; đọc giải nghĩa từng cờ lệnh trước khi gõ.
                 </p>
               </button>
               <button
@@ -1042,7 +1076,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                 <span className="uppercase tracking-wider text-emerald-400 font-bold">
-                  Chọn Bài Học ({activeDomainFilter === 0 ? 'Tất cả 16 bài' : `Chủ đề #${activeDomainFilter}`})
+                  Chọn Bài Học ({activeDomainFilter === 0 ? `Tất cả ${LINUX_MISSIONS.length} bài` : `Chủ đề #${activeDomainFilter}`})
                 </span>
                 {activeDomainFilter !== 0 && (
                   <button
@@ -1050,7 +1084,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                     onClick={() => setActiveDomainFilter(0)}
                     className="text-cyan-300 hover:underline cursor-pointer"
                   >
-                    Hiện tất cả 16 bài
+                    Hiện tất cả {LINUX_MISSIONS.length} bài
                   </button>
                 )}
               </div>
@@ -1107,7 +1141,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
               {bestScore > 0 && (
                 <div className="text-xs font-mono text-amber-300 tabular-nums">
-                  Kỷ lục: {bestScore} điểm · Đã mở: {highestReachedMission + 1}/16
+                  Kỷ lục: {bestScore} điểm · Đã mở: {highestReachedMission + 1}/{LINUX_MISSIONS.length}
                 </div>
               )}
             </div>
@@ -1138,18 +1172,12 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                   <path id="titleClusterBus" d="M 44 46 L 298 46" />
                 </defs>
                 <rect x="4" y="4" width="332" height="120" rx="8" fill="#050F0B" stroke="#14532D" strokeWidth="1.2" />
-                {/* Connecting Bus + Optical Packet Pulse */}
+                {/* Connecting Bus + Optical Interconnect Nodes */}
                 <use href="#titleClusterBus" fill="none" stroke="#1E3A2F" strokeWidth="2.2" strokeDasharray="4 3" />
-                <circle r="3" fill="#34D399">
-                  <animateMotion dur="2.6s" repeatCount="indefinite">
-                    <mpath href="#titleClusterBus" />
-                  </animateMotion>
-                </circle>
-                <circle r="2.5" fill="#38BDF8">
-                  <animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite">
-                    <mpath href="#titleClusterBus" />
-                  </animateMotion>
-                </circle>
+                <circle cx="76" cy="46" r="2.5" fill="#34D399" />
+                <circle cx="140" cy="46" r="2.5" fill="#38BDF8" />
+                <circle cx="204" cy="46" r="2.5" fill="#34D399" />
+                <circle cx="268" cy="46" r="2.5" fill="#38BDF8" />
                 {/* 5 Cluster Layer Nodes */}
                 {[
                   { x: 22, label: 'UFW', color: '#F43F5E', sub: 'Edge' },
@@ -1185,7 +1213,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                   <span style={{ color: selectedMissionDomain.color }}>
                     {selectedMissionDomain.title}
                   </span>
-                  <span className="text-amber-300 tabular-nums">Bài {selectedMissionDef.id}/16</span>
+                  <span className="text-amber-300 tabular-nums">Bài {selectedMissionDef.id}/{LINUX_MISSIONS.length}</span>
                 </div>
                 <div className="text-sm text-white font-bold leading-snug">
                   {selectedMissionDef.title}
@@ -1570,126 +1598,140 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             </div>
           </div>
 
-          {/* Memoized Terminal Log <pre> Feed */}
-          <TerminalLogFeed
-            logs={runtime.logs}
-            logViewportRef={logViewportRef}
-            onFocusInput={handleFocusTerminalInput}
-          />
-
-          {/* Quick Clickable Ubuntu Learning Command Deck */}
-          <div className="px-3 py-2 bg-[#060F0B] border-t border-emerald-900/70 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono text-emerald-400/80">
-              <span>
-                {hackerMode === 'practice'
-                  ? 'Lệnh thực hành gợi ý (nhấp để chạy hoặc tự gõ ở dưới):'
-                  : 'Lệnh kiểm tra nhanh (nhấp để điền vào terminal):'}
-              </span>
-              {autocompleteHint && (
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    setCommandInput(autocompleteHint);
-                    inputRef.current?.focus();
-                  }}
-                  className="text-cyan-300 hover:underline cursor-pointer"
-                >
-                  Tab → {autocompleteHint}
-                </button>
-              )}
-            </div>
-            <div className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 gap-1.5">
-              {(hackerMode === 'practice'
-                ? Array.from(new Set([...currentMission.quickCommands, 'whoami', 'free -h', 'pwd']))
-                : ['ls -la', 'ps aux', 'df -h', 'ss -tulpn', 'free -h', 'man', 'clear']
-              ).map((qCmd) => {
-                const isSuggested = hackerMode === 'practice' && smartNextHint.command === qCmd;
-                return (
-                  <button
-                    key={qCmd}
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => {
-                      if (hackerMode === 'practice') {
-                        runCommandString(qCmd);
-                      } else {
-                        setCommandInput(qCmd);
-                      }
-                      inputRef.current?.focus();
-                    }}
-                    className={`min-h-[40px] shrink-0 px-3 py-1.5 rounded-md border font-mono text-xs transition-colors cursor-pointer ${
-                      isSuggested
-                        ? 'border-amber-400 bg-amber-400/20 text-amber-200 font-bold ring-1 ring-amber-400/50'
-                        : 'border-emerald-800/80 bg-[#0A1912] hover:bg-emerald-500/20 hover:border-emerald-400 text-emerald-200'
-                    }`}
-                  >
-                    {qCmd}
-                  </button>
-                );
-              })}
-              {['-la', '| grep ', '--help', 'verify '].map((frag) => (
-                <button
-                  key={frag}
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    setCommandInput((prev) => `${prev.trimEnd()} ${frag}`.trimStart());
-                    inputRef.current?.focus();
-                  }}
-                  className="sm:hidden min-h-[40px] shrink-0 px-2.5 py-1.5 rounded-md border border-cyan-800/70 bg-[#071516] font-mono text-xs text-cyan-200 cursor-pointer"
-                >
-                  {frag.trim()}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Active Command Line Input with Ghost Tab Autocomplete */}
-          <form
-            onSubmit={handleSubmitForm}
-            className="flex items-center gap-2 px-3 py-2 bg-[#020504] border-t border-emerald-700/60"
-          >
-            <label
-              htmlFor="linux-hacker-cli-input"
-              className="font-mono text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap shrink-0"
-            >
-              <span className="hidden sm:inline">ubuntu@prod-node</span>
-              <span className="sm:hidden">cli</span>
-              :{runtime.cwd}$
-            </label>
-            <div className="relative flex-1 min-w-0 flex items-center">
-              {ghostSuffix && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center font-mono text-base sm:text-sm whitespace-pre overflow-hidden"
-                >
-                  <span className="invisible">{commandInput}</span>
-                  <span className="text-emerald-600/80">{ghostSuffix}</span>
-                </div>
-              )}
-              <input
-                id="linux-hacker-cli-input"
-                ref={inputRef}
-                type="text"
-                value={commandInput}
-                onChange={(e) => setCommandInput(e.target.value)}
-                onKeyDown={handleInputKeyDown}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Gõ lệnh Ubuntu (ls -la, grep, ps aux...)"
-                className="relative z-10 w-full bg-transparent text-emerald-100 placeholder:text-emerald-700 font-mono text-base sm:text-sm focus:outline-none min-h-[40px]"
+          {nanoState ? (
+            <LinuxNanoEditor
+              filePath={nanoState.path}
+              draft={nanoState.draft}
+              dirty={nanoState.dirty}
+              hintText={currentMission.requireFileEdits?.label}
+              onChange={(nextDraft) =>
+                setNanoState((prev) => (prev ? { ...prev, draft: nextDraft, dirty: true } : null))
+              }
+              onSave={handleSaveNano}
+              onClose={handleCloseNano}
+            />
+          ) : (
+            <>
+              {/* Memoized Terminal Log <pre> Feed */}
+              <TerminalLogFeed
+                logs={runtime.logs}
+                logViewportRef={logViewportRef}
+                onFocusInput={handleFocusTerminalInput}
               />
-            </div>
-            <button
-              type="submit"
-              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#03120B] font-mono font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Thực thi
-            </button>
-          </form>
+
+              {/* Quick Clickable Ubuntu Learning Command Deck */}
+              <div className="px-3 py-2 bg-[#060F0B] border-t border-emerald-900/70 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-mono text-emerald-400/80">
+                  <span>
+                    {hackerMode === 'practice'
+                      ? 'Lệnh thực hành gợi ý (nhấp để chạy hoặc tự gõ ở dưới):'
+                      : 'Lệnh kiểm tra nhanh (nhấp để điền vào terminal):'}
+                  </span>
+                  {autocompleteHint && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        setCommandInput(autocompleteHint);
+                        inputRef.current?.focus();
+                      }}
+                      className="text-cyan-300 hover:underline cursor-pointer"
+                    >
+                      Tab → {autocompleteHint}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 gap-1.5">
+                  {(hackerMode === 'practice'
+                    ? Array.from(new Set([...currentMission.quickCommands, 'whoami', 'free -h', 'pwd']))
+                    : ['ls -la', 'ps aux', 'df -h', 'ss -tulpn', 'free -h', 'man', 'clear']
+                  ).map((qCmd) => {
+                    const isSuggested = hackerMode === 'practice' && smartNextHint.command === qCmd;
+                    return (
+                      <button
+                        key={qCmd}
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => {
+                          if (hackerMode === 'practice') {
+                            runCommandString(qCmd);
+                          } else {
+                            setCommandInput(qCmd);
+                          }
+                          inputRef.current?.focus();
+                        }}
+                        className={`min-h-[40px] shrink-0 px-3 py-1.5 rounded-md border font-mono text-xs transition-colors cursor-pointer ${
+                          isSuggested
+                            ? 'border-amber-400 bg-amber-400/20 text-amber-200 font-bold ring-1 ring-amber-400/50'
+                            : 'border-emerald-800/80 bg-[#0A1912] hover:bg-emerald-500/20 hover:border-emerald-400 text-emerald-200'
+                        }`}
+                      >
+                        {qCmd}
+                      </button>
+                    );
+                  })}
+                  {['-la', '| grep ', '--help', 'verify '].map((frag) => (
+                    <button
+                      key={frag}
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        setCommandInput((prev) => `${prev.trimEnd()} ${frag}`.trimStart());
+                        inputRef.current?.focus();
+                      }}
+                      className="sm:hidden min-h-[40px] shrink-0 px-2.5 py-1.5 rounded-md border border-cyan-800/70 bg-[#071516] font-mono text-xs text-cyan-200 cursor-pointer"
+                    >
+                      {frag.trim()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Command Line Input with Ghost Tab Autocomplete */}
+              <form
+                onSubmit={handleSubmitForm}
+                className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 px-3 py-2 bg-[#020504] border-t border-emerald-700/60"
+              >
+                <label
+                  htmlFor="linux-hacker-cli-input"
+                  className="w-full sm:w-auto font-mono text-[11px] sm:text-sm font-bold text-emerald-400 truncate sm:whitespace-nowrap shrink-0"
+                >
+                  ubuntu@prod-node:{runtime.cwd}$
+                </label>
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  {ghostSuffix && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex items-center font-mono text-base sm:text-sm whitespace-pre overflow-hidden"
+                    >
+                      <span className="invisible">{commandInput}</span>
+                      <span className="text-emerald-600/80">{ghostSuffix}</span>
+                    </div>
+                  )}
+                  <input
+                    id="linux-hacker-cli-input"
+                    ref={inputRef}
+                    type="text"
+                    value={commandInput}
+                    onChange={(e) => setCommandInput(e.target.value)}
+                    onKeyDown={handleInputKeyDown}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="Gõ lệnh Ubuntu (ls -la, nano app.conf, mkdir...)"
+                    className="relative z-10 w-full bg-transparent text-emerald-100 placeholder:text-emerald-700 font-mono text-base sm:text-sm focus:outline-none min-h-[40px]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#03120B] font-mono font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Thực thi
+                </button>
+              </form>
+            </>
+          )}
         </div>
 
         {/* RIGHT: Switchable Tactical Objectives + ASCII/Processes + Ubuntu Codex */}
@@ -1798,20 +1840,46 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                     UFW ({runtime.ufwRules.length})
                   </span>
                 </div>
-                <div className="text-emerald-200/80 space-y-0.5">
+                <div className="text-emerald-200/80 space-y-1">
                   {runtime.files
                     .filter((f) => !f.deleted && f.dir === runtime.cwd && (!f.hidden || runtime.learnedCommands.includes('ls')))
-                    .slice(0, 4)
+                    .slice(0, 5)
                     .map((f) => (
-                      <div key={f.path} className="flex items-center justify-between gap-2 truncate">
+                      <div key={f.path} className="flex items-center justify-between gap-2">
                         <span className="truncate text-emerald-100">{f.name}</span>
-                        <span className="text-[10px] text-emerald-400/80 shrink-0">{f.permissions}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] text-emerald-400/80">
+                            {f.owner}:{f.group ?? f.owner}
+                          </span>
+                          <span className="text-[10px] text-emerald-500/80">{f.permissions}</span>
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() =>
+                              setNanoState({
+                                path: f.path,
+                                draft: f.content,
+                                dirty: false,
+                              })
+                            }
+                            aria-label={`Sửa ${f.name} bằng nano`}
+                            title={`Mở trình soạn thảo nano cho ${f.name}`}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-cyan-700/60 bg-cyan-950/40 hover:border-cyan-400 text-[10px] text-cyan-200 cursor-pointer"
+                          >
+                            <FileEdit className="w-2.5 h-2.5" aria-hidden="true" />
+                            <span>nano</span>
+                          </button>
+                        </div>
                       </div>
                     ))}
                   {runtime.files.some((f) => !f.deleted && f.dir === runtime.cwd && f.hidden) &&
                     !runtime.learnedCommands.includes('ls') && (
                       <div className="text-[10px] text-amber-300/85">Có tệp ẩn (.) — dùng ls -la để kiểm tra</div>
                     )}
+                  <div className="pt-1 border-t border-emerald-950/80 flex flex-wrap items-center justify-between gap-1 text-[10px] text-emerald-400/85">
+                    <span>Nhóm: {runtime.userGroups.join(', ')}</span>
+                    <span>Gói APT: {runtime.installedPackages.length}</span>
+                  </div>
                 </div>
               </div>
 
@@ -2338,7 +2406,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               }`}
             >
               {endResultKind === 'victory'
-                ? 'Hoàn Thành Toàn Bộ 16 Bài Thực Hành Ubuntu!'
+                ? `Hoàn Thành Toàn Bộ ${LINUX_MISSIONS.length} Bài Thực Hành Ubuntu!`
                 : 'Hết Thời Gian Thử Thách — Đừng Lo!'}
             </h3>
 
