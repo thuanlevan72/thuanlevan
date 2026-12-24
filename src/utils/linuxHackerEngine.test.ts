@@ -311,3 +311,41 @@ test('Live server telemetry snapshot & 8-domain codex mastery track remediation 
   assert.ok(summary.pct > 0 && summary.pct < 100);
 });
 
+test('Beginner-friendly study mode has infinite time, generous speed pacing, and real Ubuntu commands without penalty', () => {
+  // All 16 lessons must have beginner workContext, beginnerSteps, and detailed lessonTips
+  for (const m of LINUX_MISSIONS) {
+    assert.ok(m.workContext && m.workContext.length >= 20, `Mission ${m.id} missing workContext`);
+    assert.ok(m.beginnerSteps && m.beginnerSteps.length >= 3, `Mission ${m.id} missing beginnerSteps`);
+    assert.ok(m.lessonTips.length >= 2, `Mission ${m.id} missing lessonTips`);
+    const init = createInitialMissionState(m.id - 1);
+    assert.equal(computeTraceRatePerSec(init, 'practice'), 0, `Mission ${m.id} practice mode must have 0%/s`);
+    const speedRate = computeTraceRatePerSec(init, 'speed');
+    const approxSeconds = 100 / speedRate;
+    assert.ok(approxSeconds >= 160, `Mission ${m.id} speed timer (${approxSeconds.toFixed(1)}s) is too short`);
+  }
+
+  // Practice mode never advances tracePercent even after many ticks
+  let m5 = createInitialMissionState(4);
+  for (let i = 0; i < 50; i++) {
+    m5 = tickMissionTrace(m5, 0.2, 'practice');
+  }
+  assert.equal(m5.tracePercent, 0);
+  assert.ok(m5.missionElapsedSec >= 9.9);
+
+  // Everyday Ubuntu inspection commands & typos incur zero trace penalty
+  let m1 = createInitialMissionState(0);
+  for (const cmd of ['whoami', 'id', 'hostname', 'uname -a', 'free -h', 'uptime', 'ls --help', 'sl', 'cd /nope', 'verify WRONG']) {
+    const res = executeHackerCommand(m1, cmd, 'practice');
+    m1 = res.nextState;
+    assert.equal(m1.tracePercent, 0, `Command "${cmd}" added trace penalty in practice mode`);
+  }
+
+  // Real ufw allow <port> unlocks incident ports on Mission 7 just like bypass -p
+  let m7 = createInitialMissionState(6);
+  m7 = executeHackerCommand(m7, 'ufw allow 80', 'practice').nextState;
+  assert.equal(m7.ports.find((p) => p.port === 80)?.bypassed, true);
+  const linked80 = executeHackerCommand(m7, 'link 80', 'practice');
+  assert.equal(linked80.fx, 'link');
+});
+
+

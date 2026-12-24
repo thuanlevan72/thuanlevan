@@ -7,6 +7,7 @@ import {
   BookOpen,
   Box,
   CheckCircle2,
+  Clock,
   Cloud,
   Copy,
   Cpu,
@@ -102,6 +103,13 @@ function saveCodex(items: string[]) {
   } catch {
     // Ignore storage errors
   }
+}
+
+function formatElapsed(sec: number): string {
+  const total = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function playTerminalFx(
@@ -384,7 +392,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     return 'title';
   });
 
-  const [hackerMode, setHackerMode] = useState<HackerMode>('speed');
+  const [hackerMode, setHackerMode] = useState<HackerMode>('practice');
   const [selectedStartMission, setSelectedStartMission] = useState<number>(0);
   const [activeDomainFilter, setActiveDomainFilter] = useState<KnowledgeDomainId | 0>(0);
   const [highestReachedMission, setHighestReachedMission] = useState<number>(() =>
@@ -545,7 +553,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     [bestScore, soundEnabled]
   );
 
-  // Real-time Trace ticking loop (10Hz DOM-direct SLA bar + ~1Hz React sync to prevent lag)
+  // Real-time Trace / Study timer loop (10Hz DOM-direct bar + ~1Hz React sync to prevent lag)
   useEffect(() => {
     if (screenState !== 'playing') return;
     let lastTime = performance.now();
@@ -558,22 +566,45 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       const next = tickMissionTrace(prev, dt, hackerMode);
       runtimeRef.current = next;
 
+      if (hackerMode === 'practice') {
+        const obj = getMissionObjectives(next);
+        const pct = obj.steps.length > 0
+          ? Math.round((obj.steps.filter((s) => s.done).length / obj.steps.length) * 100)
+          : 0;
+        if (traceBarRef.current) {
+          traceBarRef.current.style.transform = `scaleX(${Math.max(0.04, pct / 100).toFixed(4)})`;
+        }
+        if (tracePctRef.current) {
+          tracePctRef.current.textContent = `Đã học ${formatElapsed(next.missionElapsedSec)}`;
+        }
+        if (traceLabelRef.current) {
+          traceLabelRef.current.textContent = 'HỌC TẬP THỰC HÀNH · KHÔNG GIỚI HẠN GIỜ';
+        }
+        const nextSec = Math.floor(next.missionElapsedSec);
+        if (nextSec !== Math.floor(prev.missionElapsedSec) && now - lastReactCommitMsRef.current >= 950) {
+          lastReactCommitMsRef.current = now;
+          setRuntime(next);
+        }
+        return;
+      }
+
       // Update SLA progress bar & % directly on the DOM via GPU transform (0 React renders)
       const pct = Math.min(100, Math.max(0, next.tracePercent));
+      const rate = computeTraceRatePerSec(next, hackerMode);
+      const estRemainSec = rate > 0 ? Math.max(0, Math.round((100 - pct) / rate)) : 999;
       if (traceBarRef.current) {
         traceBarRef.current.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
       }
       if (tracePctRef.current) {
-        tracePctRef.current.textContent = `${Math.round(pct)}%`;
+        tracePctRef.current.textContent = `${Math.round(pct)}% · ~${formatElapsed(estRemainSec)}`;
       }
       if (traceLabelRef.current) {
-        const rate = computeTraceRatePerSec(next, hackerMode);
         traceLabelRef.current.textContent =
           next.traceFreezeTimer > 0
-            ? `GIA HẠN SLA (${next.traceFreezeTimer.toFixed(1)}s)`
+            ? `TẠM DỪNG ĐỒNG HỒ (${next.traceFreezeTimer.toFixed(1)}s)`
             : next.tracePercent >= 75
-              ? 'NGUY HIỂM · QUÁ HẠN SLA!'
-              : `SLA ALERT (+${rate.toFixed(1)}%/s)`;
+              ? `SẮP HẾT GIỜ (+${rate.toFixed(2)}%/s)`
+              : `THỜI GIAN SỰ CỐ (+${rate.toFixed(2)}%/s)`;
       }
 
       if (next.tracePercent >= 80) {
@@ -722,10 +753,10 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
       if (trimmed.toLowerCase() === 'hint') {
         setRevealedHintOnMission(true);
       }
-      const outcome = executeHackerCommand(runtimeRef.current, trimmed);
+      const outcome = executeHackerCommand(runtimeRef.current, trimmed, hackerMode);
       handleOutcome(outcome);
     },
-    [handleOutcome, screenState]
+    [hackerMode, handleOutcome, screenState]
   );
 
   const triggerPowerup = useCallback(
@@ -885,17 +916,17 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           }}
         />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 sm:p-7 lg:p-8 items-start">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 sm:p-5 lg:p-6 items-start">
           {/* Left Setup & 8-Domain Mission Selector */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/70 pb-3">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/70 pb-2.5">
               <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono text-emerald-400">
                 <span className="inline-flex items-center gap-1.5 text-emerald-200 font-bold">
                   <Server className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                   UBUNTU 24.04 LTS · SRE WORKSTATION
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>16 SỰ CỐ · 8 LĨNH VỰC</span>
+                <span>16 BÀI HỌC · 8 CHỦ ĐỀ</span>
               </div>
               <div className="text-xs font-mono text-cyan-300 tabular-nums">
                 LÀM CHỦ {domainProgress.totalUnlocked}/{domainProgress.totalCodex} NHÓM LỆNH ({domainProgress.pct}%)
@@ -904,11 +935,10 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
             <div className="space-y-1.5">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight max-w-2xl">
-                Ubuntu CLI Production · Thực Chiến Sự Cố
+                Ubuntu CLI Thực Tế · Học &amp; Thực Hành Công Việc
               </h2>
               <p className="text-xs sm:text-sm text-emerald-100/80 max-w-2xl leading-relaxed">
-                Ứng cứu trực tiếp <strong className="text-cyan-300">16 sự cố hệ thống thực tế trên 8 trụ cột Ubuntu → DevOps</strong>:
-                từ đọc log, phân quyền Bash, xử lý đầy ổ đĩa, nối mạch port, Docker, Nginx, tường lửa UFW tới Kubernetes &amp; Terraform.
+                Luyện từng bước <strong className="text-cyan-300">16 bài thực hành Ubuntu sát môi trường đi làm</strong>: giải thích rõ từng tham số cờ lệnh, thực hành không giới hạn thời gian ở chế độ Học Tập, từ cơ bản (ls, grep, chmod) tới Docker, Nginx, UFW &amp; Kubernetes.
               </p>
             </div>
 
@@ -916,9 +946,9 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             <div className="rounded-xl border border-emerald-900/80 bg-[#07110D] p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] font-mono">
                 <span className="text-emerald-300 font-bold uppercase tracking-wider">
-                  Ma Trận Năng Lực 8 Trụ Cột SRE
+                  Lộ Trình 8 Kỹ Năng Ubuntu &amp; DevOps
                 </span>
-                <span className="text-emerald-400/80">Nhấp để lọc theo lĩnh vực</span>
+                <span className="text-emerald-400/80">Nhấp để lọc theo chủ đề</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono">
                 {domainProgress.domains.map((dom) => {
@@ -970,25 +1000,6 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setHackerMode('speed')}
-                className={`p-3 rounded-xl border font-mono text-left transition-colors cursor-pointer ${
-                  hackerMode === 'speed'
-                    ? 'bg-emerald-500/20 border-emerald-400 text-white'
-                    : 'bg-[#08130E] text-emerald-200 border-emerald-900 hover:border-emerald-500'
-                }`}
-              >
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className={hackerMode === 'speed' ? 'text-emerald-300' : ''}>
-                    Thực Chiến Production
-                  </span>
-                  <span className="text-[10px] text-amber-300">SLA thực</span>
-                </div>
-                <p className="text-[11px] text-emerald-200/75 mt-1 leading-snug">
-                  Tự điều tra log &amp; gõ lệnh chính xác, không lộ mã token.
-                </p>
-              </button>
-              <button
-                type="button"
                 onClick={() => setHackerMode('practice')}
                 className={`p-3 rounded-xl border font-mono text-left transition-colors cursor-pointer ${
                   hackerMode === 'practice'
@@ -996,14 +1007,33 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                     : 'bg-[#08130E] text-emerald-200 border-emerald-900 hover:border-cyan-500'
                 }`}
               >
-                <div className="flex items-center justify-between text-xs font-bold">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span className={hackerMode === 'practice' ? 'text-cyan-300' : ''}>
-                    Thực Tập Sandbox
+                    Học &amp; Thực Tập (Khuyên dùng)
                   </span>
-                  <span className="text-[10px] text-cyan-300">Mở 16/16 · Gợi ý 4x chậm</span>
+                  <span className="text-[10px] text-cyan-300 shrink-0">Không hết giờ</span>
                 </div>
-                <p className="text-[11px] text-emerald-200/75 mt-1 leading-snug">
-                  Mở sẵn toàn bộ 16 sự cố, có hướng dẫn từng bước &amp; nút chạy mẫu.
+                <p className="text-[11px] text-emerald-200/80 mt-1 leading-snug">
+                  Mở sẵn 16/16 bài, thoải mái suy nghĩ &amp; đọc giải nghĩa từng cờ lệnh trước khi gõ.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setHackerMode('speed')}
+                className={`p-3 rounded-xl border font-mono text-left transition-colors cursor-pointer ${
+                  hackerMode === 'speed'
+                    ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                    : 'bg-[#08130E] text-emerald-200 border-emerald-900 hover:border-emerald-500'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className={hackerMode === 'speed' ? 'text-emerald-300' : ''}>
+                    Thực Chiến Sự Cố
+                  </span>
+                  <span className="text-[10px] text-amber-300 shrink-0">4–6 phút / bài</span>
+                </div>
+                <p className="text-[11px] text-emerald-200/80 mt-1 leading-snug">
+                  Tự đọc log tìm mã, gõ nhầm không bị trừ giờ, có thêm nút gia hạn thời gian.
                 </p>
               </button>
             </div>
@@ -1012,7 +1042,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                 <span className="uppercase tracking-wider text-emerald-400 font-bold">
-                  Chọn Sự Cố ({activeDomainFilter === 0 ? 'Tất cả 16 màn' : `Lọc lĩnh vực #${activeDomainFilter}`})
+                  Chọn Bài Học ({activeDomainFilter === 0 ? 'Tất cả 16 bài' : `Chủ đề #${activeDomainFilter}`})
                 </span>
                 {activeDomainFilter !== 0 && (
                   <button
@@ -1020,7 +1050,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                     onClick={() => setActiveDomainFilter(0)}
                     className="text-cyan-300 hover:underline cursor-pointer"
                   >
-                    Hiện tất cả 16 màn
+                    Hiện tất cả 16 bài
                   </button>
                 )}
               </div>
@@ -1037,7 +1067,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                       type="button"
                       disabled={locked}
                       onClick={() => setSelectedStartMission(idx)}
-                      className={`px-2.5 py-2 rounded-lg border font-mono text-xs text-left transition-colors ${
+                      className={`px-2.5 py-1.5 rounded-lg border font-mono text-xs text-left transition-colors ${
                         locked
                           ? 'opacity-40 cursor-not-allowed bg-[#050C09] border-emerald-950 text-emerald-700'
                           : active
@@ -1046,7 +1076,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 font-bold text-[11px]">
-                        <span>Màn {m.id}</span>
+                        <span>Bài {m.id}</span>
                         <span
                           className="text-[9px] truncate"
                           style={{ color: dom?.color ?? '#38BDF8' }}
@@ -1055,7 +1085,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                         </span>
                       </div>
                       <div className="text-[11px] opacity-90 truncate mt-0.5">
-                        {m.title.replace(/^Sự Cố \d+ · /, '').replace(/^Màn \d+ · /, '')}
+                        {m.title.replace(/^Bài \d+\s*·\s*/, '').replace(/^Sự Cố \d+\s*·\s*/, '').replace(/^Màn \d+\s*·\s*/, '')}
                       </div>
                     </button>
                   );
@@ -1071,13 +1101,13 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#03120B] font-mono font-bold text-sm sm:text-base transition-colors cursor-pointer shadow-[0_0_24px_rgba(52,211,153,0.3)]"
               >
                 <Terminal className="w-4 h-4" aria-hidden="true" />
-                <span>Vào Màn {selectedMissionDef.id} &amp; Mở Terminal</span>
+                <span>Bắt Đầu Bài {selectedMissionDef.id}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
               {bestScore > 0 && (
                 <div className="text-xs font-mono text-amber-300 tabular-nums">
-                  Kỷ lục: {bestScore} điểm · Tiến độ: {highestReachedMission + 1}/16
+                  Kỷ lục: {bestScore} điểm · Đã mở: {highestReachedMission + 1}/16
                 </div>
               )}
             </div>
@@ -1150,12 +1180,12 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 </text>
               </svg>
 
-              <div className="rounded-lg border border-emerald-900/80 bg-[#06100C] p-3.5 space-y-2">
+              <div className="rounded-lg border border-emerald-900/80 bg-[#06100C] p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-bold">
                   <span style={{ color: selectedMissionDomain.color }}>
                     {selectedMissionDomain.title}
                   </span>
-                  <span className="text-amber-300 tabular-nums">Màn {selectedMissionDef.id}/16</span>
+                  <span className="text-amber-300 tabular-nums">Bài {selectedMissionDef.id}/16</span>
                 </div>
                 <div className="text-sm text-white font-bold leading-snug">
                   {selectedMissionDef.title}
@@ -1166,10 +1196,31 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 <p className="text-xs text-emerald-100/85 leading-relaxed">
                   {selectedMissionDef.briefing}
                 </p>
-                <div className="pt-1 border-t border-emerald-900/70 flex flex-wrap items-center justify-between gap-2 text-[10px] text-emerald-400">
-                  <span>Tiến trình lỗi: {selectedMissionDef.processes.filter((p) => p.isThreat).length} threat</span>
-                  <span>Cổng / Cầu: {selectedMissionDef.ports.length} port</span>
-                  <span>Tốc độ SLA: {selectedMissionDef.baseTracePerSec.toFixed(2)}%/s</span>
+                {selectedMissionDef.workContext && (
+                  <div className="rounded-md bg-[#030A07] border border-cyan-900/60 p-2.5 text-[11px] text-cyan-100/90 leading-relaxed">
+                    <span className="font-bold text-cyan-300 block mb-0.5">Ứng dụng đi làm:</span>
+                    {selectedMissionDef.workContext}
+                  </div>
+                )}
+                {selectedMissionDef.beginnerSteps && selectedMissionDef.beginnerSteps.length > 0 && (
+                  <div className="space-y-1 text-[11px] text-emerald-200/85">
+                    <div className="font-bold text-emerald-300">3 bước tư duy:</div>
+                    {selectedMissionDef.beginnerSteps.map((step, i) => (
+                      <div key={step} className="leading-snug">
+                        <span className="text-amber-300 font-bold">{i + 1}. </span>
+                        {step.replace(/^\d+\.\s*/, '')}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="pt-1.5 border-t border-emerald-900/70 flex flex-wrap items-center justify-between gap-2 text-[10px] text-emerald-400">
+                  <span>{selectedMissionDef.lessonTips.length} lệnh hướng dẫn chi tiết</span>
+                  <span>
+                    Thời gian:{' '}
+                    {hackerMode === 'practice'
+                      ? 'Không giới hạn'
+                      : `~${Math.max(3, Math.round(100 / Math.max(0.2, selectedMissionDef.baseTracePerSec) / 60))}–6 phút`}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1201,7 +1252,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           <div className="min-w-0">
             <div className="text-[11px] font-mono uppercase tracking-wider flex items-center gap-2">
               <span className="text-emerald-400">
-                Màn {currentMission.id}/{LINUX_MISSIONS.length}
+                Bài {currentMission.id}/{LINUX_MISSIONS.length}
               </span>
               <span style={{ color: currentDomain.color }} className="font-bold">
                 · {currentDomain.title}
@@ -1213,45 +1264,60 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           </div>
         </div>
 
-        {/* Center: Hero SLA Alert Meter (GPU-composited transform bar) */}
+        {/* Center: Calm Study Meter or Generous Incident Timer (GPU-composited transform bar) */}
         <div className="flex-1 min-w-[200px] mobile-ls:min-w-[160px] max-w-md space-y-1">
-          <div className="flex items-center justify-between font-mono text-xs">
+          <div className="flex items-center justify-between font-mono text-xs gap-2">
             <span
               ref={traceLabelRef}
-              className={`font-bold uppercase tracking-wider ${traceTone.split(' ')[0]}`}
+              className={`font-bold uppercase tracking-wider ${
+                hackerMode === 'practice' ? 'text-cyan-300' : traceTone.split(' ')[0]
+              }`}
             >
-              {runtime.traceFreezeTimer > 0
-                ? `GIA HẠN SLA (${runtime.traceFreezeTimer.toFixed(1)}s)`
-                : runtime.tracePercent >= 75
-                  ? 'NGUY HIỂM · QUÁ HẠN SLA!'
-                  : `SLA ALERT (+${traceRate.toFixed(1)}%/s)`}
+              {hackerMode === 'practice'
+                ? 'HỌC TẬP THỰC HÀNH · KHÔNG GIỚI HẠN GIỜ'
+                : runtime.traceFreezeTimer > 0
+                  ? `TẠM DỪNG ĐỒNG HỒ (${runtime.traceFreezeTimer.toFixed(1)}s)`
+                  : runtime.tracePercent >= 75
+                    ? `SẮP HẾT GIỜ (+${traceRate.toFixed(2)}%/s)`
+                    : `THỜI GIAN SỰ CỐ (+${traceRate.toFixed(2)}%/s)`}
             </span>
             <span
               ref={tracePctRef}
-              className="font-bold text-sm tabular-nums text-emerald-100"
+              className="font-bold text-xs sm:text-sm tabular-nums text-emerald-100 shrink-0"
             >
-              {Math.round(runtime.tracePercent)}%
+              {hackerMode === 'practice'
+                ? `Đã học ${formatElapsed(runtime.missionElapsedSec)}`
+                : `${Math.round(runtime.tracePercent)}% · ~${formatElapsed(
+                    traceRate > 0 ? Math.max(0, Math.round((100 - runtime.tracePercent) / traceRate)) : 999
+                  )}`}
             </span>
           </div>
           <div
             role="progressbar"
-            aria-label="Thanh cảnh báo SLA"
-            aria-valuenow={Math.round(runtime.tracePercent)}
+            aria-label={hackerMode === 'practice' ? 'Tiến độ hoàn thành bài học' : 'Thanh thời gian sự cố'}
+            aria-valuenow={hackerMode === 'practice' ? objectivePct : Math.round(runtime.tracePercent)}
             aria-valuemin={0}
             aria-valuemax={100}
-            className={`h-2.5 w-full rounded-full bg-[#020504] border ${traceTone.split(' ')[1]} overflow-hidden`}
+            className={`h-2.5 w-full rounded-full bg-[#020504] border ${
+              hackerMode === 'practice' ? 'border-cyan-500/50' : traceTone.split(' ')[1]
+            } overflow-hidden`}
           >
             <div
               ref={traceBarRef}
-              className={`h-full w-full origin-left will-change-transform ${traceBarColor}`}
+              className={`h-full w-full origin-left will-change-transform ${
+                hackerMode === 'practice' ? 'bg-cyan-400' : traceBarColor
+              }`}
               style={{
-                transform: `scaleX(${Math.min(1, Math.max(0, runtime.tracePercent / 100)).toFixed(4)})`,
+                transform:
+                  hackerMode === 'practice'
+                    ? `scaleX(${Math.max(0.04, objectivePct / 100).toFixed(4)})`
+                    : `scaleX(${Math.min(1, Math.max(0, runtime.tracePercent / 100)).toFixed(4)})`,
               }}
             />
           </div>
         </div>
 
-        {/* Right: Score, Combo, EP & Controls */}
+        {/* Right: Mode Toggle, Score, Streak & Controls */}
         <div className="flex items-center gap-2 sm:gap-3 font-mono">
           <div className="hidden sm:flex items-center gap-3 text-xs pr-2 border-r border-emerald-900/80 tabular-nums">
             <div>
@@ -1259,14 +1325,49 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               <span className="font-bold text-emerald-100">{runtime.score}</span>
             </div>
             <div>
-              <span className="text-emerald-500 block text-[10px]">COMBO</span>
+              <span className="text-emerald-500 block text-[10px]">CHUỖI ĐÚNG</span>
               <span className="font-bold text-amber-300">x{runtime.combo}</span>
             </div>
-            <div>
-              <span className="text-emerald-500 block text-[10px]">NĂNG LƯỢNG</span>
-              <span className="font-bold text-cyan-300">{runtime.exploitPoints} EP</span>
-            </div>
+            {hackerMode === 'speed' && (
+              <div>
+                <span className="text-emerald-500 block text-[10px]">HỖ TRỢ</span>
+                <span className="font-bold text-cyan-300">{runtime.exploitPoints} pts</span>
+              </div>
+            )}
           </div>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setHackerMode((prev) => {
+                const nextMode = prev === 'practice' ? 'speed' : 'practice';
+                if (nextMode === 'practice') {
+                  const resetTrace = { ...runtimeRef.current, tracePercent: 0, traceFreezeTimer: 0 };
+                  runtimeRef.current = resetTrace;
+                  setRuntime(resetTrace);
+                }
+                return nextMode;
+              });
+              inputRef.current?.focus();
+            }}
+            title={
+              hackerMode === 'practice'
+                ? 'Đang ở Học Tập (không giới hạn giờ). Nhấp để thử Thực Chiến có bấm giờ.'
+                : 'Đang ở Thực Chiến (có bấm giờ). Nhấp để chuyển sang Học Tập không giới hạn giờ.'
+            }
+            className={`min-h-[36px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              hackerMode === 'practice'
+                ? 'border-cyan-500/70 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-500/20'
+                : 'border-amber-500/70 bg-amber-950/40 text-amber-200 hover:bg-amber-500/20'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">
+              {hackerMode === 'practice' ? 'Học Tập ∞' : 'Thực Chiến'}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -1303,8 +1404,8 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               e.currentTarget.blur();
               startMission(runtime.missionIndex, 0, codexUnlocked, 35);
             }}
-            aria-label="Chơi lại màn [R]"
-            title="Chơi lại [R]"
+            aria-label="Làm lại bài này [R]"
+            title="Làm lại [R]"
             className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg border border-emerald-800 bg-[#0A1812] hover:border-amber-400 text-emerald-300 flex items-center justify-center cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
@@ -1341,36 +1442,54 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                tabIndex={-1}
-                disabled={runtime.exploitPoints < 30}
-                onClick={() => triggerPowerup('freeze')}
-                title="Gia hạn & đóng băng SLA 6 giây (gõ 'freeze')"
-                className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
-                  runtime.exploitPoints >= 30
-                    ? 'border-cyan-500/60 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-500/20 cursor-pointer'
-                    : 'border-emerald-950 bg-black/30 text-emerald-800 cursor-not-allowed'
-                }`}
-              >
-                <Snowflake className="w-3 h-3" aria-hidden="true" />
-                <span>Gia hạn 6s (30EP)</span>
-              </button>
-              <button
-                type="button"
-                tabIndex={-1}
-                disabled={runtime.exploitPoints < 40}
-                onClick={() => triggerPowerup('cloak')}
-                title="Chuyển tải dự phòng giảm -22% SLA Alert (gõ 'cloak')"
-                className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
-                  runtime.exploitPoints >= 40
-                    ? 'border-violet-500/60 bg-violet-950/50 text-violet-200 hover:bg-violet-500/20 cursor-pointer'
-                    : 'border-emerald-950 bg-black/30 text-emerald-800 cursor-not-allowed'
-                }`}
-              >
-                <EyeOff className="w-3 h-3" aria-hidden="true" />
-                <span>Giảm -22% (40EP)</span>
-              </button>
+              {hackerMode === 'speed' ? (
+                <>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    disabled={runtime.exploitPoints < 30}
+                    onClick={() => triggerPowerup('freeze')}
+                    title="Tạm dừng đồng hồ 6 giây (gõ 'freeze')"
+                    className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
+                      runtime.exploitPoints >= 30
+                        ? 'border-cyan-500/60 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-500/20 cursor-pointer'
+                        : 'border-emerald-950 bg-black/30 text-emerald-800 cursor-not-allowed'
+                    }`}
+                  >
+                    <Snowflake className="w-3 h-3" aria-hidden="true" />
+                    <span>Dừng 6s (30pts)</span>
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    disabled={runtime.exploitPoints < 40}
+                    onClick={() => triggerPowerup('cloak')}
+                    title="Giảm -22% áp lực thời gian (gõ 'cloak')"
+                    className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
+                      runtime.exploitPoints >= 40
+                        ? 'border-violet-500/60 bg-violet-950/50 text-violet-200 hover:bg-violet-500/20 cursor-pointer'
+                        : 'border-emerald-950 bg-black/30 text-emerald-800 cursor-not-allowed'
+                    }`}
+                  >
+                    <EyeOff className="w-3 h-3" aria-hidden="true" />
+                    <span>Giảm -22% (40pts)</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    runCommandString('help');
+                    inputRef.current?.focus();
+                  }}
+                  title="Xem bảng hướng dẫn đầy đủ các lệnh của bài học này"
+                  className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-cyan-600/60 bg-cyan-950/40 text-cyan-200 hover:bg-cyan-500/20 cursor-pointer"
+                >
+                  <BookOpen className="w-3 h-3" aria-hidden="true" />
+                  <span>Bảng Lệnh (help)</span>
+                </button>
+              )}
               <button
                 type="button"
                 tabIndex={-1}
@@ -1379,7 +1498,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-500/60 bg-amber-950/40 text-amber-200 hover:bg-amber-500/20 cursor-pointer"
               >
                 <Lightbulb className="w-3 h-3" aria-hidden="true" />
-                <span>Gợi ý {hackerMode === 'practice' ? '(Free)' : '(15EP)'}</span>
+                <span>Gợi ý {hackerMode === 'practice' ? '(Miễn phí)' : '(15pts)'}</span>
               </button>
               <button
                 type="button"
@@ -1401,12 +1520,12 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           <div className="px-3 py-2 bg-[#06130E] border-b border-emerald-900/60 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
             <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
               <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
-                {hackerMode === 'practice' ? 'BƯỚC TIẾP' : 'THỰC CHIẾN'}
+                {hackerMode === 'practice' ? `BƯỚC ${Math.min(objectives.steps.length, completedStepsCount + 1)}/${objectives.steps.length}` : 'THỰC CHIẾN'}
               </span>
               <span className="text-sky-200 line-clamp-2 sm:truncate">
                 {hackerMode === 'practice' ? (
                   <>
-                    Gõ <strong className="text-amber-300">{smartNextHint.command}</strong> — {smartNextHint.reason}
+                    Thử gõ <strong className="text-amber-300">{smartNextHint.command}</strong> — {smartNextHint.reason}
                   </>
                 ) : revealedHintOnMission ? (
                   <>
@@ -1414,26 +1533,39 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                     <strong className="text-amber-300">{smartNextHint.command.split(' ')[0]}</strong>)
                   </>
                 ) : (
-                  <>Tự chẩn đoán sự cố bằng CLI (ls -la, cat, grep, ps aux, df -h, ss, ufw, man &lt;lệnh&gt;).</>
+                  <>Tự kiểm tra log bằng CLI (ls -la, cat, grep, ps aux, df -h, ss, ufw, man &lt;lệnh&gt;).</>
                 )}
               </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[10px] text-emerald-400 tabular-nums">
-                Tiến độ: {completedStepsCount}/{objectives.steps.length} ({objectivePct}%)
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] text-emerald-400 tabular-nums mr-1">
+                {completedStepsCount}/{objectives.steps.length} ({objectivePct}%)
               </span>
               {hackerMode === 'practice' && (
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    runCommandString(smartNextHint.command);
-                    inputRef.current?.focus();
-                  }}
-                  className="min-h-[34px] px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-[#03120B] font-bold cursor-pointer"
-                >
-                  Chạy ngay →
-                </button>
+                <>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setCommandInput(smartNextHint.command);
+                      inputRef.current?.focus();
+                    }}
+                    className="min-h-[34px] px-2.5 py-1 rounded border border-cyan-500/60 bg-cyan-950/50 hover:bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer"
+                  >
+                    Điền lệnh
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      runCommandString(smartNextHint.command);
+                      inputRef.current?.focus();
+                    }}
+                    className="min-h-[34px] px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-[#03120B] font-bold cursor-pointer"
+                  >
+                    Chạy mẫu →
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -1450,8 +1582,8 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             <div className="flex items-center justify-between text-[11px] font-mono text-emerald-400/80">
               <span>
                 {hackerMode === 'practice'
-                  ? 'Thẻ lệnh Sandbox (nhấp để chạy hoặc gõ tay nhận combo):'
-                  : 'Lệnh chẩn đoán nhanh (nhấp để điền vào terminal — tự điều tra tham số & mã):'}
+                  ? 'Lệnh thực hành gợi ý (nhấp để chạy hoặc tự gõ ở dưới):'
+                  : 'Lệnh kiểm tra nhanh (nhấp để điền vào terminal):'}
               </span>
               {autocompleteHint && (
                 <button
@@ -1469,8 +1601,8 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             </div>
             <div className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 gap-1.5">
               {(hackerMode === 'practice'
-                ? currentMission.quickCommands
-                : ['ls -la', 'ps aux', 'df -h', 'ss -tulpn', 'man', 'history', 'clear']
+                ? Array.from(new Set([...currentMission.quickCommands, 'whoami', 'free -h', 'pwd']))
+                : ['ls -la', 'ps aux', 'df -h', 'ss -tulpn', 'free -h', 'man', 'clear']
               ).map((qCmd) => {
                 const isSuggested = hackerMode === 'practice' && smartNextHint.command === qCmd;
                 return (
@@ -1594,10 +1726,34 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
 
           {sideTab === 'mission' ? (
             <>
+              {/* 0. Work Context & 3-Step Thinking Guide for Beginners */}
+              {(currentMission.workContext || (currentMission.beginnerSteps && currentMission.beginnerSteps.length > 0)) && (
+                <div className="rounded-xl border border-cyan-700/60 bg-[#051116] p-3 space-y-2 font-mono text-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                    Bối Cảnh Đi Làm &amp; Hướng Tư Duy
+                  </div>
+                  {currentMission.workContext && (
+                    <p className="text-[11px] text-cyan-100/90 leading-relaxed">
+                      {currentMission.workContext}
+                    </p>
+                  )}
+                  {currentMission.beginnerSteps && currentMission.beginnerSteps.length > 0 && (
+                    <ol className="space-y-1 text-[11px] text-emerald-200/90 pt-1 border-t border-cyan-900/60">
+                      {currentMission.beginnerSteps.map((step, idx) => (
+                        <li key={step} className="leading-snug">
+                          <span className="text-amber-300 font-bold">{idx + 1}. </span>
+                          {step.replace(/^\d+\.\s*/, '')}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
+
               {/* 1. Mission Checklist */}
               <div className="rounded-xl border border-emerald-800/70 bg-[#07110C] p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono font-bold text-emerald-300">
-                  <span>MỤC TIÊU KHẮC PHỤC SỰ CỐ</span>
+                  <span>MỤC TIÊU BÀI HỌC</span>
                   <span className="text-amber-300 tabular-nums">
                     {objectives.steps.filter((s) => s.done).length}/{objectives.steps.length}
                   </span>
@@ -1849,36 +2005,75 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 </div>
               )}
 
-              {/* 6. Learn-As-You-Play Ubuntu Lesson Tips */}
+              {/* 6. Learn-As-You-Play Ubuntu Lesson Tips with Flag Anatomy */}
               <div className="rounded-xl border border-emerald-800/70 bg-[#07110C] p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono font-bold text-sky-300">
                   <span className="inline-flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                    RUNBOOK MÀN {currentMission.id}
+                    GIẢI NGHĨA LỆNH · BÀI {currentMission.id}
                   </span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {currentMission.lessonTips.map((tip) => (
-                    <button
+                    <div
                       key={tip.cmd}
-                      type="button"
-                      onClick={() => {
-                        setCommandInput(
-                          hackerMode === 'practice'
-                            ? tip.cmd
-                            : `${tip.cmd.split(/\s+/)[0]} `
-                        );
-                        inputRef.current?.focus();
-                      }}
-                      className="w-full text-left rounded-lg border border-emerald-900/70 bg-[#040B08] hover:border-sky-500/70 px-2.5 py-1.5 transition-colors cursor-pointer"
+                      className="rounded-lg border border-emerald-900/75 bg-[#040B08] p-2.5 space-y-1.5"
                     >
-                      <div className="font-mono text-xs font-bold text-amber-300">
+                      <div className="font-mono text-xs font-bold text-amber-300 break-words">
                         {hackerMode === 'practice'
                           ? tip.syntax
                           : tip.syntax.replace(currentMission.targetToken, '<MÃ>')}
                       </div>
-                      <div className="text-[11px] text-emerald-200/80 leading-snug">{tip.meaning}</div>
-                    </button>
+                      <div className="text-[11px] text-emerald-100/90 leading-snug">{tip.meaning}</div>
+                      {tip.parts && tip.parts.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-emerald-950">
+                          {tip.parts.map((part) => (
+                            <div
+                              key={`${tip.cmd}-${part.token}`}
+                              className="flex items-start gap-1.5 text-[10px] leading-snug"
+                            >
+                              <code className="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-800/80 text-cyan-300 font-mono font-bold shrink-0">
+                                {part.token}
+                              </code>
+                              <span className="text-emerald-200/80">{part.explain}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {tip.whyUse && (
+                        <div className="text-[10px] text-sky-300/90 leading-snug">
+                          Thực tế: {tip.whyUse}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCommandInput(
+                              hackerMode === 'practice'
+                                ? tip.cmd
+                                : `${tip.cmd.split(/\s+/)[0]} `
+                            );
+                            inputRef.current?.focus();
+                          }}
+                          className="min-h-[32px] px-2 py-1 rounded border border-emerald-700/80 bg-[#081610] hover:border-sky-400 text-[10px] font-mono text-emerald-200 cursor-pointer"
+                        >
+                          Điền để tự gõ
+                        </button>
+                        {hackerMode === 'practice' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              runCommandString(tip.cmd);
+                              inputRef.current?.focus();
+                            }}
+                            className="min-h-[32px] px-2 py-1 rounded border border-cyan-600/70 bg-cyan-950/40 hover:bg-cyan-500/20 text-[10px] font-mono font-bold text-cyan-200 cursor-pointer"
+                          >
+                            Chạy thử →
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1981,13 +2176,15 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           className="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-4"
         >
           <div className="w-full max-w-md rounded-2xl border border-emerald-500/60 bg-[#07120D] p-6 font-mono space-y-4 text-center">
-            <h3 className="text-xl font-bold text-emerald-200">Tạm Dừng Phiên Ứng Cứu</h3>
+            <h3 className="text-xl font-bold text-emerald-200">Tạm Dừng Phiên Học Tập</h3>
             <p className="text-xs text-emerald-300/80">
-              Thanh cảnh báo SLA đang giữ nguyên tại {Math.round(runtime.tracePercent)}%.
+              {hackerMode === 'practice'
+                ? `Bạn đang ở chế độ Học Tập (không giới hạn thời gian). Thời gian đã học: ${formatElapsed(runtime.missionElapsedSec)}.`
+                : `Đồng hồ thời gian đang dừng tạm tại ${Math.round(runtime.tracePercent)}%.`}
             </p>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="rounded-lg bg-[#030906] border border-emerald-900 p-2">
-                <div className="text-emerald-500">MÀN</div>
+                <div className="text-emerald-500">BÀI</div>
                 <div className="font-bold text-emerald-100 tabular-nums">
                   {currentMission.id}/{LINUX_MISSIONS.length}
                 </div>
@@ -2009,21 +2206,21 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 onClick={() => setScreenState('playing')}
                 className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#03120B] font-bold text-sm cursor-pointer"
               >
-                Tiếp Tục Xử Lý
+                Tiếp Tục Thực Hành
               </button>
               <button
                 type="button"
                 onClick={() => startMission(runtime.missionIndex, 0, codexUnlocked, 35)}
                 className="w-full py-2 rounded-xl border border-emerald-700 hover:border-amber-400 text-emerald-200 text-xs cursor-pointer"
               >
-                Chơi Lại Màn Này
+                Làm Lại Bài Này
               </button>
               <button
                 type="button"
                 onClick={() => setScreenState('title')}
                 className="w-full py-2 rounded-xl border border-emerald-900 text-emerald-400 text-xs cursor-pointer"
               >
-                Về Màn Hình Chính
+                Về Danh Sách Bài Học
               </button>
             </div>
           </div>
@@ -2034,7 +2231,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Khắc phục sự cố thành công"
+          aria-label="Hoàn thành bài học thành công"
           className="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-4"
         >
           <div className="w-full max-w-lg rounded-2xl border border-emerald-400/70 bg-[#07120D] p-6 font-mono space-y-4 text-center">
@@ -2048,18 +2245,18 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             </div>
             <div className="space-y-1">
               <div className="text-[11px] uppercase tracking-wider text-emerald-400">
-                POST-MORTEM INCIDENT REPORT · {currentMission.codeName}
+                TỔNG KẾT BÀI HỌC · {currentMission.codeName}
               </div>
               <h3 className="text-xl font-bold text-white">
-                Khắc Phục Sự Cố Màn {currentMission.id} Thành Công!
+                Hoàn Thành Bài {currentMission.id} Thành Công!
               </h3>
               <p className="text-xs text-emerald-300/85">
-                Đã làm chủ: <strong className="text-cyan-300">{currentMission.ubuntuTopic}</strong>
+                Đã thực hành: <strong className="text-cyan-300">{currentMission.ubuntuTopic}</strong>
               </p>
             </div>
             <div className="text-left rounded-xl border border-cyan-500/40 bg-[#041014] p-3 space-y-1">
               <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                Bài học thực chiến Production
+                Kinh nghiệm thực tế khi đi làm
               </div>
               <p className="text-xs text-emerald-100/90 leading-relaxed">
                 {currentMission.productionLesson}
@@ -2071,13 +2268,17 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 <div className="font-bold text-emerald-100 tabular-nums">{runtime.score}</div>
               </div>
               <div className="rounded-lg bg-[#030906] border border-emerald-900 p-2">
-                <div className="text-emerald-500 text-[10px]">SLA DƯ</div>
+                <div className="text-emerald-500 text-[10px]">
+                  {hackerMode === 'practice' ? 'THỜI GIAN' : 'DƯ GIỜ'}
+                </div>
                 <div className="font-bold text-emerald-300 tabular-nums">
-                  {Math.max(0, 100 - Math.round(runtime.tracePercent))}%
+                  {hackerMode === 'practice'
+                    ? formatElapsed(runtime.missionElapsedSec)
+                    : `${Math.max(0, 100 - Math.round(runtime.tracePercent))}%`}
                 </div>
               </div>
               <div className="rounded-lg bg-[#030906] border border-emerald-900 p-2">
-                <div className="text-emerald-500 text-[10px]">COMBO MAX</div>
+                <div className="text-emerald-500 text-[10px]">CHUỖI ĐÚNG</div>
                 <div className="font-bold text-amber-300 tabular-nums">x{runtime.maxCombo}</div>
               </div>
               <div className="rounded-lg bg-[#030906] border border-emerald-900 p-2">
@@ -2100,7 +2301,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               }
               className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#03120B] font-bold text-sm cursor-pointer"
             >
-              <span>Sang Màn {currentMission.id + 1}</span>
+              <span>Sang Bài {currentMission.id + 1}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -2137,14 +2338,14 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               }`}
             >
               {endResultKind === 'victory'
-                ? 'Khắc Phục Toàn Bộ 16 Sự Cố Production!'
-                : 'Quá Hạn SLA 100% — Hệ Thống Ngưng Trệ!'}
+                ? 'Hoàn Thành Toàn Bộ 16 Bài Thực Hành Ubuntu!'
+                : 'Hết Thời Gian Thử Thách — Đừng Lo!'}
             </h3>
 
             <p className="text-xs text-slate-300">
               {endResultKind === 'victory'
-                ? `Bạn đã xử lý thành công cả ${LINUX_MISSIONS.length} sự cố Production Ubuntu và làm chủ ${codexUnlocked.length}/${UBUNTU_CODEX.length} nhóm lệnh SRE!`
-                : 'Cảnh báo SLA chạm ngưỡng 100%. Hãy dùng Gia hạn SLA 6s / Giảm tải -22% hoặc chuyển sang Thực Tập Sandbox để luyện quy trình xử lý!'}
+                ? `Bạn đã hoàn thành cả ${LINUX_MISSIONS.length} bài thực hành Ubuntu & DevOps và mở khóa ${codexUnlocked.length}/${UBUNTU_CODEX.length} nhóm lệnh thực tế!`
+                : 'Bạn có thể chuyển sang chế độ Học & Thực Tập (không giới hạn thời gian) để đọc giải nghĩa lệnh thoải mái, hoặc thử lại bài này.'}
             </p>
 
             <div className="grid grid-cols-3 gap-2 text-xs">
@@ -2157,7 +2358,7 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 <div className="font-bold text-amber-300 tabular-nums">{runSnapshot.best}</div>
               </div>
               <div className="rounded-lg bg-black/40 border border-white/10 p-2">
-                <div className="text-slate-400">ĐẠT MÀN</div>
+                <div className="text-slate-400">ĐẠT BÀI</div>
                 <div className="font-bold text-cyan-300 tabular-nums">
                   {runSnapshot.missionNum}/{LINUX_MISSIONS.length}
                 </div>
@@ -2165,6 +2366,18 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
             </div>
 
             <div className="flex flex-col gap-2 pt-1">
+              {endResultKind !== 'victory' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHackerMode('practice');
+                    startMission(runtime.missionIndex, 0, codexUnlocked, 35);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#03120B] font-bold text-sm cursor-pointer"
+                >
+                  Học Bài Này Không Giới Hạn Giờ
+                </button>
+              )}
               <button
                 type="button"
                 data-start="true"
@@ -2178,14 +2391,14 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                 }
                 className="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#03120B] font-bold text-sm cursor-pointer"
               >
-                {endResultKind === 'victory' ? 'Chơi Lại Từ Màn 1' : 'Thử Lại Màn Này'}
+                {endResultKind === 'victory' ? 'Ôn Lại Từ Bài 1' : 'Thử Lại Bài Này'}
               </button>
               <button
                 type="button"
                 onClick={() => setScreenState('title')}
                 className="w-full py-2 rounded-xl border border-white/15 text-slate-300 text-xs cursor-pointer"
               >
-                Về Màn Hình Chính
+                Về Danh Sách Bài Học
               </button>
             </div>
           </div>

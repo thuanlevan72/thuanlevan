@@ -85,10 +85,17 @@ export interface VirtualK8sPod {
   logs: string;
 }
 
+export interface CommandFlagPart {
+  token: string;
+  explain: string;
+}
+
 export interface UbuntuLessonTip {
   cmd: string;
   syntax: string;
   meaning: string;
+  whyUse?: string;
+  parts?: CommandFlagPart[];
 }
 
 export interface UbuntuCodexEntry {
@@ -131,6 +138,8 @@ export interface LinuxMissionDefinition {
   title: string;
   subtitle: string;
   briefing: string;
+  workContext?: string;
+  beginnerSteps?: string[];
   ubuntuTopic: string;
   productionLesson: string;
   baseTracePerSec: number;
@@ -223,35 +232,43 @@ export interface MissionObjectivesStatus {
 }
 
 const MAN_PAGES: Record<string, string> = {
-  ls: 'ls [-la] [dir] — Liệt kê file và thư mục con. Cờ -a hiện tệp ẩn (.), -l hiện chi tiết quyền.',
+  ls: 'ls [-la] [dir] — Liệt kê tệp và thư mục. Cờ -l hiện chi tiết quyền/kích thước, -a hiện tệp ẩn (.) như .env.',
   cd: 'cd <dir> — Di chuyển tới thư mục đích (hỗ trợ .., ~, đường dẫn tuyệt đối hoặc tương đối).',
-  pwd: 'pwd — In đường dẫn thư mục làm việc hiện tại.',
-  cat: 'cat <file> — Hiển thị toàn bộ nội dung tệp văn bản.',
-  tail: 'tail [-n N] <file> — Xem N dòng cuối cùng của file log đang ghi.',
-  head: 'head [-n N] <file> — Xem N dòng đầu tiên của file.',
-  grep: 'grep <từ_khóa> [file] — Lọc các dòng khớp chuỗi tìm kiếm (hoặc dùng sau dấu pipe |).',
-  find: 'find <thư_mục> -name <mẫu> — Quét đệ quy toàn cây thư mục tìm file theo mẫu (vd *.log).',
-  chmod: 'chmod +x <script> | chmod 600 <key> — Cấp quyền chạy script hoặc siết quyền đọc/ghi cho chủ sở hữu.',
-  ps: 'ps aux — Liệt kê tiến trình đang chạy kèm PID, User và %CPU.',
-  kill: 'kill -9 <PID> — Gửi tín hiệu SIGKILL ngắt ngay lập tức tiến trình bị treo/quá tải.',
-  df: 'df -h — Kiểm tra dung lượng trống/đầy của các phân vùng đĩa.',
-  du: 'du -sh [path] — Đo dung lượng thực tế từng file/thư mục để tìm file rác.',
-  rm: 'rm <file> — Xóa tệp rác đang gây đầy ổ đĩa.',
-  systemctl: 'systemctl <status|restart|reload> <service> — Quản lý dịch vụ nền systemd trên Ubuntu.',
-  crontab: 'crontab -l — Xem lịch tác vụ chạy ngầm định kỳ của user.',
-  ss: 'ss -tulpn — Kiểm tra cổng TCP/UDP và tiến trình đang lắng nghe.',
-  ip: 'ip a — Hiển thị giao diện mạng và địa chỉ IP trên máy chủ.',
-  ping: 'ping <host> — Kiểm tra kết nối mạng và độ trễ.',
+  pwd: 'pwd — In ra đường dẫn thư mục hiện tại bạn đang đứng.',
+  whoami: 'whoami — Hiển thị tên tài khoản người dùng đang đăng nhập (ví dụ: ubuntu).',
+  id: 'id — Xem UID, GID và các nhóm quyền (như sudo, docker) của tài khoản hiện tại.',
+  uname: 'uname -a — Xem phiên bản nhân Linux Kernel và kiến trúc CPU của máy chủ.',
+  free: 'free -h — Kiểm tra dung lượng RAM đang dùng và còn trống (đơn vị dễ đọc GB/MB).',
+  uptime: 'uptime — Xem máy chủ đã chạy liên tục bao lâu và mức tải trung bình (load average).',
+  top: 'top — Bảng theo dõi tiến trình và mức tiêu thụ CPU/RAM theo thời gian thực.',
+  date: 'date — Hiển thị ngày giờ hệ thống hiện tại của máy chủ.',
+  cat: 'cat <file> — In toàn bộ nội dung tệp văn bản nhỏ ra màn hình.',
+  tail: 'tail [-n N] <file> — Xem N dòng cuối cùng mới nhất của file log (tránh treo terminal khi file nặng).',
+  head: 'head [-n N] <file> — Xem N dòng đầu tiên của tệp.',
+  grep: 'grep <từ_khóa> [file] — Lọc các dòng có chứa từ khóa (hoặc dùng sau dấu pipe |).',
+  find: 'find <thư_mục> -name <mẫu> — Tìm file đệ quy trên toàn hệ thống theo tên (vd: find / -name *.log).',
+  chmod: 'chmod +x <script> | chmod 600 <key> — Cấp quyền chạy script (+x) hoặc siết quyền riêng tư SSH key (600).',
+  ps: 'ps aux — Liệt kê toàn bộ tiến trình đang chạy kèm PID, User và %CPU/%RAM.',
+  kill: 'kill -9 <PID> — Gửi tín hiệu SIGKILL buộc dừng tiến trình đang bị treo hoặc ngốn CPU.',
+  df: 'df -h — Kiểm tra dung lượng trống/đầy của các phân vùng ổ đĩa (h = human-readable).',
+  du: 'du -sh [path] — Đo dung lượng thực tế của tệp/thư mục để tìm file rác gây đầy đĩa.',
+  rm: 'rm <file> — Xóa tệp rác không cần thiết để giải phóng dung lượng đĩa.',
+  systemctl: 'systemctl <status|restart|reload> <service> — Kiểm tra và quản lý dịch vụ chạy nền systemd.',
+  service: 'service <name> <status|restart> — Quản lý dịch vụ hệ thống (tương đương systemctl trên Ubuntu).',
+  crontab: 'crontab -l — Liệt kê các lịch tác vụ chạy ngầm định kỳ (cronjob).',
+  ss: 'ss -tulpn — Liệt kê cổng TCP/UDP đang mở lắng nghe và tiến trình sử dụng cổng đó.',
+  ip: 'ip a — Xem danh sách card mạng (eth0, lo) và địa chỉ IP của máy chủ.',
+  ping: 'ping <host> — Kiểm tra kết nối mạng và độ trễ tới địa chỉ đích.',
   docker: 'docker ps | docker logs <tên> | docker exec <tên> <cmd> | docker restart <tên>',
-  nginx: 'nginx -t — Kiểm tra lỗi cú pháp file cấu hình Nginx trước khi reload.',
-  curl: 'curl -I <url> — Gửi HTTP HEAD request kiểm tra mã trạng thái web server.',
-  git: 'git pull — Đồng bộ mã nguồn mới nhất từ remote repository.',
-  pm2: 'pm2 status | pm2 restart <app> — Giám sát và reload ứng dụng Node.js production.',
-  ufw: 'ufw status | ufw allow <port> | ufw deny [from <ip>|<port>] — Cấu hình tường lửa Ubuntu.',
-  base64: 'echo <payload> | base64 -d — Giải mã dữ liệu Base64 về văn bản gốc.',
+  nginx: 'nginx -t — Kiểm tra lỗi cú pháp file cấu hình Nginx trước khi nạp lại.',
+  curl: 'curl -I <url> — Gửi yêu cầu HTTP kiểm tra mã trạng thái web server (200 OK hay 502).',
+  git: 'git pull — Kéo mã nguồn bản vá mới nhất từ kho lưu trữ Git về server.',
+  pm2: 'pm2 status | pm2 restart <app> — Giám sát và khởi động lại ứng dụng Node.js trên server.',
+  ufw: 'ufw status | ufw allow <port> | ufw deny from <IP> — Quản lý luật tường lửa Ubuntu (UFW).',
+  base64: 'echo <chuỗi> | base64 -d — Giải mã dữ liệu dạng Base64 về văn bản gốc.',
   kubectl: 'kubectl get pods | kubectl logs <pod> | kubectl scale --replicas=3',
-  terraform: 'terraform apply — Áp dụng cấu hình Infrastructure as Code lên cụm Cloud.',
-  verify: 'verify <MÃ> (hoặc crack <MÃ>) — Xác nhận mã token trích xuất được để khép lại sự cố.',
+  terraform: 'terraform apply — Áp dụng cấu hình hạ tầng Cloud (IaC) từ mã nguồn Terraform.',
+  verify: 'verify <MÃ> — Xác nhận mã token/kết quả đã tìm thấy từ log để hoàn thành bài học.',
 };
 
 export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
@@ -260,14 +277,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 1,
     domainId: 1,
     codeName: 'INC-01-HIDDEN-LOG',
-    title: 'Sự Cố 01 · Truy Vết File Log Ẩn',
+    title: 'Bài 01 · Tìm Tệp Log Ẩn & Lọc Dòng Lỗi',
     subtitle: 'Linux Cơ Bản: ls -la, cat & grep',
     briefing:
-      'Cổng xác thực production vừa báo lỗi đột ngột nhưng thư mục /home/ubuntu trông trống rỗng. Liệt kê cả tệp ẩn, lọc dòng chứa lỗi CRITICAL_ERR và xác nhận mã bằng "verify <MÃ>".',
-    ubuntuTopic: 'Tệp ẩn (ls -la) & lọc log nhiễu (grep)',
+      'Bạn vừa SSH vào máy chủ để kiểm tra lỗi đăng nhập, nhưng gõ "ls" thường lại chỉ thấy readme.txt. Hãy xem cả tệp ẩn bắt đầu bằng dấu chấm (.), lọc nhanh dòng lỗi và xác nhận mã bằng "verify <MÃ>".',
+    workContext:
+      'Khi đi làm, file cấu hình (.env, .ssh) và nhiều file log bảo mật bắt đầu bằng dấu chấm nên bị ẩn mặc định trên Linux.',
+    beginnerSteps: [
+      '1. Gõ "ls -la" để hiện tất cả tệp, kể cả tệp ẩn bắt đầu bằng dấu chấm (.).',
+      '2. Dùng "grep ERR .auth_noise.log" để lọc đúng dòng báo lỗi mà không cần đọc hết cả file.',
+      '3. Đọc mã trong ngoặc vuông [ERR_...] rồi gõ "verify <MÃ>" để hoàn thành bài học.',
+    ],
+    ubuntuTopic: 'Xem tệp ẩn (ls -la) & lọc chữ trong log (grep)',
     productionLesson:
-      'Trên Linux, tệp và thư mục bắt đầu bằng dấu chấm (như .env, .ssh, .auth_noise.log) bị ẩn khỏi "ls" thường. Luôn dùng "ls -la" khi điều tra sự cố cấu hình hoặc rà soát thư mục máy chủ.',
-    baseTracePerSec: 1.0,
+      'Trên Ubuntu, mọi tệp bắt đầu bằng dấu chấm (như .env, .bashrc, .auth_noise.log) bị ẩn khỏi "ls" thường. Luôn dùng "ls -la" khi rà soát thư mục server để không bỏ sót cấu hình quan trọng.',
+    baseTracePerSec: 0.22,
     initialCwd: '/home/ubuntu',
     targetToken: 'ERR_B74A',
     requireTokenVerify: true,
@@ -279,7 +303,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         permissions: '-rw-r--r--',
         owner: 'ubuntu',
         size: '412B',
-        content: 'Runbook sự cố: Nhật ký lỗi xác thực nằm trong tệp ẩn tại /home/ubuntu. Lọc log và verify mã token.',
+        content: 'Ghi chú bàn giao: File log lỗi đăng nhập là tệp ẩn trong /home/ubuntu. Dùng "ls -la" để thấy tên file rồi lọc dòng ERR.',
       },
       {
         path: '/home/ubuntu/.auth_noise.log',
@@ -291,10 +315,10 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         hidden: true,
         highlightCode: 'ERR_B74A',
         content: [
-          '[00:01:02] 0x8F2A :: healthcheck=OK :: worker=node-01',
+          '[00:01:02] healthcheck=OK :: worker=node-01',
           '[00:01:04] [WARN] retry auth upstream latency=120ms',
           '[00:01:05] [CRITICAL_ERR] AUTH_GATE_FAULT => TOKEN=[ERR_B74A] :: session_drop',
-          '[00:01:06] 0x44A0 :: metrics_flush=OK :: irq_balance=nominal',
+          '[00:01:06] metrics_flush=OK :: irq_balance=nominal',
         ].join('\n'),
       },
     ],
@@ -304,24 +328,59 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'ls -la', syntax: 'ls -la', meaning: 'Hiển thị cả tệp ẩn bắt đầu bằng dấu chấm (.) và quyền file.' },
-      { cmd: 'grep ERR .auth_noise.log', syntax: 'grep <từ> <file>', meaning: 'Lọc nhanh dòng lỗi ERR mà không cần cuộn hàng nghìn dòng log.' },
-      { cmd: 'verify ERR_B74A', syntax: 'verify <MÃ>', meaning: 'Xác nhận mã lỗi vừa truy xuất để hoàn tất xử lý.' },
+      {
+        cmd: 'ls -la',
+        syntax: 'ls -la',
+        meaning: 'Liệt kê mọi tệp (kể cả tệp ẩn có dấu chấm) kèm chi tiết quyền và dung lượng.',
+        whyUse: 'Tìm nhanh các tệp cấu hình ẩn như .env hoặc .log khi vừa vào thư mục mới.',
+        parts: [
+          { token: 'ls', explain: 'list: liệt kê danh sách tệp/thư mục' },
+          { token: '-l', explain: 'long: hiện quyền, chủ sở hữu, kích thước' },
+          { token: '-a', explain: 'all: hiện cả tệp ẩn bắt đầu bằng dấu chấm (.)' },
+        ],
+      },
+      {
+        cmd: 'grep ERR .auth_noise.log',
+        syntax: 'grep <từ_khóa> <tên_tệp>',
+        meaning: 'Chỉ in ra những dòng có chứa chữ ERR thay vì đọc cả tệp dài.',
+        whyUse: 'File log thực tế có hàng chục nghìn dòng, grep giúp bắt đúng lỗi trong 1 giây.',
+        parts: [
+          { token: 'grep', explain: 'lệnh tìm kiếm chuỗi theo từng dòng' },
+          { token: 'ERR', explain: 'từ khóa cần tìm' },
+          { token: '.auth_noise.log', explain: 'tên tệp muốn lọc nội dung' },
+        ],
+      },
+      {
+        cmd: 'verify ERR_B74A',
+        syntax: 'verify <MÃ>',
+        meaning: 'Xác nhận mã lỗi bạn vừa đọc được từ file log để hoàn thành bài học.',
+        parts: [
+          { token: 'verify', explain: 'lệnh nộp/xác nhận kết quả bài học' },
+          { token: 'ERR_B74A', explain: 'mã tìm thấy trong dòng [CRITICAL_ERR]' },
+        ],
+      },
     ],
-    quickCommands: ['ls -la', 'grep ERR .auth_noise.log', 'verify ERR_B74A'],
+    quickCommands: ['ls -la', 'cat readme.txt', 'grep ERR .auth_noise.log', 'verify ERR_B74A'],
   },
   {
     id: 2,
     domainId: 1,
     codeName: 'INC-02-BACKUP-VAULT',
-    title: 'Sự Cố 02 · Định Vị File Backup Thất Lạc',
+    title: 'Bài 02 · Tìm File Thất Lạc & Đọc Cuối Log',
     subtitle: 'Linux Cơ Bản: find, cd, pwd & tail',
     briefing:
-      'Dịch vụ backup tự động sinh file .log ở phân vùng /var nhưng bạn chưa biết thư mục cụ thể. Tìm file *.log trên hệ thống, di chuyển tới thư mục đó và đọc 3 dòng cuối log để verify mã khôi phục.',
-    ubuntuTopic: 'Tìm file đệ quy (find), điều hướng cây thư mục (cd) & tail -n',
+      'Đồng nghiệp để lại file nhật ký sao lưu (*.log) đâu đó trên máy chủ nhưng bạn không nhớ đường dẫn. Hãy tìm vị trí file đó, di chuyển vào thư mục chứa nó và chỉ đọc 3 dòng mới nhất ở cuối file.',
+    workContext:
+      'Khi tiếp nhận server mới, kỹ sư thường dùng "find" để tìm file config/log và dùng "tail -n" để xem phần log mới nhất mà không làm treo màn hình.',
+    beginnerSteps: [
+      '1. Dùng "find / -name *.log" để quét tìm đường dẫn đầy đủ của mọi file .log.',
+      '2. Dùng "cd /var/backups/secret" để bước vào thư mục chứa file vừa tìm thấy.',
+      '3. Dùng "tail -n 3 backup.log" để đọc 3 dòng cuối cùng, lấy mã rồi gõ "verify <MÃ>".',
+    ],
+    ubuntuTopic: 'Tìm file toàn ổ đĩa (find), chuyển thư mục (cd) & đọc cuối file (tail)',
     productionLesson:
-      'Dùng "find / -name ..." để định vị file log/config khi tiếp nhận server lạ, và dùng "tail -n" thay vì "cat" với file log nhiều GB để tránh treo SSH terminal.',
-    baseTracePerSec: 1.1,
+      'Không nên dùng "cat" với file log nặng vài GB vì sẽ tràn màn hình SSH. Hãy dùng "tail -n 50 <file>" để chỉ đọc N dòng mới nhất ở cuối tệp.',
+    baseTracePerSec: 0.24,
     initialCwd: '/home/ubuntu',
     requireTargetDir: '/var/backups/secret',
     targetToken: 'BAK_209K',
@@ -334,7 +393,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         permissions: '-rw-r--r--',
         owner: 'ubuntu',
         size: '280B',
-        content: 'Backup log không nằm trong /home/ubuntu mà ở dưới /var/backups/... Hãy dùng find để truy vết.',
+        content: 'Backup log nằm dưới /var/backups/... Hãy dùng "find / -name *.log" để biết chính xác đường dẫn.',
       },
       {
         path: '/var/backups/secret/backup.log',
@@ -359,9 +418,36 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'find / -name *.log', syntax: 'find / -name *.log', meaning: 'Quét toàn cây thư mục Linux theo mẫu tên tập tin.' },
-      { cmd: 'cd /var/backups/secret', syntax: 'cd <đường_dẫn>', meaning: 'Chuyển thư mục làm việc tới vị trí vừa tìm thấy.' },
-      { cmd: 'tail -n 3 backup.log', syntax: 'tail -n 3 <file>', meaning: 'Chỉ đọc 3 dòng mới nhất ở cuối tệp log.' },
+      {
+        cmd: 'find / -name *.log',
+        syntax: 'find <nơi_tìm> -name <mẫu>',
+        meaning: 'Quét từ thư mục gốc / để tìm tất cả tệp có đuôi .log.',
+        whyUse: 'Rất hữu ích khi bạn quên file cấu hình nginx hay log lỗi nằm ở thư mục nào.',
+        parts: [
+          { token: 'find /', explain: 'tìm bắt đầu từ thư mục gốc /' },
+          { token: '-name', explain: 'lọc theo tên tệp' },
+          { token: '*.log', explain: 'mẫu tên bất kỳ kết thúc bằng .log' },
+        ],
+      },
+      {
+        cmd: 'cd /var/backups/secret',
+        syntax: 'cd <đường_dẫn>',
+        meaning: 'Change directory — đi vào thư mục đích để thao tác gọn hơn.',
+        parts: [
+          { token: 'cd', explain: 'chuyển thư mục làm việc hiện tại' },
+          { token: '/var/backups/secret', explain: 'đường dẫn thư mục vừa tìm được' },
+        ],
+      },
+      {
+        cmd: 'tail -n 3 backup.log',
+        syntax: 'tail -n <số_dòng> <file>',
+        meaning: 'Chỉ hiển thị 3 dòng cuối cùng (mới nhất) của tệp backup.log.',
+        parts: [
+          { token: 'tail', explain: 'đọc phần đuôi (cuối) của tệp' },
+          { token: '-n 3', explain: 'giới hạn đúng 3 dòng cuối' },
+          { token: 'backup.log', explain: 'tệp log cần xem' },
+        ],
+      },
     ],
     quickCommands: ['find / -name *.log', 'cd /var/backups/secret', 'tail -n 3 backup.log', 'verify BAK_209K'],
   },
@@ -371,14 +457,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 3,
     domainId: 2,
     codeName: 'INC-03-CHMOD-EXEC',
-    title: 'Sự Cố 03 · Script Khôi Phục Thiếu Quyền Chạy',
+    title: 'Bài 03 · Cấp Quyền Thực Thi Cho File Script (.sh)',
     subtitle: 'Bash Scripting: ls -l, chmod +x & ./script.sh',
     briefing:
-      'Kịch bản giải mã decrypt.sh vừa được đẩy từ Git xuống nên bị mất quyền thực thi (-rw-r--r--). Kiểm tra quyền, cấp cờ +x, chạy script và xác nhận mã khôi phục.',
-    ubuntuTopic: 'Phân quyền thực thi script (chmod +x, ./)',
+      'Bạn vừa tải script khôi phục "decrypt.sh" về máy nhưng khi chạy "./decrypt.sh" lại bị báo "Permission denied" (thiếu quyền chạy). Hãy kiểm tra quyền bằng "ls -l", cấp quyền thực thi bằng "chmod +x" rồi chạy lại script.',
+    workContext:
+      'Tệp .sh tải từ internet hoặc mới tạo chưa có cờ thực thi (x). Trên Linux bạn phải tự bật cờ +x thì mới chạy trực tiếp được.',
+    beginnerSteps: [
+      '1. Gõ "ls -l" để thấy cột quyền là -rw-r--r-- (chưa có chữ x).',
+      '2. Gõ "chmod +x decrypt.sh" để bật quyền chạy (x = execute) cho tệp.',
+      '3. Gõ "./decrypt.sh" để chạy script, lấy mã đầu ra và xác nhận bằng "verify <MÃ>".',
+    ],
+    ubuntuTopic: 'Phân quyền thực thi script (ls -l, chmod +x, ./script.sh)',
     productionLesson:
-      'Script mới tạo hoặc checkout qua file archive thường thiếu bit thực thi (x), gây lỗi "Permission denied". Luôn kiểm tra "ls -l" và dùng "chmod +x" cho đúng script thay vì lạm dụng 777.',
-    baseTracePerSec: 1.25,
+      'Khi gặp lỗi "Permission denied" lúc chạy file .sh, hãy kiểm tra "ls -l" và dùng "chmod +x <tên_file>". Tránh thói quen nguy hiểm gõ "chmod 777" lên toàn bộ thư mục server.',
+    baseTracePerSec: 0.24,
     initialCwd: '/home/ubuntu/scripts',
     targetToken: 'HEX_9X3',
     requireTokenVerify: true,
@@ -394,8 +487,8 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         executable: false,
         requiresExecToReveal: true,
         highlightCode: 'HEX_9X3',
-        content: '#!/bin/bash\n# Cấp quyền thực thi trước khi chạy ./decrypt.sh',
-        execOutput: '>>> BASH AUTOMATION OK\n0x00B4 :: [DECRYPTED_KEY] => TOKEN=[HEX_9X3]',
+        content: '#!/bin/bash\n# Hãy chạy "chmod +x decrypt.sh" trước khi gõ "./decrypt.sh"',
+        execOutput: '>>> BASH AUTOMATION OK\n[DECRYPTED_KEY] => TOKEN=[HEX_9X3]',
       },
     ],
     processes: [
@@ -404,9 +497,34 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'ls -l', syntax: 'ls -l', meaning: 'Soi cột quyền (-rw-r--r--) để biết file có bit thực thi (x) chưa.' },
-      { cmd: 'chmod +x decrypt.sh', syntax: 'chmod +x <script>', meaning: 'Bật quyền thực thi an toàn cho script.' },
-      { cmd: './decrypt.sh', syntax: './decrypt.sh', meaning: 'Thực thi script ngay trong thư mục hiện tại.' },
+      {
+        cmd: 'ls -l',
+        syntax: 'ls -l',
+        meaning: 'Xem cột phân quyền (-rw-r--r--) để kiểm tra xem đã có chữ x (quyền chạy) chưa.',
+        parts: [
+          { token: 'ls -l', explain: 'r = đọc (read), w = ghi (write), x = chạy (execute)' },
+        ],
+      },
+      {
+        cmd: 'chmod +x decrypt.sh',
+        syntax: 'chmod +x <tên_script>',
+        meaning: 'Bật cờ thực thi (+x) an toàn cho tệp decrypt.sh.',
+        whyUse: 'Cấp đúng quyền chạy cho script triển khai/sao lưu mà không làm hở quyền sửa file.',
+        parts: [
+          { token: 'chmod', explain: 'change mode: thay đổi quyền truy cập tệp' },
+          { token: '+x', explain: 'thêm quyền thực thi (executable)' },
+          { token: 'decrypt.sh', explain: 'tên file Bash script' },
+        ],
+      },
+      {
+        cmd: './decrypt.sh',
+        syntax: './<tên_script>',
+        meaning: 'Dấu "./" báo Linux chạy tệp ngay tại thư mục hiện tại.',
+        parts: [
+          { token: './', explain: 'thư mục hiện tại (tránh nhầm với lệnh hệ thống)' },
+          { token: 'decrypt.sh', explain: 'script cần thực thi' },
+        ],
+      },
     ],
     quickCommands: ['ls -l', 'chmod +x decrypt.sh', './decrypt.sh', 'verify HEX_9X3'],
   },
@@ -414,14 +532,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 4,
     domainId: 2,
     codeName: 'INC-04-ENV-PIPE',
-    title: 'Sự Cố 04 · Biến Môi Trường & Tiến Trình Rò Rỉ',
+    title: 'Bài 04 · Đọc Biến Môi Trường & Dùng Pipe (|)',
     subtitle: 'Bash Scripting: env | grep, export & kill -9',
     briefing:
-      'Auditor phát hiện cấu hình bí mật nằm trong biến môi trường tiến trình shell đang bị theo dõi (PID 577). Lọc biến môi trường qua pipe, bật export SAFE_MODE=1, ngắt PID 577 và xác nhận mã TOKEN.',
-    ubuntuTopic: 'Biến môi trường (env, export) & ống dẫn Pipe (|)',
+      'Một tiến trình kiểm tra môi trường (PID 577) đang chiếm CPU và có biến môi trường chứa mã TOKEN. Hãy dùng dấu nối "|" (pipe) để lọc biến TOKEN, bật chế độ an toàn export SAFE_MODE=1, dừng PID 577 và xác nhận mã.',
+    workContext:
+      'Ứng dụng Backend (Node/Python/Docker) đọc cấu hình qua biến môi trường (env). Dấu "|" chuyển kết quả lệnh trước thành đầu vào lệnh sau.',
+    beginnerSteps: [
+      '1. Gõ "env | grep TOKEN" để lọc đúng dòng chứa từ TOKEN trong hàng loạt biến hệ thống.',
+      '2. Gõ "export SAFE_MODE=1" để đặt biến môi trường an toàn.',
+      '3. Gõ "kill -9 577" để tắt tiến trình đang chiếm CPU, rồi gõ "verify <MÃ>".',
+    ],
+    ubuntuTopic: 'Đọc/đặt biến môi trường (env, export) & nối lệnh bằng Pipe (|)',
     productionLesson:
-      'Kết hợp "env | grep" giúp rà nhanh biến cấu hình runtime, nhưng tuyệt đối không hardcode secret plaintext vào script — hãy quản lý qua biến môi trường an toàn.',
-    baseTracePerSec: 1.4,
+      'Kết hợp "env | grep" giúp kiểm tra nhanh biến cấu hình đang chạy của app. Khi đi làm thực tế, nhớ bảo mật file .env và không in khóa bí mật ra log công khai.',
+    baseTracePerSec: 0.24,
     initialCwd: '/home/ubuntu',
     targetToken: 'ENV_308R',
     requireTokenVerify: true,
@@ -441,18 +566,44 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         owner: 'ubuntu',
         size: '840B',
         hidden: true,
-        content: '# Runtime shell environment config. Kiểm tra bằng "env | grep TOKEN".',
+        content: '# Cấu hình Shell. Gõ "env | grep TOKEN" để lọc biến môi trường.',
       },
     ],
     processes: [
-      { pid: 577, user: 'secops', cpu: '38.4', mem: '3.0', command: '/usr/bin/env-auditor', isThreat: true, killed: false, traceBoostPerSec: 1.15 },
+      { pid: 577, user: 'secops', cpu: '38.4', mem: '3.0', command: '/usr/bin/env-auditor', isThreat: true, killed: false, traceBoostPerSec: 0.22 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'env | grep TOKEN', syntax: 'env | grep <từ>', meaning: 'Truyền danh sách biến môi trường qua pipe để lọc nhanh.' },
-      { cmd: 'export SAFE_MODE=1', syntax: 'export TÊN=GIÁ_TRỊ', meaning: 'Bật chế độ bảo vệ phiên làm việc giảm 35% tốc độ cảnh báo.' },
-      { cmd: 'kill -9 577', syntax: 'kill -9 <PID>', meaning: 'Ngắt tiến trình rò rỉ tài nguyên.' },
+      {
+        cmd: 'env | grep TOKEN',
+        syntax: 'env | grep <từ_khóa>',
+        meaning: 'Lấy toàn bộ biến môi trường (env) rồi nối qua ống "|" để lọc chữ TOKEN.',
+        whyUse: 'Rất thường dùng để kiểm tra xem biến PORT, NODE_ENV hay DB_HOST đã nạp đúng chưa.',
+        parts: [
+          { token: 'env', explain: 'in toàn bộ biến môi trường hiện tại' },
+          { token: '|', explain: 'pipe: chuyển kết quả vế trái sang vế phải xử lý tiếp' },
+          { token: 'grep TOKEN', explain: 'giữ lại dòng có chữ TOKEN' },
+        ],
+      },
+      {
+        cmd: 'export SAFE_MODE=1',
+        syntax: 'export TÊN=GIÁ_TRỊ',
+        meaning: 'Gán giá trị mới cho biến môi trường SAFE_MODE.',
+        parts: [
+          { token: 'export', explain: 'đặt biến để các chương trình con cũng đọc được' },
+          { token: 'SAFE_MODE=1', explain: 'tên biến và giá trị (không có dấu cách quanh dấu =)' },
+        ],
+      },
+      {
+        cmd: 'kill -9 577',
+        syntax: 'kill -9 <PID>',
+        meaning: 'Dừng tiến trình có mã số PID 577 đang chạy lỗi.',
+        parts: [
+          { token: 'kill -9', explain: 'gửi tín hiệu ép dừng ngay (SIGKILL)' },
+          { token: '577', explain: 'mã số tiến trình (PID) lấy từ ps aux' },
+        ],
+      },
     ],
     quickCommands: ['env | grep TOKEN', 'export SAFE_MODE=1', 'kill -9 577', 'verify ENV_308R'],
   },
@@ -462,14 +613,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 5,
     domainId: 3,
     codeName: 'INC-05-DISK-CPU',
-    title: 'Sự Cố 05 · Server Đầy 99% Đĩa & Nghẽn CPU',
+    title: 'Bài 05 · Server Đầy 99% Đĩa & Treo CPU',
     subtitle: 'SysAdmin: ps aux, kill -9, df -h, du -sh & rm',
     briefing:
-      'Cảnh báo đỏ: Phân vùng / đầy 99% không ghi được log mới và tiến trình PID 404 đang ăn 74.5% CPU! Điều tra bằng ps aux, ngắt PID 404, soi ổ đĩa với df -h / du -sh và dọn tệp rác phình to.',
-    ubuntuTopic: 'Xử lý treo CPU (ps, kill -9) & đầy ổ đĩa production (df -h, du -sh, rm)',
+      'Máy chủ báo động đỏ: ổ đĩa / đầy 99% khiến database không ghi được dữ liệu, còn tiến trình PID 404 ăn tới 74.5% CPU! Hãy soi tiến trình bằng "ps aux", kiểm tra đĩa với "df -h" và "du -sh", tắt PID 404 rồi xóa file rác khổng lồ.',
+    workContext:
+      'Đây là sự cố kinh điển nhất khi vận hành server: log phình đầy 100% ổ đĩa làm sập web/database. Cần giải phóng đĩa theo đúng thứ tự an toàn.',
+    beginnerSteps: [
+      '1. Gõ "ps aux" để xem tiến trình nào ngốn %CPU cao (thấy PID 404) và "df -h" để xem % đầy đĩa.',
+      '2. Gõ "du -sh" để biết chính xác file nào chiếm 48.2G dung lượng.',
+      '3. Tắt tiến trình đang ghi file bằng "kill -9 404", sau đó xóa file rác "rm malware_bomb.tmp".',
+    ],
+    ubuntuTopic: 'Tìm tiến trình treo (ps aux, kill) & xử lý đầy ổ đĩa (df -h, du -sh, rm)',
     productionLesson:
-      'Trong production, ổ đĩa đầy 99% làm hỏng database/log ngay lập tức. Quy trình chuẩn là "df -h" xem phân vùng đầy -> "du -sh *" tìm file phình to -> "kill" tiến trình đang giữ file -> "rm" dọn sạch.',
-    baseTracePerSec: 1.15,
+      'Trên Linux, nếu bạn xóa (rm) file khi tiến trình vẫn đang mở nó, dung lượng đĩa vẫn chưa được trả về! Quy trình chuẩn luôn là: kiểm tra "df -h" -> tìm file lớn "du -sh" -> dừng tiến trình giữ file -> "rm" dọn sạch.',
+    baseTracePerSec: 0.2,
     initialCwd: '/tmp',
     targetToken: 'SYS_404Z',
     requireTokenVerify: false,
@@ -484,7 +642,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         owner: 'secops',
         size: '48.2G',
         isJunkBomb: true,
-        content: 'Tệp dump rác 48.2GB đang chiếm cạn phân vùng root!',
+        content: 'Tệp dump rác 48.2GB đang chiếm cạn phân vùng /!',
       },
       {
         path: '/tmp/syslog.vault',
@@ -498,14 +656,48 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 404, user: 'secops', cpu: '74.5', mem: '9.2', command: '/usr/bin/trace-watchdog', isThreat: true, killed: false, traceBoostPerSec: 2.0 },
+      { pid: 404, user: 'secops', cpu: '74.5', mem: '9.2', command: '/usr/bin/trace-watchdog', isThreat: true, killed: false, traceBoostPerSec: 0.28 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'ps aux', syntax: 'ps aux', meaning: 'Tìm tiến trình chiếm %CPU cao bất thường.' },
-      { cmd: 'df -h && du -sh', syntax: 'df -h / du -sh', meaning: 'Xem % đầy ổ đĩa và dung lượng từng file trong thư mục.' },
-      { cmd: 'kill -9 404 && rm malware_bomb.tmp', syntax: 'kill -9 <PID> && rm <file>', meaning: 'Ngắt tiến trình rồi xóa tệp rác giải phóng 48.2GB.' },
+      {
+        cmd: 'ps aux',
+        syntax: 'ps aux',
+        meaning: 'Xem tất cả tiến trình đang chạy để tìm PID chiếm %CPU cao bất thường.',
+        parts: [
+          { token: 'ps', explain: 'process status: xem tiến trình' },
+          { token: 'aux', explain: 'a=mọi user, u=hiện %CPU/%RAM, x=cả dịch vụ nền' },
+        ],
+      },
+      {
+        cmd: 'df -h',
+        syntax: 'df -h',
+        meaning: 'Disk Free: kiểm tra tổng quan % dung lượng đã dùng trên các ổ đĩa.',
+        parts: [
+          { token: 'df', explain: 'disk free: dung lượng phân vùng đĩa' },
+          { token: '-h', explain: 'human-readable: hiện đơn vị GB/MB dễ đọc' },
+        ],
+      },
+      {
+        cmd: 'du -sh',
+        syntax: 'du -sh',
+        meaning: 'Disk Usage: đo dung lượng thực tế để chỉ mặt file nào đang phình to.',
+        parts: [
+          { token: 'du', explain: 'disk usage: dung lượng từng file/thư mục' },
+          { token: '-s', explain: 'summary: tổng hợp ngắn gọn' },
+          { token: '-h', explain: 'hiện đơn vị GB/MB dễ đọc' },
+        ],
+      },
+      {
+        cmd: 'kill -9 404 && rm malware_bomb.tmp',
+        syntax: 'kill -9 <PID> && rm <tệp_rác>',
+        meaning: 'Dừng tiến trình đang ghi rác rồi mới xóa file để giải phóng 48.2GB.',
+        parts: [
+          { token: '&&', explain: 'nếu lệnh trước thành công mới chạy lệnh sau' },
+          { token: 'rm', explain: 'remove: xóa vĩnh viễn tệp rác' },
+        ],
+      },
     ],
     quickCommands: ['ps aux', 'df -h', 'du -sh', 'kill -9 404', 'rm malware_bomb.tmp'],
   },
@@ -513,21 +705,28 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 6,
     domainId: 3,
     codeName: 'INC-06-SYSTEMD-CRON',
-    title: 'Sự Cố 06 · Cronjob Làm Kẹt Dịch Vụ Systemd',
+    title: 'Bài 06 · Gỡ Kẹt Dịch Vụ Systemd & Kiểm Tra Cron',
     subtitle: 'SysAdmin: crontab -l, systemctl status/restart',
     briefing:
-      'Dịch vụ nginx-shield đang bị kẹt deadlock không thể restart! Kiểm tra lịch cron bằng "crontab -l", xem trạng thái service bằng "systemctl status nginx-shield", hạ tiến trình kẹt rồi khởi động lại service.',
-    ubuntuTopic: 'Gỡ kẹt dịch vụ Systemd & rà soát Crontab',
+      'Dịch vụ "nginx-shield" đang bị treo nên bấm restart không được! Hãy xem lịch chạy ngầm với "crontab -l", kiểm tra trạng thái dịch vụ bằng "systemctl status nginx-shield", dừng tiến trình khóa PID 709 rồi khởi động lại service.',
+    workContext:
+      'Mỗi khi web hoặc database trên Ubuntu ngừng hoạt động, công cụ bạn dùng hàng ngày là "systemctl" để xem trạng thái và "crontab -l" để kiểm tra tác vụ hẹn giờ.',
+    beginnerSteps: [
+      '1. Gõ "crontab -l" và "systemctl status nginx-shield" để tìm nguyên nhân dịch vụ bị khóa (PID 709).',
+      '2. Gõ "kill -9 709" để gỡ tiến trình đang gây kẹt.',
+      '3. Gõ "systemctl restart nginx-shield" để khởi động lại dịch vụ sạch sẽ.',
+    ],
+    ubuntuTopic: 'Quản lý dịch vụ nền Systemd (systemctl) & tác vụ hẹn giờ (crontab)',
     productionLesson:
-      'Khi "systemctl restart" bị treo hoặc báo locked, hãy kiểm tra "systemctl status", "crontab -l" và "ps aux" để hạ tiến trình con bị zombie/deadlock trước khi khởi động lại dịch vụ.',
-    baseTracePerSec: 1.4,
+      'Khi "systemctl restart" thất bại, đừng vội reboot cả máy chủ! Hãy chạy "systemctl status <tên>" và "ps aux" để tìm tiến trình con đang giữ khóa rồi xử lý gọn.',
+    baseTracePerSec: 0.25,
     initialCwd: '/etc/systemd',
     targetToken: 'SVC_61M',
     requireTokenVerify: false,
     requireServiceRestart: 'nginx-shield',
     crontabLines: [
       '*/1 * * * * /usr/local/bin/deadlock-trigger --pid=709',
-      '# Phát hiện cronjob tạo tiến trình khóa PID 709!',
+      '# Phát hiện lịch cron tạo tiến trình khóa PID 709!',
     ],
     files: [
       {
@@ -542,14 +741,37 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 709, user: 'root', cpu: '89.2', mem: '12.4', command: 'nginx-shield --deadlock-beacon', isThreat: true, killed: false, traceBoostPerSec: 1.7 },
+      { pid: 709, user: 'root', cpu: '89.2', mem: '12.4', command: 'nginx-shield --deadlock-beacon', isThreat: true, killed: false, traceBoostPerSec: 0.25 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'crontab -l', syntax: 'crontab -l', meaning: 'Kiểm tra các tác vụ chạy ngầm định kỳ trên máy chủ.' },
-      { cmd: 'systemctl status nginx-shield', syntax: 'systemctl status <svc>', meaning: 'Đọc trạng thái lỗi và PID đang giữ dịch vụ.' },
-      { cmd: 'kill -9 709 && systemctl restart nginx-shield', syntax: 'kill -9 <PID> && systemctl restart <svc>', meaning: 'Gỡ khóa deadlock và khởi động lại service sạch sẽ.' },
+      {
+        cmd: 'crontab -l',
+        syntax: 'crontab -l',
+        meaning: 'List lịch các tác vụ tự động chạy định kỳ trên máy chủ.',
+        parts: [
+          { token: 'crontab', explain: 'cron table: bảng hẹn giờ tác vụ nền' },
+          { token: '-l', explain: 'list: xem danh sách lịch đang cài' },
+        ],
+      },
+      {
+        cmd: 'systemctl status nginx-shield',
+        syntax: 'systemctl status <tên_dịch_vụ>',
+        meaning: 'Xem dịch vụ đang chạy (active), tắt hay bị lỗi (failed) và PID nào giữ nó.',
+        parts: [
+          { token: 'systemctl', explain: 'trình quản lý dịch vụ chuẩn của Ubuntu' },
+          { token: 'status', explain: 'xem trạng thái và log ngắn của dịch vụ' },
+        ],
+      },
+      {
+        cmd: 'kill -9 709 && systemctl restart nginx-shield',
+        syntax: 'kill -9 <PID> && systemctl restart <tên>',
+        meaning: 'Tắt tiến trình kẹt trước, sau đó khởi động lại dịch vụ nginx-shield.',
+        parts: [
+          { token: 'restart', explain: 'tắt hẳn rồi bật lại dịch vụ' },
+        ],
+      },
     ],
     quickCommands: ['crontab -l', 'systemctl status nginx-shield', 'kill -9 709', 'systemctl restart nginx-shield'],
   },
@@ -559,14 +781,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 7,
     domainId: 4,
     codeName: 'INC-07-SOCKET-NAT',
-    title: 'Sự Cố 07 · Kiểm Tra Cổng Socket & Thông Tuyến',
-    subtitle: 'Networking: ss -tulpn, bypass -p & Nối Cầu ASCII',
+    title: 'Bài 07 · Kiểm Tra Cổng Mạng & Mở Tường Lửa',
+    subtitle: 'Networking: ss -tulpn, ufw allow & Thông Tuyến',
     briefing:
-      'Traffic từ cổng HTTP :80 sang kênh TLS :443 bị đứt gãy sau nâng cấp mạng! Quét socket bằng "ss -tulpn", mở thông cổng :80 và nối đủ 2 điểm cầu mạng ASCII để khôi phục lưu lượng.',
-    ubuntuTopic: 'Kiểm tra cổng Socket (ss -tulpn) & khôi phục tuyến cổng',
+      'Người dùng không truy cập được web vì cổng HTTP :80 đang bị tường lửa chặn kết nối tới kênh HTTPS :443! Hãy kiểm tra các cổng đang lắng nghe bằng "ss -tulpn", mở cổng 80 bằng "ufw allow 80" (hoặc "bypass -p 80") rồi nối mạch :80 và :443.',
+    workContext:
+      'Khi web chạy trên server nhưng trình duyệt bên ngoài vào không được, 90% do ứng dụng chưa lắng nghe đúng cổng hoặc tường lửa UFW chưa mở cổng đó.',
+    beginnerSteps: [
+      '1. Gõ "ss -tulpn" để xem cổng nào đang mở và cổng 80 đang bị trạng thái VULN/chặn.',
+      '2. Gõ "ufw allow 80" (hoặc "bypass -p 80") để cho phép lưu lượng đi qua cổng 80.',
+      '3. Gõ "link 80" rồi "link 443" (hoặc bấm trực tiếp vào 2 nút nối ở bảng bên phải) để hoàn tất thông tuyến.',
+    ],
+    ubuntuTopic: 'Kiểm tra cổng mạng (ss -tulpn) & mở cổng dịch vụ web (ufw allow)',
     productionLesson:
-      'Lệnh "ss -tulpn" thay thế netstat cũ trên Ubuntu 24.04, giúp xác định tức thì dịch vụ nào đang listen trên port nào và trạng thái kết nối mạng.',
-    baseTracePerSec: 1.4,
+      'Trên Ubuntu 24.04, lệnh "ss -tulpn" thay thế netstat cũ để soi cực nhanh tiến trình nào đang chiếm cổng TCP/UDP nào, kết hợp "ufw allow <port>/tcp" để mở đúng cổng cần thiết.',
+    baseTracePerSec: 0.24,
     initialCwd: '/etc/net',
     targetToken: 'PORT_80X',
     requireTokenVerify: false,
@@ -578,7 +807,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         permissions: '-rw-r--r--',
         owner: 'root',
         size: '880B',
-        content: '[NET_CHECK] Cổng HTTP 80 cần bypass và nối tuyến sang TLS :443 · key=[PORT_80X]',
+        content: '[NET_CHECK] Mở cổng HTTP :80 (ufw allow 80 hoặc bypass -p 80) rồi nối mạch :80 -> :443.',
       },
     ],
     processes: [],
@@ -591,24 +820,55 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B2', port: 443, label: 'Kênh TLS :443', connected: false },
     ],
     lessonTips: [
-      { cmd: 'ss -tulpn', syntax: 'ss -tulpn', meaning: 'Liệt kê toàn bộ socket TCP/UDP đang lắng nghe trên server.' },
-      { cmd: 'bypass -p 80', syntax: 'bypass -p <cổng>', meaning: 'Thông chốt cổng bị nghẽn trước khi nối cầu.' },
-      { cmd: 'link 80 && link 443', syntax: 'link <port>', meaning: 'Khôi phục mạch kết nối HTTP :80 -> HTTPS :443.' },
+      {
+        cmd: 'ss -tulpn',
+        syntax: 'ss -tulpn',
+        meaning: 'Liệt kê toàn bộ cổng TCP/UDP đang lắng nghe trên máy chủ.',
+        whyUse: 'Kiểm tra ngay xem Nginx/Node/Postgres đã bật và mở đúng cổng chưa.',
+        parts: [
+          { token: 'ss', explain: 'socket statistics: thống kê kết nối mạng' },
+          { token: '-t -u', explain: 'xem cổng TCP và UDP' },
+          { token: '-l -p -n', explain: 'listening, hiện tên process, hiện số cổng (không đổi ra tên)' },
+        ],
+      },
+      {
+        cmd: 'ufw allow 80',
+        syntax: 'ufw allow 80 (hoặc bypass -p 80)',
+        meaning: 'Mở khóa cổng 80 trên tường lửa để traffic web đi qua.',
+        parts: [
+          { token: 'ufw allow 80', explain: 'luật tường lửa Ubuntu cho phép kết nối vào cổng 80' },
+        ],
+      },
+      {
+        cmd: 'link 80 && link 443',
+        syntax: 'link 80 && link 443',
+        meaning: 'Nối thông tuyến đường truyền từ cổng HTTP :80 sang HTTPS :443.',
+        parts: [
+          { token: 'link <cổng>', explain: 'kích hoạt cầu kết nối trên sơ đồ mạng' },
+        ],
+      },
     ],
-    quickCommands: ['ss -tulpn', 'bypass -p 80', 'link 80', 'link 443'],
+    quickCommands: ['ss -tulpn', 'ufw allow 80', 'link 80', 'link 443'],
   },
   {
     id: 8,
     domainId: 4,
     codeName: 'INC-08-PROXY-ROUTE',
-    title: 'Sự Cố 08 · Săn Packet Sniffer & Khôi Phục Tunnel',
+    title: 'Bài 08 · Kiểm Tra Card Mạng IP & Gỡ Nghẽn Proxy',
     subtitle: 'Networking: ip a, ping, find .key & Tunnel :3128',
     briefing:
-      'Một tiến trình nghe lén gói tin (PID 812) đang chạy trên eth0 và chặn đường hầm Squid Proxy :3128 -> SSH :22! Kiểm tra card mạng (ip a), tìm khóa tunnel, hạ PID 812 và khôi phục tuyến :3128 -> :22.',
-    ubuntuTopic: 'Kiểm tra giao diện mạng (ip a, ping) & thông tuyến Proxy :3128',
+      'Đường truyền mạng qua eth0 chậm bất thường do tiến trình nghe lén PID 812 chiếm băng thông và khóa cổng Proxy :3128! Hãy xem IP card mạng bằng "ip a", tìm file khóa cấu hình, dừng PID 812 rồi mở thông cổng :3128 -> :22.',
+    workContext:
+      'Khi máy chủ mất kết nối nội bộ, bạn cần kiểm tra IP giao diện mạng (ip a), đo ping tới gateway và rà xem có tiến trình lạ chiếm card mạng không.',
+    beginnerSteps: [
+      '1. Gõ "ip a" để xem địa chỉ IP card mạng eth0 và "find / -name *.key" để tìm file khóa.',
+      '2. Gõ "kill -9 812" để ngắt tiến trình nghe lén mạng.',
+      '3. Mở cổng :3128 ("ufw allow 3128" hoặc "bypass -p 3128") rồi nối mạch "link 3128" và "link 22".',
+    ],
+    ubuntuTopic: 'Kiểm tra card mạng (ip a, ping) & mở tuyến cổng Proxy :3128',
     productionLesson:
-      'Khi nghi ngờ mất gói hoặc nghe lén trên interface, kiểm tra cấu hình bằng "ip a", đo độ trễ bằng "ping" và rà tiến trình sniffer bằng "ps aux".',
-    baseTracePerSec: 1.45,
+      'Trên Ubuntu mới, lệnh "ip a" (thay thế ifconfig cũ) cho biết card mạng có đang UP và nhận đúng dải IP LAN/VPC hay không; kết hợp "ping" để xác nhận thông mạch tới gateway.',
+    baseTracePerSec: 0.24,
     initialCwd: '/home/ubuntu',
     targetToken: 'SSH_77V',
     requireTokenVerify: false,
@@ -625,7 +885,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 812, user: 'secops', cpu: '52.0', mem: '4.4', command: '/usr/bin/packet-sniffer --eth0', isThreat: true, killed: false, traceBoostPerSec: 1.5 },
+      { pid: 812, user: 'secops', cpu: '52.0', mem: '4.4', command: '/usr/bin/packet-sniffer --eth0', isThreat: true, killed: false, traceBoostPerSec: 0.24 },
     ],
     ports: [
       { port: 3128, proto: 'tcp', service: 'squid-proxy', state: 'VULN', bypassed: false, needsBypass: true, note: 'Proxy Tunnel' },
@@ -635,11 +895,26 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B2', port: 22, label: 'SSH :22', connected: false },
     ],
     lessonTips: [
-      { cmd: 'ip a', syntax: 'ip a (hoặc ping)', meaning: 'Xem địa chỉ IP và card mạng eth0 đang hoạt động.' },
-      { cmd: 'kill -9 812', syntax: 'kill -9 812', meaning: 'Dừng tiến trình nghe lén gói tin trên eth0.' },
-      { cmd: 'bypass -p 3128 && link 3128 && link 22', syntax: 'bypass & link', meaning: 'Thông tuyến lại đường hầm Proxy :3128 -> SSH :22.' },
+      {
+        cmd: 'ip a',
+        syntax: 'ip a (hoặc ping 10.42.0.1)',
+        meaning: 'Hiển thị các card mạng (eth0) và địa chỉ IP hiện tại của server.',
+        parts: [
+          { token: 'ip a', explain: 'ip address: xem địa chỉ IPv4/IPv6 và trạng thái UP/DOWN' },
+        ],
+      },
+      {
+        cmd: 'kill -9 812',
+        syntax: 'kill -9 812',
+        meaning: 'Dừng tiến trình đang chiếm băng thông trên card eth0.',
+      },
+      {
+        cmd: 'ufw allow 3128 && link 3128 && link 22',
+        syntax: 'ufw allow 3128 && link 3128 && link 22',
+        meaning: 'Mở cổng Proxy :3128 (hoặc dùng bypass -p 3128) và nối thông về SSH :22.',
+      },
     ],
-    quickCommands: ['ip a', 'find / -name *.key', 'kill -9 812', 'bypass -p 3128', 'link 3128', 'link 22'],
+    quickCommands: ['ip a', 'find / -name *.key', 'kill -9 812', 'ufw allow 3128', 'link 3128', 'link 22'],
   },
 
   // === 5. DOCKER & CONTAINER ===
@@ -647,14 +922,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 9,
     domainId: 5,
     codeName: 'INC-09-DOCKER-LEAK',
-    title: 'Sự Cố 09 · Điều Tra Container Unhealthy Rò Rỉ Log',
+    title: 'Bài 09 · Kiểm Tra Container Docker & Đọc Log',
     subtitle: 'Docker & Container: docker ps & docker logs',
     briefing:
-      'Microservice Docker "api-vault" chuyển trạng thái unhealthy và in khóa bí mật ra stdout! Liệt kê container bằng "docker ps", đọc nhật ký với "docker logs api-vault" rồi xác nhận mã bằng "verify <MÃ>".',
-    ubuntuTopic: 'Giám sát & đọc nhật ký Container (docker ps, docker logs)',
+      'Dịch vụ Docker "api-vault" chuyển trạng thái unhealthy! Hãy liệt kê các container đang chạy bằng "docker ps", đọc nhật ký bằng "docker logs api-vault" để tìm mã cảnh báo rồi xác nhận bằng "verify <MÃ>".',
+    workContext:
+      'Hầu hết ứng dụng hiện đại đều đóng gói bằng Docker. Khi container lỗi, 2 lệnh đầu tiên bạn luôn gõ là "docker ps" và "docker logs <tên>".',
+    beginnerSteps: [
+      '1. Gõ "docker ps" để xem danh sách container, cổng đang mở và trạng thái (healthy / unhealthy).',
+      '2. Gõ "docker logs api-vault" để đọc nhật ký màn hình (stdout) do container in ra.',
+      '3. Đọc mã TOKEN trong log rồi gõ "verify <MÃ>".',
+    ],
+    ubuntuTopic: 'Xem trạng thái & nhật ký Container (docker ps, docker logs)',
     productionLesson:
-      'Không bao giờ in secret/token ra stdout log trong container. Trong thực chiến, "docker ps" + "docker logs <container>" là bước đầu tiên khi thấy trạng thái unhealthy.',
-    baseTracePerSec: 1.45,
+      'Trong môi trường thật, không bao giờ được in mật khẩu hoặc token bí mật ra "console.log" vì bất kỳ ai xem "docker logs" đều đọc được.',
+    baseTracePerSec: 0.24,
     initialCwd: '/srv/docker',
     targetToken: 'DCK_109P',
     requireTokenVerify: true,
@@ -693,9 +975,28 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'docker ps', syntax: 'docker ps', meaning: 'Xem tất cả container, port ánh xạ và health status.' },
-      { cmd: 'docker logs api-vault', syntax: 'docker logs <tên>', meaning: 'Soi log bên trong container để phát hiện cảnh báo.' },
-      { cmd: 'verify DCK_109P', syntax: 'verify DCK_109P', meaning: 'Xác nhận mã rò rỉ vừa phát hiện.' },
+      {
+        cmd: 'docker ps',
+        syntax: 'docker ps',
+        meaning: 'Xem danh sách container đang chạy, cổng ánh xạ và tình trạng sức khỏe.',
+        parts: [
+          { token: 'docker ps', explain: 'process status: xem các container đang hoạt động' },
+        ],
+      },
+      {
+        cmd: 'docker logs api-vault',
+        syntax: 'docker logs <tên_container>',
+        meaning: 'In log bên trong container api-vault ra màn hình để tìm lỗi.',
+        parts: [
+          { token: 'docker logs', explain: 'đọc log stdout/stderr của container' },
+          { token: 'api-vault', explain: 'tên container lấy từ cột NAMES của docker ps' },
+        ],
+      },
+      {
+        cmd: 'verify DCK_109P',
+        syntax: 'verify <MÃ>',
+        meaning: 'Xác nhận mã đọc được từ log để hoàn thành bài học.',
+      },
     ],
     quickCommands: ['docker ps', 'docker logs api-vault', 'verify DCK_109P'],
   },
@@ -703,14 +1004,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 10,
     domainId: 5,
     codeName: 'INC-10-DOCKER-STALL',
-    title: 'Sự Cố 10 · Phục Hồi Container Stalled & Loop PID',
-    subtitle: 'Docker & Container: docker exec, restart & bypass :5000',
+    title: 'Bài 10 · Vào Trong Container & Khởi Động Lại',
+    subtitle: 'Docker & Container: docker exec, restart & :5000',
     briefing:
-      'Container "auth-worker" đang bị stalled (đứng hình) do containerd-shim loop PID 642 ngốn CPU! Kiểm tra bên trong bằng "docker exec auth-worker cat /secret.key", hạ PID 642, chạy "docker restart auth-worker" và thông cổng 5000.',
-    ubuntuTopic: 'Can thiệp trực tiếp vào Container (docker exec, docker restart)',
+      'Container "auth-worker" đang bị treo (stalled) do tiến trình PID 642 ngốn CPU! Hãy kiểm tra file bên trong container bằng "docker exec auth-worker cat /secret.key", tắt PID 642, chạy "docker restart auth-worker" rồi mở cổng :5000.',
+    workContext:
+      '"docker exec" giống như mở thêm một cửa sổ terminal đi thẳng vào bên trong container đang chạy để kiểm tra file hoặc test kết nối mạng nội bộ.',
+    beginnerSteps: [
+      '1. Gõ "docker exec auth-worker cat /secret.key" để đọc file cấu hình nằm trong container.',
+      '2. Gõ "kill -9 642" để tắt tiến trình bị lặp vô hạn, sau đó "docker restart auth-worker".',
+      '3. Mở cổng 5000 ("ufw allow 5000" hoặc "bypass -p 5000") và nối mạch "link 5000".',
+    ],
+    ubuntuTopic: 'Thao tác trong Container (docker exec, docker restart)',
     productionLesson:
-      'Dùng "docker exec" để chẩn đoán tệp/mạng bên trong namespace của container trước khi "docker restart" khôi phục dịch vụ.',
-    baseTracePerSec: 1.5,
+      'Dùng "docker exec" để kiểm tra tệp/biến môi trường bên trong container trước khi chạy "docker restart <tên>" để khôi phục dịch vụ.',
+    baseTracePerSec: 0.25,
     initialCwd: '/srv/docker',
     targetToken: 'CNT_55X',
     requireTokenVerify: false,
@@ -739,7 +1047,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 642, user: 'root', cpu: '44.0', mem: '5.1', command: 'containerd-shim --loop', isThreat: true, killed: false, traceBoostPerSec: 1.2 },
+      { pid: 642, user: 'root', cpu: '44.0', mem: '5.1', command: 'containerd-shim --loop', isThreat: true, killed: false, traceBoostPerSec: 0.22 },
     ],
     ports: [
       { port: 5000, proto: 'tcp', service: 'docker-api', state: 'VULN', bypassed: false, needsBypass: true, note: 'Cổng container API' },
@@ -748,11 +1056,27 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B1', port: 5000, label: 'Container :5000', connected: false, requiresBypassPort: 5000 },
     ],
     lessonTips: [
-      { cmd: 'docker exec auth-worker cat /secret.key', syntax: 'docker exec <tên> <lệnh>', meaning: 'Đọc file cấu hình nằm cô lập trong container.' },
-      { cmd: 'kill -9 642 && docker restart auth-worker', syntax: 'kill & docker restart', meaning: 'Ngắt loop shim và khởi động lại sạch sẽ container.' },
-      { cmd: 'bypass -p 5000 && link 5000', syntax: 'bypass -p 5000 && link 5000', meaning: 'Mở thông luồng traffic API :5000.' },
+      {
+        cmd: 'docker exec auth-worker cat /secret.key',
+        syntax: 'docker exec <tên> <lệnh>',
+        meaning: 'Chạy một lệnh (cat /secret.key) trực tiếp bên trong container.',
+        parts: [
+          { token: 'docker exec', explain: 'execute: chạy lệnh bên trong container đang sống' },
+          { token: 'auth-worker', explain: 'tên container mục tiêu' },
+        ],
+      },
+      {
+        cmd: 'kill -9 642 && docker restart auth-worker',
+        syntax: 'kill -9 642 && docker restart <tên>',
+        meaning: 'Dừng tiến trình lặp rồi khởi động lại container sạch sẽ.',
+      },
+      {
+        cmd: 'ufw allow 5000 && link 5000',
+        syntax: 'ufw allow 5000 && link 5000',
+        meaning: 'Mở cổng API :5000 (hoặc bypass -p 5000) và nối thông tuyến.',
+      },
     ],
-    quickCommands: ['docker ps', 'docker exec auth-worker cat /secret.key', 'kill -9 642', 'docker restart auth-worker', 'bypass -p 5000', 'link 5000'],
+    quickCommands: ['docker ps', 'docker exec auth-worker cat /secret.key', 'kill -9 642', 'docker restart auth-worker', 'ufw allow 5000', 'link 5000'],
   },
 
   // === 6. WEB SERVER & DEPLOYMENT ===
@@ -760,14 +1084,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 11,
     domainId: 6,
     codeName: 'INC-11-NGINX-502',
-    title: 'Sự Cố 11 · Khắc Phục Lỗi 502 Bad Gateway Nginx',
+    title: 'Bài 11 · Sửa Lỗi Web 502 & Reload Nginx An Toàn',
     subtitle: 'Web Server: curl -I, nginx -t & systemctl reload nginx',
     briefing:
-      'Người dùng truy cập website đang gặp lỗi HTTP 502 Bad Gateway! Kiểm tra HTTP Header bằng "curl -I http://localhost", test cú pháp bằng "nginx -t", reload không downtime "systemctl reload nginx" và thông cổng 80.',
-    ubuntuTopic: 'Kiểm thử cấu hình Nginx (nginx -t) & reload không rớt kết nối',
+      'Website đang báo lỗi HTTP 502 Bad Gateway! Hãy kiểm tra phản hồi web bằng "curl -I http://localhost", kiểm thử file cấu hình bằng "nginx -t", nạp lại cấu hình không gián đoạn "systemctl reload nginx" và mở cổng 80.',
+    workContext:
+      'Mỗi lần chỉnh sửa cấu hình tên miền/SSL trên Nginx, bạn BẮT BUỘC phải chạy "nginx -t" kiểm tra lỗi cú pháp trước khi reload để tránh làm sập toàn bộ website.',
+    beginnerSteps: [
+      '1. Gõ "curl -I http://localhost" để xác nhận trang web đang trả về mã lỗi 502.',
+      '2. Gõ "nginx -t" để test cú pháp file cấu hình, sau đó gõ "systemctl reload nginx".',
+      '3. Mở cổng web ("ufw allow 80" hoặc "bypass -p 80") và nối mạch "link 80".',
+    ],
+    ubuntuTopic: 'Kiểm tra HTTP (curl -I), test Nginx (nginx -t) & reload an toàn',
     productionLesson:
-      'Quy tắc vàng trước khi reload Web Server: luôn chạy "nginx -t" kiểm tra cú pháp trước để không đánh sập toàn bộ site, sau đó dùng "reload" thay vì "restart" để giữ kết nối đang mở.',
-    baseTracePerSec: 1.5,
+      'Quy tắc vàng khi vận hành Nginx: luôn chạy "nginx -t" trước! Sau đó dùng "systemctl reload nginx" thay vì "restart" để không làm ngắt kết nối của người dùng đang truy cập.',
+    baseTracePerSec: 0.25,
     initialCwd: '/etc/nginx/sites-enabled',
     targetToken: 'NGX_808W',
     requireTokenVerify: false,
@@ -792,24 +1123,50 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B1', port: 80, label: 'Nginx :80', connected: false, requiresBypassPort: 80 },
     ],
     lessonTips: [
-      { cmd: 'curl -I http://localhost', syntax: 'curl -I <url>', meaning: 'Kiểm tra nhanh mã phản hồi HTTP (502 vs 200 OK).' },
-      { cmd: 'nginx -t', syntax: 'nginx -t', meaning: 'Xác thực cú pháp file cấu hình Nginx trước khi áp dụng.' },
-      { cmd: 'systemctl reload nginx', syntax: 'systemctl reload nginx', meaning: 'Áp dụng cấu hình web mới mượt mà không downtime.' },
+      {
+        cmd: 'curl -I http://localhost',
+        syntax: 'curl -I <url>',
+        meaning: 'Gửi yêu cầu HTTP chỉ lấy phần tiêu đề (Header) để xem mã 200 OK hay 502.',
+        parts: [
+          { token: 'curl', explain: 'công cụ gọi HTTP từ dòng lệnh' },
+          { token: '-I', explain: 'chỉ lấy HTTP Header cho gọn nhẹ' },
+        ],
+      },
+      {
+        cmd: 'nginx -t',
+        syntax: 'nginx -t',
+        meaning: 'Test cú pháp file cấu hình Nginx xem có thiếu dấu ; hay ngoặc } không.',
+        parts: [
+          { token: '-t', explain: 'test configuration: kiểm thử trước khi chạy thật' },
+        ],
+      },
+      {
+        cmd: 'systemctl reload nginx',
+        syntax: 'systemctl reload nginx',
+        meaning: 'Nạp cấu hình mới mượt mà mà không tắt kết nối người dùng hiện tại.',
+      },
     ],
-    quickCommands: ['curl -I http://localhost', 'nginx -t', 'systemctl reload nginx', 'bypass -p 80', 'link 80'],
+    quickCommands: ['curl -I http://localhost', 'nginx -t', 'systemctl reload nginx', 'ufw allow 80', 'link 80'],
   },
   {
     id: 12,
     domainId: 6,
     codeName: 'INC-12-PM2-DEPLOY',
-    title: 'Sự Cố 12 · Hotfix Memory Leak & Reload PM2',
+    title: 'Bài 12 · Kéo Bản Vá Git & Khởi Động Lại PM2',
     subtitle: 'Deployment: git pull, pm2 status, kill -9 & pm2 restart',
     briefing:
-      'Bản build Node.js cũ (PID 722) bị rò rỉ bộ nhớ tăng vọt 61% CPU! Kéo bản vá với "git pull", kiểm tra "pm2 status", hạ PID 722 bị treo rồi chạy "pm2 restart app" để đưa app về trạng thái ổn định.',
-    ubuntuTopic: 'Triển khai bản vá Zero-Downtime với Git & PM2',
+      'Ứng dụng Node.js cũ (PID 722) bị lỗi tràn bộ nhớ! Hãy kéo code bản vá mới nhất bằng "git pull", kiểm tra tiến trình với "pm2 status", tắt tiến trình cũ PID 722 rồi chạy "pm2 restart app".',
+    workContext:
+      'Đây là quy trình deploy tay phổ biến trên VPS Node.js: git pull lấy code mới -> kiểm tra pm2 -> restart app để nạp bản build mới.',
+    beginnerSteps: [
+      '1. Gõ "git pull" để tải mã nguồn hotfix mới về server và "pm2 status" để xem trạng thái app.',
+      '2. Gõ "kill -9 722" để tắt tiến trình Node cũ đang rò rỉ bộ nhớ.',
+      '3. Gõ "pm2 restart app" để chạy phiên bản mới.',
+    ],
+    ubuntuTopic: 'Cập nhật mã nguồn (git pull) & quản lý ứng dụng Node.js (pm2)',
     productionLesson:
-      'Sau khi kéo mã nguồn hotfix (git pull), phải kiểm tra trạng thái process manager (pm2 status) và khởi động lại app sạch sẽ để giải phóng worker rò rỉ bộ nhớ.',
-    baseTracePerSec: 1.5,
+      'Sau khi "git pull" mã nguồn mới, ứng dụng đang chạy trong RAM vẫn là code cũ cho tới khi bạn chạy "pm2 restart" hoặc "pm2 reload" để nạp lại tiến trình.',
+    baseTracePerSec: 0.25,
     initialCwd: '/var/www/app',
     targetToken: 'DEP_99G',
     requireTokenVerify: false,
@@ -827,14 +1184,26 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 722, user: 'ubuntu', cpu: '61.2', mem: '7.0', command: 'node old-leaky-build.js', isThreat: true, killed: false, traceBoostPerSec: 1.4 },
+      { pid: 722, user: 'ubuntu', cpu: '61.2', mem: '7.0', command: 'node old-leaky-build.js', isThreat: true, killed: false, traceBoostPerSec: 0.24 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'git pull && pm2 status', syntax: 'git pull && pm2 status', meaning: 'Đồng bộ bản vá và kiểm tra process Node.js đang chạy.' },
-      { cmd: 'kill -9 722', syntax: 'kill -9 722', meaning: 'Ngắt worker Node cũ đang rò rỉ RAM/CPU.' },
-      { cmd: 'pm2 restart app', syntax: 'pm2 restart <tên>', meaning: 'Nạp bản build mới phục vụ người dùng.' },
+      {
+        cmd: 'git pull && pm2 status',
+        syntax: 'git pull && pm2 status',
+        meaning: 'Tải bản cập nhật code từ Git và xem bảng trạng thái ứng dụng PM2.',
+      },
+      {
+        cmd: 'kill -9 722',
+        syntax: 'kill -9 722',
+        meaning: 'Ngắt tiến trình Node.js bản cũ đang chiếm CPU/RAM.',
+      },
+      {
+        cmd: 'pm2 restart app',
+        syntax: 'pm2 restart <tên_app>',
+        meaning: 'Khởi động lại ứng dụng với mã nguồn vừa tải về.',
+      },
     ],
     quickCommands: ['git pull', 'pm2 status', 'kill -9 722', 'pm2 restart app'],
   },
@@ -844,14 +1213,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 13,
     domainId: 7,
     codeName: 'INC-13-SSH-UFW',
-    title: 'Sự Cố 13 · Chặn Brute-Force SSH & Siết Quyền Key',
+    title: 'Bài 13 · Chặn IP Dò Mật Khẩu SSH & Siết Quyền Key',
     subtitle: 'Linux Security: auth.log, ufw deny & chmod 600',
     briefing:
-      'Tài khoản root đang bị dò mật khẩu SSH liên tục (PID 805)! Đọc "/var/log/auth.log" tìm IP tấn công, chặn ngay IP đó bằng "ufw deny from 185.220.101.9", siết quyền khóa riêng tư "chmod 600 id_rsa" và hạ PID 805.',
-    ubuntuTopic: 'Phòng thủ tường lửa UFW (ufw deny/allow) & bảo mật SSH Key 600',
+      'Máy chủ đang bị quét dò mật khẩu SSH (PID 805)! Hãy tìm IP tấn công trong "/var/log/auth.log", chặn IP đó bằng tường lửa "ufw deny from 185.220.101.9", sửa quyền khóa SSH về an toàn "chmod 600 id_rsa" và tắt PID 805.',
+    workContext:
+      'Mọi máy chủ Linux mở internet đều bị bot quét SSH hàng ngày. Bạn cần biết xem auth.log, chặn IP bằng UFW và đặt đúng quyền 600 cho file khóa riêng tư SSH.',
+    beginnerSteps: [
+      '1. Gõ "grep Failed /var/log/auth.log" để tìm địa chỉ IP đăng nhập sai liên tiếp.',
+      '2. Gõ "ufw deny from 185.220.101.9" để tường lửa chặn mọi kết nối từ IP đó.',
+      '3. Gõ "chmod 600 id_rsa" (chỉ chủ sở hữu được đọc/ghi) và "kill -9 805" để hoàn tất.',
+    ],
+    ubuntuTopic: 'Tường lửa Ubuntu (ufw deny/status) & bảo mật khóa SSH (chmod 600)',
     productionLesson:
-      'OpenSSH sẽ từ chối khóa riêng tư có quyền quá mở (-rw-rw-rw-). Luôn đặt "chmod 600 id_rsa" và dùng UFW ("ufw deny from <IP>") để chặn đứng IP vét cạn mật khẩu trong auth.log.',
-    baseTracePerSec: 1.55,
+      'Nếu file khóa SSH (id_rsa) có quyền quá lỏng lẻo như -rw-rw-rw-, SSH sẽ từ chối dùng để bảo vệ bạn! Chuẩn bắt buộc luôn là "chmod 600 id_rsa" (chỉ chủ nhân được đọc & ghi).',
+    baseTracePerSec: 0.25,
     initialCwd: '/home/ubuntu/.ssh',
     targetToken: 'SEC_600S',
     requireTokenVerify: false,
@@ -869,7 +1245,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         permissions: '-rw-rw-rw-',
         owner: 'ubuntu',
         size: '1.6K',
-        content: 'CẢNH BÁO: Quyền -rw-rw-rw- không an toàn! Chạy "chmod 600 id_rsa" ngay.',
+        content: 'CẢNH BÁO: Quyền -rw-rw-rw- quá mở! Hãy chạy "chmod 600 id_rsa".',
       },
       {
         path: '/var/log/auth.log',
@@ -887,14 +1263,33 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 805, user: 'root', cpu: '68.0', mem: '5.5', command: 'hydra-bruteforce-probe', isThreat: true, killed: false, traceBoostPerSec: 1.65 },
+      { pid: 805, user: 'root', cpu: '68.0', mem: '5.5', command: 'hydra-bruteforce-probe', isThreat: true, killed: false, traceBoostPerSec: 0.25 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'grep Failed /var/log/auth.log', syntax: 'grep Failed /var/log/auth.log', meaning: 'Truy ra địa chỉ IP đang tấn công dò mật khẩu SSH.' },
-      { cmd: 'ufw deny from 185.220.101.9', syntax: 'ufw deny from <IP>', meaning: 'Chặn đứng lưu lượng từ IP tấn công trên tường lửa UFW.' },
-      { cmd: 'chmod 600 id_rsa && kill -9 805', syntax: 'chmod 600 <key>', meaning: 'Siết quyền khóa SSH chỉ chủ sở hữu đọc và diệt tiến trình dò.' },
+      {
+        cmd: 'grep Failed /var/log/auth.log',
+        syntax: 'grep Failed /var/log/auth.log',
+        meaning: 'Lọc các lần đăng nhập SSH thất bại để lộ diện IP lạ.',
+      },
+      {
+        cmd: 'ufw deny from 185.220.101.9',
+        syntax: 'ufw deny from <IP>',
+        meaning: 'Thêm luật tường lửa UFW chặn vĩnh viễn IP đang tấn công.',
+        parts: [
+          { token: 'ufw', explain: 'Uncomplicated Firewall: tường lửa mặc định của Ubuntu' },
+          { token: 'deny from', explain: 'từ chối mọi gói tin xuất phát từ IP này' },
+        ],
+      },
+      {
+        cmd: 'chmod 600 id_rsa && kill -9 805',
+        syntax: 'chmod 600 id_rsa && kill -9 805',
+        meaning: 'Siết quyền file khóa SSH về 600 (chỉ mình bạn đọc/ghi) và dừng PID 805.',
+        parts: [
+          { token: '600', explain: '6 = chủ sở hữu đọc+ghi (rw-), 00 = người khác không có quyền gì' },
+        ],
+      },
     ],
     quickCommands: ['ufw status', 'grep Failed /var/log/auth.log', 'ufw deny from 185.220.101.9', 'chmod 600 id_rsa', 'kill -9 805'],
   },
@@ -902,14 +1297,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 14,
     domainId: 7,
     codeName: 'INC-14-BASE64-DB',
-    title: 'Sự Cố 14 · Giải Mã Credential Base64 & Mở Cổng DB',
-    subtitle: 'Linux Security: ls -la, echo ... | base64 -d & bypass :5432',
+    title: 'Bài 14 · Giải Mã Chuỗi Base64 & Mở Cổng Database',
+    subtitle: 'Linux Security: ls -la, echo ... | base64 -d & :5432',
     briefing:
-      'Chuỗi xác thực PostgreSQL bị mã hóa Base64 nằm trong tệp ẩn .cipher tại /etc/postgres! Đọc file ẩn, giải mã bằng pipe "echo QjY0XzQ0Qw== | base64 -d", diệt PID 825, thông tunnel :5432 -> :22 và verify mã giải được.',
-    ubuntuTopic: 'Giải mã Base64 qua Pipe (|) & bảo mật kết nối PostgreSQL',
+      'Chuỗi xác thực PostgreSQL bị mã hóa Base64 nằm trong tệp ẩn .cipher! Hãy đọc tệp ẩn, giải mã bằng pipe "echo QjY0XzQ0Qw== | base64 -d", dừng PID 825, mở cổng :5432 -> :22 và xác nhận mã bằng "verify <MÃ>".',
+    workContext:
+      'Kubernetes Secrets và file cấu hình thường lưu chuỗi ở dạng Base64. Kỹ sư cần biết cách giải mã nhanh ngay trên terminal để kiểm tra cấu hình.',
+    beginnerSteps: [
+      '1. Gõ "ls -la" và "cat .cipher" để thấy chuỗi Base64.',
+      '2. Gõ "echo QjY0XzQ0Qw== | base64 -d" để giải mã ra chữ gốc.',
+      '3. Dừng PID 825, mở cổng 5432 ("ufw allow 5432"), nối "link 5432", "link 22" rồi "verify <MÃ>".',
+    ],
+    ubuntuTopic: 'Giải mã Base64 (| base64 -d) & mở kết nối DB an toàn',
     productionLesson:
-      'Base64 KHÔNG phải là mã hóa bảo mật (như trong Kubernetes Secrets hay header Basic Auth) — bất kỳ ai cũng giải mã lại được chỉ với "echo ... | base64 -d". Luôn bọc kết nối DB qua SSH/TLS tunnel.',
-    baseTracePerSec: 1.65,
+      'Base64 chỉ là cách chuyển đổi định dạng văn bản, KHÔNG phải mã hóa mật khẩu an toàn — ai cũng giải mã lại được với "base64 -d". Luôn bảo vệ cổng DB (5432) qua mạng nội bộ hoặc SSH tunnel.',
+    baseTracePerSec: 0.25,
     initialCwd: '/etc/postgres',
     targetToken: 'B64_44C',
     requireTokenVerify: true,
@@ -924,11 +1326,11 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         size: '340B',
         hidden: true,
         highlightCode: 'QjY0XzQ0Qw==',
-        content: 'PAYLOAD_BASE64="QjY0XzQ0Qw=="\nGiải mã trên CLI bằng pipe | base64 -d.',
+        content: 'PAYLOAD_BASE64="QjY0XzQ0Qw=="\nGiải mã bằng lệnh: echo QjY0XzQ0Qw== | base64 -d',
       },
     ],
     processes: [
-      { pid: 825, user: 'secops', cpu: '48.1', mem: '4.0', command: '/usr/bin/cipher-watcher', isThreat: true, killed: false, traceBoostPerSec: 1.5 },
+      { pid: 825, user: 'secops', cpu: '48.1', mem: '4.0', command: '/usr/bin/cipher-watcher', isThreat: true, killed: false, traceBoostPerSec: 0.24 },
     ],
     ports: [
       { port: 5432, proto: 'tcp', service: 'postgresql', state: 'VULN', bypassed: false, needsBypass: true, note: 'Cổng DB mở tunnel' },
@@ -938,11 +1340,27 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B2', port: 22, label: 'SSH Gateway :22', connected: false },
     ],
     lessonTips: [
-      { cmd: 'ls -la && cat .cipher', syntax: 'ls -la && cat .cipher', meaning: 'Đọc tệp ẩn chứa chuỗi mã hóa Base64.' },
-      { cmd: 'echo QjY0XzQ0Qw== | base64 -d', syntax: 'echo <mã> | base64 -d', meaning: 'Giải mã Base64 ngay trên dòng lệnh.' },
-      { cmd: 'kill -9 825 && bypass -p 5432 && link 5432 && link 22 && verify B64_44C', syntax: 'bypass & link & verify', meaning: 'Thông tunnel DB an toàn và xác nhận mã giải được.' },
+      {
+        cmd: 'ls -la && cat .cipher',
+        syntax: 'ls -la && cat .cipher',
+        meaning: 'Xem tệp ẩn chứa chuỗi văn bản đang được mã hóa Base64.',
+      },
+      {
+        cmd: 'echo QjY0XzQ0Qw== | base64 -d',
+        syntax: 'echo <chuỗi> | base64 -d',
+        meaning: 'Giải mã chuỗi Base64 về dạng chữ đọc được.',
+        parts: [
+          { token: 'echo', explain: 'in chuỗi ra luồng chuẩn' },
+          { token: '| base64 -d', explain: 'chuyển sang lệnh base64 với cờ -d (decode = giải mã)' },
+        ],
+      },
+      {
+        cmd: 'kill -9 825 && ufw allow 5432 && link 5432 && link 22 && verify B64_44C',
+        syntax: 'kill & ufw allow & link & verify',
+        meaning: 'Mở tuyến DB an toàn và xác nhận mã giải được.',
+      },
     ],
-    quickCommands: ['ls -la', 'cat .cipher', 'echo QjY0XzQ0Qw== | base64 -d', 'kill -9 825', 'bypass -p 5432', 'link 5432', 'link 22', 'verify B64_44C'],
+    quickCommands: ['ls -la', 'cat .cipher', 'echo QjY0XzQ0Qw== | base64 -d', 'kill -9 825', 'ufw allow 5432', 'link 5432', 'link 22', 'verify B64_44C'],
   },
 
   // === 8. DEVOPS & CLOUD ===
@@ -950,14 +1368,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 15,
     domainId: 8,
     codeName: 'INC-15-K8S-OOM',
-    title: 'Sự Cố 15 · Khắc Phục Pod CrashLoopBackOff Kubernetes',
+    title: 'Bài 15 · Xử Lý Pod Lỗi & Mở Rộng Cụm Kubernetes',
     subtitle: 'DevOps & Cloud: kubectl get pods, logs & scale',
     briefing:
-      'Pod "edge-api" trên cụm Kubernetes bị CrashLoopBackOff (OOMKilled) khiến tải dồn sang các nút khác! Chạy "kubectl get pods", đọc "kubectl logs edge-api", hạ kube-probe-loop PID 880 và "kubectl scale --replicas=3" để cân bằng tải.',
-    ubuntuTopic: 'Khắc phục Pod lỗi Kubernetes (kubectl get, logs, scale)',
+      'Pod "edge-api" trên cụm Kubernetes bị sập do thiếu RAM (CrashLoopBackOff)! Hãy chạy "kubectl get pods" để xem trạng thái, đọc "kubectl logs edge-api", tắt tiến trình lặp PID 880 và chạy "kubectl scale --replicas=3" để cân bằng tải.',
+    workContext:
+      'Trong hệ thống Cloud lớn dùng Kubernetes, "kubectl get pods" và "kubectl logs" là bộ đôi điều tra lỗi hàng ngày của kỹ sư DevOps/SRE.',
+    beginnerSteps: [
+      '1. Gõ "kubectl get pods" để thấy Pod edge-api bị CrashLoopBackOff.',
+      '2. Gõ "kubectl logs edge-api" để đọc nguyên nhân bị lỗi OOMKilled.',
+      '3. Gõ "kill -9 880" rồi "kubectl scale --replicas=3" để nhân bản lên 3 Pod chạy ổn định.',
+    ],
+    ubuntuTopic: 'Vận hành Kubernetes (kubectl get, logs, scale)',
     productionLesson:
-      'Khi Pod bị CrashLoopBackOff do OOMKilled hoặc quá tải, quy trình SRE là: "kubectl get pods" -> "kubectl logs" tìm nguyên nhân -> mở rộng replicas/limits để khôi phục SLA.',
-    baseTracePerSec: 1.6,
+      'Khi Pod liên tục khởi động lại (CrashLoopBackOff), hãy luôn chạy "kubectl logs <tên_pod>" tìm lỗi gốc (OOMKilled, panic, sai env) trước khi mở rộng số lượng replicas.',
+    baseTracePerSec: 0.25,
     initialCwd: '/home/ubuntu/k8s',
     targetToken: 'K8S_33N',
     requireTokenVerify: false,
@@ -990,14 +1415,30 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 880, user: 'kube', cpu: '55.2', mem: '6.3', command: 'kube-probe-loop', isThreat: true, killed: false, traceBoostPerSec: 1.4 },
+      { pid: 880, user: 'kube', cpu: '55.2', mem: '6.3', command: 'kube-probe-loop', isThreat: true, killed: false, traceBoostPerSec: 0.22 },
     ],
     ports: [],
     bridges: [],
     lessonTips: [
-      { cmd: 'kubectl get pods', syntax: 'kubectl get pods', meaning: 'Xem danh sách Pod và số lần restart bất thường.' },
-      { cmd: 'kubectl logs edge-api', syntax: 'kubectl logs <tên_pod>', meaning: 'Đọc nguyên nhân sập Pod (OOMKilled / panic).' },
-      { cmd: 'kill -9 880 && kubectl scale --replicas=3', syntax: 'kubectl scale --replicas=3', meaning: 'Mở rộng lên 3 replica đưa toàn cụm về trạng thái Running.' },
+      {
+        cmd: 'kubectl get pods',
+        syntax: 'kubectl get pods',
+        meaning: 'Xem danh sách các Pod đang chạy và số lần tự khởi động lại.',
+      },
+      {
+        cmd: 'kubectl logs edge-api',
+        syntax: 'kubectl logs <tên_pod>',
+        meaning: 'Đọc nhật ký để biết tại sao Pod bị sập.',
+      },
+      {
+        cmd: 'kill -9 880 && kubectl scale --replicas=3',
+        syntax: 'kubectl scale --replicas=3',
+        meaning: 'Tăng số bản sao lên 3 Pod để chia tải cho hệ thống.',
+        parts: [
+          { token: 'scale', explain: 'thay đổi số lượng Pod chạy song song' },
+          { token: '--replicas=3', explain: 'duy trì 3 bản sao Running cùng lúc' },
+        ],
+      },
     ],
     quickCommands: ['kubectl get pods', 'kubectl logs edge-api', 'kill -9 880', 'kubectl scale --replicas=3'],
   },
@@ -1005,14 +1446,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
     id: 16,
     domainId: 8,
     codeName: 'INC-16-DR-FAILOVER',
-    title: 'Sự Cố 16 · Tổng Lực Khôi Phục Hạ Tầng Disaster Recovery',
-    subtitle: 'Final Boss: Tổng Hợp 8 Lĩnh Vực Linux → Cloud IaC',
+    title: 'Bài 16 · Tổng Hợp Khôi Phục Hệ Thống (Disaster Recovery)',
+    subtitle: 'Tổng Hợp 8 Lĩnh Vực Linux → Cloud IaC',
     briefing:
-      'Sự cố toàn cụm Production! Diệt 2 tiến trình kẹt (PID 901, 909), xóa tệp khóa ổ đĩa "rm trace_lock.tmp", bật quyền chạy "./override.sh", chạy "terraform apply", thông cổng :22 và nối đủ 3 cầu mạng để khôi phục toàn hệ thống!',
-    ubuntuTopic: 'Diễn tập Disaster Recovery tổng hợp từ Linux Kernel tới Cloud IaC',
+      'Bài tổng ôn cuối khóa! Hãy kết hợp tuần tự mọi kỹ năng vừa học: tắt 2 tiến trình kẹt (PID 901, 909), xóa file khóa đĩa "rm trace_lock.tmp", bật quyền chạy "./override.sh", chạy "terraform apply", mở cổng :22 và nối đủ 3 mạch mạng!',
+    workContext:
+      'Trong sự cố lớn toàn hệ thống, kỹ sư không hoảng loạn mà xử lý theo lớp: Hạ tầng máy chủ (CPU/Disk) -> Script khôi phục -> Cloud IaC -> Mở luồng mạng.',
+    beginnerSteps: [
+      '1. Giải phóng CPU & đĩa: "kill -9 901 && kill -9 909 && rm trace_lock.tmp".',
+      '2. Cấp quyền & chạy script: "chmod +x override.sh && ./override.sh".',
+      '3. Khôi phục Cloud & Mạng: "terraform apply", mở cổng 22 ("ufw allow 22") rồi nối "link 22", "link 443", "link 9000".',
+    ],
+    ubuntuTopic: 'Tổng hợp xử lý sự cố từ nhân Linux tới Cloud (Terraform)',
     productionLesson:
-      'Trong sự cố DR đa tầng, kỹ sư SRE phải giữ bình tĩnh ghép nối tuần tự: giải tỏa CPU/Disk -> chạy script recovery -> tái tạo hạ tầng bằng IaC (terraform apply) -> thông luồng mạng ingress.',
-    baseTracePerSec: 1.3,
+      'Khi ứng cứu hệ thống lớn, hãy giải tỏa tài nguyên (CPU/Disk) trước, chạy script khôi phục an toàn, đồng bộ lại hạ tầng bằng Code (Terraform) rồi mới mở cổng đón lưu lượng người dùng trở lại.',
+    baseTracePerSec: 0.18,
     initialCwd: '/root',
     targetToken: 'ROOT_000',
     requireTokenVerify: false,
@@ -1029,7 +1477,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
         owner: 'root',
         size: '64.0G',
         isJunkBomb: true,
-        content: 'Tệp khóa 64GB đang làm nghẽn I/O phân vùng /root!',
+        content: 'Tệp khóa 64GB đang làm nghẽn ổ đĩa /root!',
       },
       {
         path: '/root/override.sh',
@@ -1046,8 +1494,8 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       },
     ],
     processes: [
-      { pid: 901, user: 'root', cpu: '71.4', mem: '9.8', command: '/sbin/trace-guardian --core', isThreat: true, killed: false, traceBoostPerSec: 1.7 },
-      { pid: 909, user: 'root', cpu: '66.0', mem: '7.5', command: '/sbin/trace-beacon --uplink', isThreat: true, killed: false, traceBoostPerSec: 1.6 },
+      { pid: 901, user: 'root', cpu: '71.4', mem: '9.8', command: '/sbin/trace-guardian --core', isThreat: true, killed: false, traceBoostPerSec: 0.14 },
+      { pid: 909, user: 'root', cpu: '66.0', mem: '7.5', command: '/sbin/trace-beacon --uplink', isThreat: true, killed: false, traceBoostPerSec: 0.14 },
     ],
     ports: [
       { port: 22, proto: 'tcp', service: 'root-ssh', state: 'VULN', bypassed: false, needsBypass: true, note: 'Cổng SSH Root' },
@@ -1060,9 +1508,21 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       { id: 'B3', port: 9000, label: 'Control Bus :9000', connected: false },
     ],
     lessonTips: [
-      { cmd: 'kill -9 901 && kill -9 909 && rm trace_lock.tmp', syntax: 'kill & rm', meaning: 'Giải phóng ngay CPU và 64GB I/O ổ đĩa.' },
-      { cmd: 'chmod +x override.sh && ./override.sh', syntax: 'chmod +x & ./', meaning: 'Thực thi kịch bản khôi phục hệ thống.' },
-      { cmd: 'terraform apply && bypass -p 22', syntax: 'terraform apply', meaning: 'Đồng bộ hạ tầng Cloud IaC và nối 3 mạch mạng (:22, :443, :9000).' },
+      {
+        cmd: 'kill -9 901 && kill -9 909 && rm trace_lock.tmp',
+        syntax: 'kill -9 901 && kill -9 909 && rm trace_lock.tmp',
+        meaning: 'Giải phóng ngay CPU và 64GB dung lượng đĩa bị khóa.',
+      },
+      {
+        cmd: 'chmod +x override.sh && ./override.sh',
+        syntax: 'chmod +x override.sh && ./override.sh',
+        meaning: 'Bật quyền thực thi và chạy kịch bản khôi phục hệ thống.',
+      },
+      {
+        cmd: 'terraform apply && ufw allow 22',
+        syntax: 'terraform apply && ufw allow 22',
+        meaning: 'Đồng bộ lại hạ tầng Cloud bằng Terraform, mở cổng 22 và nối 3 mạch (:22, :443, :9000).',
+      },
     ],
     quickCommands: [
       'kill -9 901 && kill -9 909',
@@ -1070,7 +1530,7 @@ export const LINUX_MISSIONS: readonly LinuxMissionDefinition[] = [
       'chmod +x override.sh',
       './override.sh',
       'terraform apply',
-      'bypass -p 22',
+      'ufw allow 22',
       'link 22',
       'link 443',
       'link 9000',
@@ -1215,14 +1675,16 @@ export function computeTraceRatePerSec(
   state: MissionRuntimeState,
   mode: HackerMode
 ): number {
+  if (mode === 'practice') {
+    return 0;
+  }
   const def = LINUX_MISSIONS[state.missionIndex];
   const threatBoost = state.processes
     .filter((p) => p.isThreat && !p.killed)
     .reduce((acc, p) => acc + p.traceBoostPerSec, 0);
-  const junkPenalty = def.requireJunkClean && !state.cleanedJunk ? 0.55 : 0;
+  const junkPenalty = def.requireJunkClean && !state.cleanedJunk ? 0.08 : 0;
   const envDiscount = def.requireSafeEnvVar && state.safeEnvSet ? 0.65 : 1;
-  const rawRate = (def.baseTracePerSec + threatBoost + junkPenalty) * envDiscount;
-  return mode === 'practice' ? rawRate * 0.28 : rawRate;
+  return (def.baseTracePerSec + threatBoost + junkPenalty) * envDiscount;
 }
 
 export function tickMissionTrace(
@@ -1320,7 +1782,7 @@ export function getMissionObjectives(state: MissionRuntimeState): MissionObjecti
     const bypassedCount = bypassPorts.filter((p) => p.bypassed).length;
     steps.push({
       id: 'bypass-ports',
-      label: `Mở thông cổng sự cố (bypass -p ${bypassPorts[0].port})`,
+      label: `Mở cổng tường lửa (ufw allow ${bypassPorts[0].port} hoặc bypass -p ${bypassPorts[0].port})`,
       done: bypassedCount === bypassPorts.length,
     });
   }
@@ -1360,16 +1822,16 @@ export function getSmartNextHint(state: MissionRuntimeState): {
 
   const aliveThreat = state.processes.find((p) => p.isThreat && !p.killed);
   if (aliveThreat) {
-    return { command: `kill -9 ${aliveThreat.pid}`, reason: `Ngắt tiến trình PID ${aliveThreat.pid} để hạ tải CPU & -14% SLA Alert.` };
+    return { command: `kill -9 ${aliveThreat.pid}`, reason: `Tắt tiến trình PID ${aliveThreat.pid} đang chiếm tài nguyên CPU.` };
   }
 
   if (def.requireJunkClean && !state.cleanedJunk) {
     const junk = state.files.find((f) => f.isJunkBomb && !f.deleted);
-    return { command: `rm ${junk?.name ?? 'malware_bomb.tmp'}`, reason: 'Xóa tệp rác giải phóng dung lượng đĩa (-18% SLA Alert).' };
+    return { command: `rm ${junk?.name ?? 'malware_bomb.tmp'}`, reason: 'Xóa tệp rác khổng lồ để giải phóng dung lượng ổ đĩa.' };
   }
 
   if (def.requireSafeEnvVar && !state.safeEnvSet) {
-    return { command: `export ${def.requireSafeEnvVar}`, reason: 'Thiết lập biến môi trường bảo vệ để giảm tốc độ cảnh báo.' };
+    return { command: `export ${def.requireSafeEnvVar}`, reason: 'Thiết lập biến môi trường bảo vệ SAFE_MODE=1.' };
   }
 
   if (def.requireExecFile && !state.executedScript) {
@@ -1419,12 +1881,12 @@ export function getSmartNextHint(state: MissionRuntimeState): {
 
   const lockedPort = state.ports.find((p) => p.needsBypass && !p.bypassed);
   if (lockedPort) {
-    return { command: `bypass -p ${lockedPort.port}`, reason: `Thông cổng sự cố ${lockedPort.port} (${lockedPort.service}).` };
+    return { command: `ufw allow ${lockedPort.port}`, reason: `Mở cổng tường lửa ${lockedPort.port} (${lockedPort.service}).` };
   }
 
   const openBridge = state.bridges.find((b) => !b.connected);
   if (openBridge) {
-    return { command: `link ${openBridge.port}`, reason: `Khôi phục mạch nối cổng :${openBridge.port}.` };
+    return { command: `link ${openBridge.port}`, reason: `Nối thông mạch kết nối cổng :${openBridge.port}.` };
   }
 
   const quickProbe = def.quickCommands.find(
@@ -1434,7 +1896,7 @@ export function getSmartNextHint(state: MissionRuntimeState): {
     return { command: quickProbe, reason: `Dùng "${quickProbe}" để soi dữ liệu log/cấu hình.` };
   }
 
-  return { command: `verify ${def.targetToken}`, reason: `Xác nhận mã "${def.targetToken}" để đóng sự cố!` };
+  return { command: `verify ${def.targetToken}`, reason: `Xác nhận mã "${def.targetToken}" để hoàn thành bài học!` };
 }
 
 export function computeMissionRank(tracePercent: number, mistakesCount: number): 'S' | 'A' | 'B' | 'C' {
@@ -1625,8 +2087,7 @@ export function toggleAsciiBridgeNode(
         nextState: {
           ...state,
           mistakesCount: state.mistakesCount + 1,
-          tracePercent: Math.min(100, state.tracePercent + 4),
-          logs: [...state.logs, { id: nextLogId(), kind: 'error', text: `[TƯỜNG LỬA CHẶN] Cổng :${target.requiresBypassPort} đang khóa — chạy "bypass -p ${target.requiresBypassPort}" trước.` }],
+          logs: [...state.logs, { id: nextLogId(), kind: 'error', text: `[TƯỜNG LỬA CHẶN] Cổng :${target.requiresBypassPort} đang khóa — hãy chạy "ufw allow ${target.requiresBypassPort}" (hoặc "bypass -p ${target.requiresBypassPort}") trước.` }],
         },
       };
     }
@@ -1787,7 +2248,8 @@ function applyPipeFilter(
 
 export function executeHackerCommand(
   state: MissionRuntimeState,
-  rawInput: string
+  rawInput: string,
+  mode: HackerMode = 'speed'
 ): CommandOutcome {
   const trimmed = rawInput.trim();
   if (!trimmed) {
@@ -1808,7 +2270,7 @@ export function executeHackerCommand(
     let cleared = false;
     let lastFx: CommandOutcome['fx'] = 'tick';
     for (const part of parts) {
-      const outcome = executeHackerCommand(current, part);
+      const outcome = executeHackerCommand(current, part, mode);
       current = outcome.nextState;
       lastFx = outcome.fx;
       // Short-circuit && just like real Bash: abort remaining chain if command fails!
@@ -1988,7 +2450,66 @@ export function executeHackerCommand(
   }
 
   if (cmd === 'freeze' || cmd === 'cloak' || cmd === 'hint') {
-    return useHackerPowerup({ ...state, commandHistory: nextHistory }, cmd);
+    return useHackerPowerup({ ...state, commandHistory: nextHistory }, cmd, mode);
+  }
+
+  // Standard --help support on any known Ubuntu command
+  if (args.includes('--help') && MAN_PAGES[cmd]) {
+    return appendCmdLog([{ kind: 'hint', text: `HƯỚNG DẪN (${cmd.toUpperCase()}) :: ${MAN_PAGES[cmd]}` }], {}, 'tick', true);
+  }
+
+  // Everyday Ubuntu workstation inspection commands (safe, zero penalties)
+  if (cmd === 'whoami') {
+    return appendCmdLog([{ kind: 'info', text: 'ubuntu' }], {}, 'tick', true);
+  }
+  if (cmd === 'id') {
+    return appendCmdLog([{ kind: 'info', text: 'uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),27(sudo),999(docker)' }], {}, 'tick', true);
+  }
+  if (cmd === 'hostname') {
+    return appendCmdLog([{ kind: 'info', text: 'prod-node' }], {}, 'tick', true);
+  }
+  if (cmd === 'uname') {
+    return appendCmdLog([{ kind: 'info', text: args.includes('-a') ? 'Linux prod-node 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux' : 'Linux' }], {}, 'tick', true);
+  }
+  if (cmd === 'date') {
+    return appendCmdLog([{ kind: 'info', text: new Date().toUTCString() }], {}, 'tick', true);
+  }
+  if (cmd === 'uptime') {
+    const threatLoad = state.processes.filter((p) => p.isThreat && !p.killed).length * 2.4;
+    const load1 = (0.35 + threatLoad).toFixed(2);
+    return appendCmdLog([{ kind: 'info', text: ` 14:22:08 up 42 days,  6:15,  1 user,  load average: ${load1}, 1.12, 0.85` }], {}, 'tick', true);
+  }
+  if (cmd === 'free') {
+    return appendCmdLog(
+      [{ kind: 'info', text: '               total        used        free      shared  buff/cache   available\nMem:            16Gi       4.2Gi       8.9Gi       128Mi       2.9Gi      11.4Gi\nSwap:          2.0Gi          0B       2.0Gi' }],
+      {},
+      'tick',
+      true
+    );
+  }
+  if (cmd === 'top' || cmd === 'htop') {
+    const header = 'PID   USER     %CPU  %MEM  COMMAND';
+    const rows = state.processes
+      .filter((p) => !p.killed)
+      .map((p) => `${String(p.pid).padEnd(6)}${p.user.padEnd(9)}${p.cpu.padEnd(6)}${p.mem.padEnd(6)}${p.command}${p.isThreat ? '  <-- [TẢI CAO!]' : ''}`);
+    return appendCmdLog(
+      [{ kind: 'info', text: `top - Load avg: ${state.processes.some((p) => p.isThreat && !p.killed) ? '3.82' : '0.35'} | MiB Mem: 16384 total\n${header}\n${rows.join('\n')}` }],
+      { inspectedProcesses: true },
+      'hit',
+      true,
+      'ps'
+    );
+  }
+  if (cmd === 'echo') {
+    return appendCmdLog([{ kind: 'info', text: args.join(' ').replace(/^["']|["']$/g, '') }], {}, 'tick', true);
+  }
+  if (cmd === 'touch' || cmd === 'mkdir') {
+    return appendCmdLog(
+      [{ kind: 'info', text: `[Ubuntu VFS] Bài thực hành này tập trung vào đọc/chẩn đoán log và dịch vụ sẵn có trên máy chủ.` }],
+      {},
+      'tick',
+      true
+    );
   }
 
   if (cmd === 'man') {
@@ -1997,15 +2518,15 @@ export function executeHackerCommand(
       return appendCmdLog([{ kind: 'hint', text: `MAN(${topic.toUpperCase()}) :: ${MAN_PAGES[topic]}` }], {}, 'tick', true);
     }
     if (topic) {
-      return appendCmdLog([{ kind: 'warn', text: `No manual entry for ${topic}` }], {}, 'tick', false);
+      return appendCmdLog([{ kind: 'warn', text: `Chưa có trang hướng dẫn cho "${topic}". Gõ "man" hoặc "help" để xem các lệnh của bài này.` }], {}, 'tick', true);
     }
     const tips = def.lessonTips.map((t) => `  • ${t.syntax.padEnd(28, ' ')} → ${t.meaning}`).join('\n');
-    return appendCmdLog([{ kind: 'hint', text: `=== RUNBOOK (${def.codeName}) ===\n${tips}` }], {}, 'tick', true);
+    return appendCmdLog([{ kind: 'hint', text: `=== HƯỚNG DẪN BÀI ${def.id} (${def.codeName}) ===\n${tips}` }], {}, 'tick', true);
   }
 
   if (cmd === 'help') {
     const tips = def.lessonTips.map((t) => `  • ${t.syntax.padEnd(28, ' ')} → ${t.meaning}`).join('\n');
-    return appendCmdLog([{ kind: 'hint', text: `=== RUNBOOK SỰ CỐ (${def.codeName}) ===\n${tips}` }], {}, 'tick', true);
+    return appendCmdLog([{ kind: 'hint', text: `=== GỢI Ý BÀI ${def.id} (${def.codeName}) ===\n${tips}\nMẹo: Gõ whoami, pwd, ls -la, free -h, uptime, man <lệnh> bất cứ lúc nào.` }], {}, 'tick', true);
   }
 
   if (cmd === 'pwd') {
@@ -2017,8 +2538,8 @@ export function executeHackerCommand(
     const nextCwd = normalizeVfsPath(state.cwd, dest);
     if (!directoryExistsInVfs(state, nextCwd)) {
       return appendCmdLog(
-        [{ kind: 'error', text: `bash: cd: ${dest}: No such file or directory` }],
-        { tracePercent: Math.min(100, state.tracePercent + 2) },
+        [{ kind: 'error', text: `bash: cd: ${dest}: Không có thư mục này (Thử "find / -name *.log" để tìm đường dẫn).` }],
+        {},
         'error',
         false
       );
@@ -2096,9 +2617,12 @@ export function executeHackerCommand(
     if (!target) {
       return appendCmdLog([{ kind: 'error', text: `Thiếu tên tệp. Ví dụ: ${cmd} readme.txt` }], {}, 'error', false);
     }
+    if (target === '/etc/os-release') {
+      return appendCmdLog([{ kind: 'info', text: 'PRETTY_NAME="Ubuntu 24.04.1 LTS"\nVERSION_ID="24.04"\nID=ubuntu' }], {}, 'hit', true, 'cat');
+    }
     const file = resolveFileMatch(state.files, state.cwd, target);
     if (!file) {
-      return appendCmdLog([{ kind: 'error', text: `${cmd}: ${target}: Không tìm thấy tệp` }], { tracePercent: Math.min(100, state.tracePercent + 3) }, 'error', false);
+      return appendCmdLog([{ kind: 'error', text: `${cmd}: ${target}: Không tìm thấy tệp (Thử gõ "ls -la" để xem tên tệp trong thư mục hiện tại)` }], {}, 'error', false);
     }
     const nIdx = args.indexOf('-n');
     const lineCount = nIdx !== -1 && /^\d+$/.test(args[nIdx + 1] ?? '') ? Number(args[nIdx + 1]) : 4;
@@ -2341,16 +2865,32 @@ export function executeHackerCommand(
         : `${targetStr.padEnd(26, ' ')} ${action} Anywhere`;
       const nextRules = state.ufwRules.includes(ruleText) ? state.ufwRules : [...state.ufwRules, ruleText];
       const blockedAttacker = sub === 'deny' && (targetStr.includes('185.220.101.9') || targetStr.includes('22'));
+
+      // Real Ubuntu UFW allow <port> also unlocks matching incident ports!
+      const portMatch = targetStr.match(/(\d+)/);
+      const portNum = portMatch ? Number(portMatch[1]) : -1;
+      const portIdx = sub === 'allow' && portNum > 0 ? state.ports.findIndex((p) => p.port === portNum) : -1;
+      const nextPorts = portIdx !== -1 ? state.ports.map((p, i) => (i === portIdx ? { ...p, bypassed: true } : p)) : state.ports;
+      const openedIncidentPort = portIdx !== -1;
+
       return appendCmdLog(
-        [{ kind: 'success', text: `Rule added (${sub.toUpperCase()} ${targetStr})` }],
+        [
+          {
+            kind: 'success',
+            text: openedIncidentPort
+              ? `Rule added (ALLOW ${targetStr}) — Đã mở cổng ${portNum} trên tường lửa! Giờ nối mạch bằng "link ${portNum}".`
+              : `Rule added (${sub.toUpperCase()} ${targetStr})`,
+          },
+        ],
         {
           ufwRules: nextRules,
+          ports: nextPorts,
           ufwHardened: state.ufwHardened || blockedAttacker,
-          score: state.score + (blockedAttacker ? 85 : 35),
+          score: state.score + (blockedAttacker || openedIncidentPort ? 85 : 35),
         },
-        'hit',
+        openedIncidentPort ? 'link' : 'hit',
         true,
-        'ufw'
+        openedIncidentPort ? 'ss' : 'ufw'
       );
     }
     return appendCmdLog(
@@ -2407,12 +2947,12 @@ export function executeHackerCommand(
     const pidNum = pidArg ? Number(pidArg) : -1;
     const procIdx = state.processes.findIndex((p) => p.pid === pidNum && !p.killed);
     if (procIdx === -1) {
-      return appendCmdLog([{ kind: 'error', text: `bash: kill: Không thấy PID ${pidArg ?? ''}` }], { tracePercent: Math.min(100, state.tracePercent + 3) }, 'error', false);
+      return appendCmdLog([{ kind: 'error', text: `bash: kill: Không thấy PID ${pidArg ?? ''} (Thử gõ "ps aux" để xem danh sách PID)` }], {}, 'error', false);
     }
     const proc = state.processes[procIdx];
     const nextProcs = state.processes.map((p, i) => (i === procIdx ? { ...p, killed: true } : p));
     return appendCmdLog(
-      [{ kind: proc.isThreat ? 'success' : 'warn', text: proc.isThreat ? `[SIGKILL OK] Đã ngắt PID ${pidNum}! SLA Alert giảm -14%.` : `Đã tắt PID ${pidNum}.` }],
+      [{ kind: proc.isThreat ? 'success' : 'warn', text: proc.isThreat ? `[SIGKILL OK] Đã ngắt PID ${pidNum}! Tải hệ thống giảm mạnh.` : `Đã tắt PID ${pidNum}.` }],
       { processes: nextProcs, tracePercent: Math.max(0, state.tracePercent - (proc.isThreat ? 14 : 0)), score: state.score + (proc.isThreat ? 95 : 15) },
       'kill',
       true,
@@ -2462,7 +3002,7 @@ export function executeHackerCommand(
     if (state.ports.length === 0) {
       return appendCmdLog([{ kind: 'info', text: 'PORT 22/tcp OPEN ssh' }], { scannedPorts: true }, 'hit', true, 'ss');
     }
-    const rows = state.ports.map((p) => `${p.proto.padEnd(7)}${String(p.port).padEnd(8)}${(p.bypassed ? 'BYPASSED' : p.state).padEnd(8)}${p.service.padEnd(15)}${p.note}`);
+    const rows = state.ports.map((p) => `${p.proto.padEnd(7)}${String(p.port).padEnd(8)}${(p.bypassed ? 'ALLOW' : p.state).padEnd(8)}${p.service.padEnd(15)}${p.note}`);
     return appendCmdLog([{ kind: 'info', text: `PROTO  PORT    STATE   SERVICE        GHI CHÚ\n${rows.join('\n')}` }], { scannedPorts: true, score: state.score + 35 }, 'hit', true, 'ss');
   }
 
@@ -2473,7 +3013,7 @@ export function executeHackerCommand(
     if (portIdx === -1) return appendCmdLog([{ kind: 'error', text: `Không thấy cổng ${portArg ?? ''}.` }], {}, 'error', false);
     const nextPorts = state.ports.map((p, i) => (i === portIdx ? { ...p, bypassed: true } : p));
     return appendCmdLog(
-      [{ kind: 'success', text: `[PORT OK] Đã mở thông cổng ${portNum}! Hãy nối mạch "link ${portNum}".` }],
+      [{ kind: 'success', text: `[PORT OK] Đã mở thông cổng ${portNum} (tương đương "ufw allow ${portNum}")! Hãy nối mạch "link ${portNum}".` }],
       { ports: nextPorts, score: state.score + 85 },
       'link',
       true,
@@ -2489,13 +3029,13 @@ export function executeHackerCommand(
     );
   }
 
-  if (cmd === 'systemctl' || cmd === 'journalctl') {
-    const sub = (args[0] ?? 'status').toLowerCase();
-    const svc = args[1] ?? def.requireServiceRestart ?? 'nginx';
+  if (cmd === 'systemctl' || cmd === 'journalctl' || cmd === 'service') {
+    const sub = cmd === 'service' ? (args[1] ?? 'status').toLowerCase() : (args[0] ?? 'status').toLowerCase();
+    const svc = cmd === 'service' ? (args[0] ?? def.requireServiceRestart ?? 'nginx') : (args[1] ?? def.requireServiceRestart ?? 'nginx');
     if (cmd === 'journalctl' || sub === 'status') {
       const threatAlive = state.processes.some((p) => p.isThreat && !p.killed);
       return appendCmdLog(
-        [{ kind: threatAlive ? 'warn' : 'success', text: threatAlive ? `● ${svc}.service — FAILED (Treo bởi PID 709)` : `● ${svc}.service — ${state.restartedService ? 'ACTIVE' : 'READY'}` }],
+        [{ kind: threatAlive ? 'warn' : 'success', text: threatAlive ? `● ${svc}.service — FAILED (Treo bởi tiến trình đang chạy ngầm)` : `● ${svc}.service — ${state.restartedService ? 'ACTIVE' : 'READY'}` }],
         { score: state.score + 20 },
         'hit',
         true,
@@ -2514,7 +3054,7 @@ export function executeHackerCommand(
     if (sub === 'restart' || sub === 'start') {
       const threatAlive = state.processes.some((p) => p.isThreat && !p.killed);
       if (threatAlive) {
-        return appendCmdLog([{ kind: 'error', text: `[SYSTEMD LOCK] Hãy ngắt tiến trình treo ("kill -9 709") trước!` }], {}, 'error', false);
+        return appendCmdLog([{ kind: 'error', text: `[SYSTEMD LOCK] Hãy kiểm tra "ps aux" và ngắt tiến trình treo ("kill -9 709") trước!` }], {}, 'error', false);
       }
       return appendCmdLog(
         [{ kind: 'success', text: `[SYSTEMD ACTIVE] ${svc} đã khởi động lại thành công!` }],
@@ -2535,7 +3075,12 @@ export function executeHackerCommand(
   ) {
     const submitted = (trimmed.toUpperCase() === def.targetToken ? trimmed : args[0] ?? '').trim().toUpperCase();
     if (submitted !== def.targetToken) {
-      return appendCmdLog([{ kind: 'error', text: `[SAI MÃ] "${submitted}" không khớp! (+6% SLA Alert)` }], { tracePercent: Math.min(100, state.tracePercent + 6) }, 'error', false);
+      return appendCmdLog(
+        [{ kind: 'error', text: `[CHƯA ĐÚNG MÃ] "${submitted}" chưa khớp! Hãy đọc lại dòng log có chứa [${def.targetToken.slice(0, 3)}...].` }],
+        mode === 'practice' ? {} : { tracePercent: Math.min(100, state.tracePercent + 2) },
+        'error',
+        false
+      );
     }
     if (def.requireExecFile && !state.executedScript) {
       return appendCmdLog([{ kind: 'warn', text: 'Hãy chạy script ("chmod +x ... && ./...") trước!' }], {}, 'error', false);
@@ -2559,7 +3104,7 @@ export function executeHackerCommand(
     const updated: MissionRuntimeState = { ...state, crackedToken: true, score: state.score + 120 };
     const nextCheck = getMissionObjectives(updated);
     return appendCmdLog(
-      [{ kind: 'success', text: nextCheck.allComplete ? `[INCIDENT RESOLVED] Đã xác nhận & khép lại sự cố ${def.codeName}!` : `[VERIFY OK] Hoàn tất nốt các bước còn lại ở bảng kiểm tra!` }],
+      [{ kind: 'success', text: nextCheck.allComplete ? `[HOÀN THÀNH] Đã xác nhận & xử lý xong bài ${def.id} (${def.codeName})!` : `[VERIFY OK] Tuyệt vời! Hãy làm nốt bước còn lại ở bảng mục tiêu bên phải.` }],
       { crackedToken: true, score: state.score + 120 },
       'hit',
       true
@@ -2568,8 +3113,8 @@ export function executeHackerCommand(
 
   const typoHint = suggestTypoCorrection(cmd);
   return appendCmdLog(
-    [{ kind: 'error', text: typoHint ? `Ý bạn là "${typoHint}"? (+3% SLA Alert)` : `bash: ${cmd}: command not found — Gõ "man" hoặc "hint" để xem runbook. (+4% SLA Alert)` }],
-    { tracePercent: Math.min(100, state.tracePercent + (typoHint ? 3 : 4)) },
+    [{ kind: 'error', text: typoHint ? `Có phải bạn định gõ "${typoHint}"?` : `bash: ${cmd}: không nhận diện được lệnh — Gõ "help" hoặc "man" để xem hướng dẫn chi tiết.` }],
+    {},
     'error',
     false
   );
@@ -2586,6 +3131,10 @@ export function getAutocompleteSuggestion(
   const candidates = new Set<string>([
     ...def.quickCommands,
     'ls -la',
+    'whoami',
+    'free -h',
+    'uptime',
+    'uname -a',
     'du -sh',
     'df -h',
     'ps aux',
@@ -2597,11 +3146,10 @@ export function getAutocompleteSuggestion(
     'terraform apply',
     'history',
     'man ls',
-    'hint',
-    'freeze',
-    'cloak',
+    'help',
     ...state.files.filter((f) => !f.deleted).map((f) => `cat ${f.name}`),
     ...state.processes.filter((p) => !p.killed).map((p) => `kill -9 ${p.pid}`),
+    ...state.ports.map((p) => `ufw allow ${p.port}`),
     ...state.ports.map((p) => `bypass -p ${p.port}`),
     ...state.bridges.filter((b) => !b.connected).map((b) => `link ${b.port}`),
   ]);
