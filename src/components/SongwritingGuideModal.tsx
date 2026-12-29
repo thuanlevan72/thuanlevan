@@ -152,7 +152,7 @@ export function SongwritingGuideModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060C18]/75 p-2.5 sm:p-5"
+      className="ux-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[#060C18]/75 backdrop-blur-xs p-2.5 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="songwriting-guide-title"
@@ -164,7 +164,7 @@ export function SongwritingGuideModal({
         }
       }}
     >
-      <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[#CBD8E6] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] shadow-2xl overflow-hidden">
+      <div className="ux-modal-pop w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[#CBD8E6] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] shadow-2xl overflow-hidden">
         {/* Top Modal Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#E2ECF5] dark:border-[#182740] bg-[#F8FBFF] dark:bg-[#08101E]">
           <div className="flex items-center gap-2.5 min-w-0">

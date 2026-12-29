@@ -8,10 +8,14 @@ import {
   buildDraftVersionEntry,
   buildMidiFileBytes,
   buildProfilePlaylist,
+  buildSingleSectionWavDraft,
   buildSynchronizedLyricEvents,
   classifyVietnameseTone,
   cloneSketchpadDraft,
   COMPUTER_KEY_TO_MIDI,
+  computeMusicalHumanizeOffsetSec,
+  computeSectionDynamicProfile,
+  computeTapTempoBpm,
   countVietnameseSyllables,
   createBlankDraft,
   createStarterDrafts,
@@ -28,6 +32,7 @@ import {
   midiToNoteName,
   normalizeKeyRoot,
   parseChordsFromLine,
+  parseImportedDraftJson,
   parseSectionKaraokeLines,
   PIANO_MAX_MIDI,
   PIANO_MIN_MIDI,
@@ -43,6 +48,7 @@ import {
   resolvePairedInstrumentsForMelody,
   resolvePianistVoicing,
   restoreDraftFromVersion,
+  serializeDraftToJson,
   RHYTHM_STYLE_META,
   sanitizePartSchedule,
   snapFrequencyToScaleMidi,
@@ -716,6 +722,54 @@ test('draft-di-vang-nhat-nhoa transcribes Tone Em 4/4 sheet sections, chords, ly
   }
 });
 
+test('computeTapTempoBpm calculates stable BPM, resets on stale gaps, and clamps to 55..155', () => {
+  const first = computeTapTempoBpm([], 1000);
+  assert.equal(first.bpm, null);
+  assert.deepEqual(first.nextTaps, [1000]);
+
+  // 500ms apart => 120 BPM
+  const second = computeTapTempoBpm(first.nextTaps, 1500);
+  assert.equal(second.bpm, 120);
+  const third = computeTapTempoBpm(second.nextTaps, 2000);
+  assert.equal(third.bpm, 120);
+
+  // Stale gap (> 2200ms) resets sequence cleanly
+  const afterGap = computeTapTempoBpm(third.nextTaps, 5000);
+  assert.equal(afterGap.bpm, null);
+  assert.deepEqual(afterGap.nextTaps, [5000]);
+
+  // Clamp high & low extremes
+  const fast = computeTapTempoBpm([1000], 1100);
+  assert.equal(fast.bpm, 155);
+  const slow = computeTapTempoBpm([1000], 2900);
+  assert.equal(slow.bpm, 55);
+});
+
+test('serializeDraftToJson and parseImportedDraftJson roundtrip cleanly with fresh ID and validation', () => {
+  const [starter] = createStarterDrafts();
+  const json = serializeDraftToJson(starter);
+  const imported = parseImportedDraftJson(json);
+
+  assert.notEqual(imported.id, starter.id);
+  assert.ok(imported.id.startsWith('draft-import-'));
+  assert.equal(imported.title, starter.title);
+  assert.equal(imported.sections.length, starter.sections.length);
+  assert.equal(imported.melodyNotes.length, starter.melodyNotes.length);
+
+  assert.throws(() => parseImportedDraftJson('{broken json'), /không hợp lệ/);
+  assert.throws(() => parseImportedDraftJson('{"title":"No sections"}'), /sections/);
+});
+
+test('buildSingleSectionWavDraft isolates only the selected section and its melody notes', () => {
+  const [starter] = createStarterDrafts();
+  const target = starter.sections[1] ?? starter.sections[0];
+  const single = buildSingleSectionWavDraft(starter, target.id);
+
+  assert.equal(single.sections.length, 1);
+  assert.equal(single.sections[0].id, target.id);
+  assert.ok(single.melodyNotes.every((n) => n.sectionId === target.id));
+});
+
 test('Flexible chords-only melody muting supports all, intro-only, off (all muted), and per-section overrides', () => {
   assert.equal(resolveMelodyPlaybackMode({ melodyMuted: false }), 'all');
   assert.equal(resolveMelodyPlaybackMode({ melodyMuted: true }), 'intro-only');
@@ -978,6 +1032,159 @@ test('draft-hai-trinh-tan-vo transcribes Tone Am 4/4 sections, chords, lyrics, a
     assert.ok(
       note.midi >= PIANO_MIN_MIDI && note.midi <= PIANO_MAX_MIDI,
       `Note ${note.id} MIDI ${note.midi} out of piano bounds`
+    );
+  }
+});
+
+test('computeTapTempoBpm calculates stable BPM, resets on stale gaps, and clamps to 55..155', () => {
+  const first = computeTapTempoBpm([], 1000);
+  assert.equal(first.bpm, null);
+  assert.deepEqual(first.nextTaps, [1000]);
+
+  // 500ms apart => 120 BPM
+  const second = computeTapTempoBpm(first.nextTaps, 1500);
+  assert.equal(second.bpm, 120);
+  const third = computeTapTempoBpm(second.nextTaps, 2000);
+  assert.equal(third.bpm, 120);
+
+  // Stale gap (> 2200ms) resets sequence cleanly
+  const afterGap = computeTapTempoBpm(third.nextTaps, 5000);
+  assert.equal(afterGap.bpm, null);
+  assert.deepEqual(afterGap.nextTaps, [5000]);
+
+  // Clamp high & low extremes
+  const fast = computeTapTempoBpm([1000], 1100);
+  assert.equal(fast.bpm, 155);
+  const slow = computeTapTempoBpm([1000], 2900);
+  assert.equal(slow.bpm, 55);
+});
+
+test('serializeDraftToJson and parseImportedDraftJson roundtrip cleanly with fresh ID and validation', () => {
+  const [starter] = createStarterDrafts();
+  const json = serializeDraftToJson(starter);
+  const imported = parseImportedDraftJson(json);
+
+  assert.notEqual(imported.id, starter.id);
+  assert.ok(imported.id.startsWith('draft-import-'));
+  assert.equal(imported.title, starter.title);
+  assert.equal(imported.sections.length, starter.sections.length);
+  assert.equal(imported.melodyNotes.length, starter.melodyNotes.length);
+
+  assert.throws(() => parseImportedDraftJson('{broken json'), /không hợp lệ/);
+  assert.throws(() => parseImportedDraftJson('{"title":"No sections"}'), /sections/);
+});
+
+test('buildSingleSectionWavDraft isolates only the selected section and its melody notes', () => {
+  const [starter] = createStarterDrafts();
+  const target = starter.sections[1] ?? starter.sections[0];
+  const single = buildSingleSectionWavDraft(starter, target.id);
+
+  assert.equal(single.sections.length, 1);
+  assert.equal(single.sections[0].id, target.id);
+  assert.ok(single.melodyNotes.every((n) => n.sectionId === target.id));
+});
+
+test('computeSectionDynamicProfile and computeMusicalHumanizeOffsetSec shape expressive ballad dynamics', () => {
+  const intro = computeSectionDynamicProfile({
+    kind: 'Intro',
+    sectionIndex: 0,
+    totalSections: 9,
+    verseOccurrence: 0,
+    chorusOccurrence: 0,
+    totalChoruses: 4,
+    localBeatRatio: 0.25,
+  });
+  assert.equal(intro.drumStage, 'silent');
+  assert.equal(intro.softBassVel, 0);
+
+  const verse1Early = computeSectionDynamicProfile({
+    kind: 'Verse',
+    sectionIndex: 1,
+    totalSections: 9,
+    verseOccurrence: 1,
+    chorusOccurrence: 0,
+    totalChoruses: 4,
+    localBeatRatio: 0.2,
+  });
+  assert.equal(verse1Early.drumStage, 'silent');
+
+  const preChorus = computeSectionDynamicProfile({
+    kind: 'Pre-Chorus',
+    sectionIndex: 2,
+    totalSections: 9,
+    verseOccurrence: 0,
+    chorusOccurrence: 0,
+    totalChoruses: 4,
+    localBeatRatio: 0.5,
+  });
+  assert.equal(preChorus.drumStage, 'build');
+
+  const chorus1 = computeSectionDynamicProfile({
+    kind: 'Chorus',
+    sectionIndex: 3,
+    totalSections: 9,
+    verseOccurrence: 0,
+    chorusOccurrence: 1,
+    totalChoruses: 4,
+    localBeatRatio: 0.5,
+  });
+  assert.equal(chorus1.drumStage, 'full');
+
+  const chorusClimax = computeSectionDynamicProfile({
+    kind: 'Chorus',
+    sectionIndex: 7,
+    totalSections: 9,
+    verseOccurrence: 0,
+    chorusOccurrence: 4,
+    totalChoruses: 4,
+    localBeatRatio: 0.5,
+  });
+  assert.equal(chorusClimax.drumStage, 'climax');
+  assert.ok(chorusClimax.backingScale > verse1Early.backingScale);
+  assert.ok(chorusClimax.melodyScale > verse1Early.melodyScale);
+  assert.ok(chorusClimax.stringsVel > verse1Early.stringsVel);
+
+  const outroLate = computeSectionDynamicProfile({
+    kind: 'Outro',
+    sectionIndex: 8,
+    totalSections: 9,
+    verseOccurrence: 0,
+    chorusOccurrence: 0,
+    totalChoruses: 4,
+    localBeatRatio: 0.85,
+  });
+  assert.equal(outroLate.drumStage, 'silent');
+  assert.equal(outroLate.stringsVel, 0);
+  assert.ok(outroLate.backingScale < chorus1.backingScale);
+
+  // Humanize offset is deterministic, zero at startBeat === 0, and bounded in [0, 0.012]
+  assert.equal(computeMusicalHumanizeOffsetSec(0, 0, true), 0);
+  const h1 = computeMusicalHumanizeOffsetSec(3, 1.5, true);
+  const h2 = computeMusicalHumanizeOffsetSec(3, 1.5, true);
+  assert.equal(h1, h2);
+  assert.ok(h1 >= 0 && h1 <= 0.012);
+  const hc = computeMusicalHumanizeOffsetSec(2, 4, false);
+  assert.ok(hc >= 0 && hc <= 0.008);
+
+  // All 3 flagship tracks exhibit clear dynamic contrast (Chorus louder than Verse 1)
+  const starters = createStarterDrafts();
+  for (const id of [
+    'draft-phia-sau-mot-co-gai',
+    'draft-thang-tu-la-loi-noi-doi-cua-em',
+    'draft-hai-trinh-tan-vo',
+  ]) {
+    const track = starters.find((d) => d.id === id);
+    assert.ok(track, `Missing ${id}`);
+    const firstVerse = track.sections.find((s) => s.kind === 'Verse');
+    const choruses = new Set(track.sections.filter((s) => s.kind === 'Chorus').map((s) => s.id));
+    assert.ok(firstVerse && choruses.size > 0);
+    const vNotes = track.melodyNotes.filter((n) => n.sectionId === firstVerse.id);
+    const cNotes = track.melodyNotes.filter((n) => choruses.has(n.sectionId));
+    const avgV = vNotes.reduce((sum, n) => sum + n.velocity, 0) / vNotes.length;
+    const avgC = cNotes.reduce((sum, n) => sum + n.velocity, 0) / cNotes.length;
+    assert.ok(
+      avgC > avgV + 0.08,
+      `${id}: expected Chorus avg vel (${avgC.toFixed(3)}) > Verse 1 avg vel (${avgV.toFixed(3)}) + 0.08`
     );
   }
 });

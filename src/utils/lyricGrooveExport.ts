@@ -2,8 +2,10 @@ import { jsPDF } from 'jspdf';
 import {
   analyzeSectionLyrics,
   buildMidiFileBytes,
+  buildSingleSectionWavDraft,
   MOOD_STYLE_OPTIONS,
   resolveBeatsPerBar,
+  serializeDraftToJson,
   type SketchpadDraft,
 } from './lyricGrooveEngine.ts';
 import { renderDraftToWavBytes } from './lyricGrooveAudio.ts';
@@ -209,4 +211,24 @@ export async function exportWavAudioDemo(draft: SketchpadDraft): Promise<void> {
   const wavBytes = await renderDraftToWavBytes(draft);
   const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
   triggerBlobDownload(blob, `${sanitizeFilename(draft.title)}-demo.wav`);
+}
+
+export async function exportSectionWavAudioDemo(
+  draft: SketchpadDraft,
+  sectionId: string
+): Promise<void> {
+  const sectionDraft = buildSingleSectionWavDraft(draft, sectionId);
+  const sectionLabel = sectionDraft.sections[0]?.label || 'section';
+  const wavBytes = await renderDraftToWavBytes(sectionDraft);
+  const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
+  triggerBlobDownload(
+    blob,
+    `${sanitizeFilename(draft.title)}-${sanitizeFilename(sectionLabel)}-demo.wav`
+  );
+}
+
+export function exportDraftJson(draft: SketchpadDraft): void {
+  const jsonText = serializeDraftToJson(draft);
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+  triggerBlobDownload(blob, `${sanitizeFilename(draft.title)}.sketchpad.json`);
 }

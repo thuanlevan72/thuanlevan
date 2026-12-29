@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileAudio,
+  FileJson,
   FileText,
   History,
   Image as ImageIcon,
@@ -16,12 +17,16 @@ import {
   Music2,
   Play,
   Plus,
+  Redo2,
   Repeat,
   RotateCcw,
   Save,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
+  Undo2,
+  Upload,
   Volume2,
   Wand2,
   X,
@@ -33,6 +38,7 @@ import {
   auditionProgression,
   getLiveAudioFrame,
   type MicPitchSession,
+  setStudioChannelVolumes,
   startGrooveLoop,
   startMicPitchCapture,
   stopGrooveLoop,
@@ -57,9 +63,11 @@ import {
   buildChordTimeline,
   buildDraftVersionEntry,
   cloneSketchpadDraft,
+  computeTapTempoBpm,
   type ConcreteArpeggioPatternId,
   createBlankDraft,
   createStarterDrafts,
+  DEFAULT_STUDIO_CHANNEL_VOLUMES,
   type DrumPatternId,
   extractSectionBarSlots,
   generateHarmonicMelodyForSection,
@@ -74,6 +82,7 @@ import {
   MOOD_STYLE_OPTIONS,
   type MoodStyleId,
   normalizeKeyRoot,
+  parseImportedDraftJson,
   parseSectionKaraokeLines,
   type PitchFrame,
   PROGRESSION_PRESETS,
@@ -94,6 +103,7 @@ import {
   type SongIdeaTemplate,
   type SongSection,
   suggestNextChords,
+  type StudioChannelVolumes,
   summarizeDraftChanges,
   type TimeSignatureId,
   transposeChordSymbol,
@@ -102,9 +112,11 @@ import {
   updateBarChordInSectionText,
 } from '../utils/lyricGrooveEngine.ts';
 import {
+  exportDraftJson,
   exportLeadSheetPdf,
   exportLeadSheetPng,
   exportMidiFile,
+  exportSectionWavAudioDemo,
   exportWavAudioDemo,
 } from '../utils/lyricGrooveExport.ts';
 import { type ThemeMode } from '../utils/portfolioLogic.ts';
@@ -231,6 +243,28 @@ export function LyricGrooveSketchpadSection({
   >(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [isExportingWav, setIsExportingWav] = useState(false);
+
+  // Studio UX Upgrades: Simple/Pro mode, Undo/Redo, Tap Tempo, 4-channel Mini Mixer
+  const [studioMode, setStudioMode] = useState<'simple' | 'pro'>(() => {
+    try {
+      return localStorage.getItem('lyric-groove-studio-mode-v1') === 'pro'
+        ? 'pro'
+        : 'simple';
+    } catch {
+      return 'simple';
+    }
+  });
+  const [showMixer, setShowMixer] = useState(false);
+  const [channelVolumes, setChannelVolumes] = useState<StudioChannelVolumes>(
+    () => ({ ...DEFAULT_STUDIO_CHANNEL_VOLUMES })
+  );
+  const [tapPulse, setTapPulse] = useState(false);
+  const tapTimesRef = useRef<number[]>([]);
+  const importFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [undoStack, setUndoStack] = useState<SketchpadDraft[]>([]);
+  const [redoStack, setRedoStack] = useState<SketchpadDraft[]>([]);
+  const lastUndoPushAtRef = useRef<number>(0);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cursorPosRef = useRef<number>(0);
@@ -421,12 +455,121 @@ export function LyricGrooveSketchpadSection({
 
   const updateActiveDraft = useCallback(
     (updater: (prev: SketchpadDraft) => SketchpadDraft) => {
-      setDrafts((prevList) =>
-        prevList.map((d) => (d.id !== activeDraft.id ? d : updater(d)))
-      );
+      const now = Date.now();
+      setDrafts((prevList) => {
+        const current = prevList.find((d) => d.id === activeDraft.id);
+        if (!current) return prevList;
+        const nextDraft = updater(current);
+        if (nextDraft === current) return prevList;
+        if (now - lastUndoPushAtRef.current > 650) {
+          setUndoStack((stack) => [...stack.slice(-39), cloneSketchpadDraft(current)]);
+          setRedoStack([]);
+        }
+        lastUndoPushAtRef.current = now;
+        return prevList.map((d) => (d.id !== activeDraft.id ? d : nextDraft));
+      });
     },
     [activeDraft.id]
   );
+
+  // Reset Undo/Redo history whenever switching drafts
+  useEffect(() => {
+    setUndoStack([]);
+    setRedoStack([]);
+    lastUndoPushAtRef.current = 0;
+  }, [activeDraft.id]);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prevUndo) => {
+      if (prevUndo.length === 0) return prevUndo;
+      const previous = prevUndo[prevUndo.length - 1];
+      setDrafts((prevList) => {
+        const current = prevList.find((d) => d.id === activeDraft.id);
+        if (current) {
+          setRedoStack((prevRedo) => [...prevRedo.slice(-39), cloneSketchpadDraft(current)]);
+        }
+        return prevList.map((d) => (d.id === activeDraft.id ? cloneSketchpadDraft(previous) : d));
+      });
+      lastUndoPushAtRef.current = 0;
+      return prevUndo.slice(0, -1);
+    });
+  }, [activeDraft.id]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prevRedo) => {
+      if (prevRedo.length === 0) return prevRedo;
+      const nextSnap = prevRedo[prevRedo.length - 1];
+      setDrafts((prevList) => {
+        const current = prevList.find((d) => d.id === activeDraft.id);
+        if (current) {
+          setUndoStack((prevUndo) => [...prevUndo.slice(-39), cloneSketchpadDraft(current)]);
+        }
+        return prevList.map((d) => (d.id === activeDraft.id ? cloneSketchpadDraft(nextSnap) : d));
+      });
+      lastUndoPushAtRef.current = 0;
+      return prevRedo.slice(0, -1);
+    });
+  }, [activeDraft.id]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target &&
+        (target.tagName === 'TEXTAREA' ||
+          target.tagName === 'INPUT' ||
+          target.isContentEditable);
+      if (isTextInput) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const handleChangeStudioMode = useCallback((nextMode: 'simple' | 'pro') => {
+    setStudioMode(nextMode);
+    if (nextMode === 'simple') {
+      setShowGrooveLibrary(false);
+    }
+    try {
+      localStorage.setItem('lyric-groove-studio-mode-v1', nextMode);
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  const handleTapTempo = useCallback(() => {
+    const { nextTaps, bpm } = computeTapTempoBpm(tapTimesRef.current, Date.now());
+    tapTimesRef.current = nextTaps;
+    setTapPulse(true);
+    window.setTimeout(() => setTapPulse(false), 140);
+    if (bpm !== null) {
+      updateActiveDraft((d) => ({ ...d, bpm }));
+      setExportStatus(`Tap Tempo: ${bpm} BPM`);
+    }
+  }, [updateActiveDraft]);
+
+  const handleChannelVolumeChange = useCallback(
+    (channel: keyof StudioChannelVolumes, nextValue: number) => {
+      const updated = setStudioChannelVolumes({ [channel]: nextValue });
+      setChannelVolumes(updated);
+    },
+    []
+  );
+
+  const handleResetChannelVolumes = useCallback(() => {
+    const updated = setStudioChannelVolumes(DEFAULT_STUDIO_CHANNEL_VOLUMES);
+    setChannelVolumes(updated);
+  }, []);
 
   const applyConfirmedSave = useCallback(
     async (targetDraft: SketchpadDraft, customNote?: string) => {
@@ -1467,14 +1610,61 @@ export function LyricGrooveSketchpadSection({
   const handleExportWav = async () => {
     setShowExportMenu(false);
     setIsExportingWav(true);
-    setExportStatus('Đang kết xuất bản Audio .WAV...');
+    setExportStatus('Đang kết xuất bản Audio .WAV cả bài...');
     try {
       await exportWavAudioDemo(activeDraft);
       setExportStatus('Đã tải file Audio Demo (.WAV)');
-    } catch {
-      setExportStatus('Không thể kết xuất Audio trên trình duyệt này');
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể kết xuất Audio trên trình duyệt này';
+      setExportStatus(msg);
     } finally {
       setIsExportingWav(false);
+    }
+  };
+
+  const handleExportSectionWav = async () => {
+    setShowExportMenu(false);
+    setIsExportingWav(true);
+    setExportStatus(`Đang xuất Audio .WAV đoạn "${activeSection.label}"...`);
+    try {
+      await exportSectionWavAudioDemo(activeDraft, activeSection.id);
+      setExportStatus(`Đã tải Audio đoạn "${activeSection.label}" (.WAV)`);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể kết xuất Audio đoạn này';
+      setExportStatus(msg);
+    } finally {
+      setIsExportingWav(false);
+    }
+  };
+
+  const handleImportJsonFile = async (file: File | null) => {
+    if (!file) return;
+    setShowExportMenu(false);
+    try {
+      const text = await file.text();
+      const imported = parseImportedDraftJson(text);
+      await saveSketchpadDraft(imported);
+      setSavedDrafts((prev) => [cloneSketchpadDraft(imported), ...prev]);
+      setDrafts((prev) => [imported, ...prev]);
+      setActiveDraftId(imported.id);
+      setActiveSectionId(imported.sections[0].id);
+      setExportStatus(`Đã nhập dự án "${imported.title}" từ .JSON`);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể đọc file dự án .JSON';
+      setExportStatus(msg);
+    } finally {
+      if (importFileInputRef.current) {
+        importFileInputRef.current.value = '';
+      }
     }
   };
 
@@ -1609,8 +1799,66 @@ export function LyricGrooveSketchpadSection({
           </h1>
         </div>
 
-        {/* Clean Primary Header Actions: Save Confirmation + Handbook + 1-Click Song Idea + Export Dropdown + Theme */}
+        {/* Clean Primary Header Actions: Mode Toggle + Undo/Redo + Save + Handbook + Idea + Export + Theme */}
         <div ref={headerMenusRef} className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label="Chọn giao diện Cơ bản hoặc Nâng cao"
+            className="ux-liquid-pill inline-flex items-center p-0.5 rounded-xl shrink-0"
+          >
+            <button
+              type="button"
+              data-testid="studio-mode-simple"
+              aria-pressed={studioMode === 'simple'}
+              onClick={() => handleChangeStudioMode('simple')}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                studioMode === 'simple'
+                  ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] shadow-xs'
+                  : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
+              }`}
+            >
+              Cơ Bản
+            </button>
+            <button
+              type="button"
+              data-testid="studio-mode-pro"
+              aria-pressed={studioMode === 'pro'}
+              onClick={() => handleChangeStudioMode('pro')}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                studioMode === 'pro'
+                  ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] shadow-xs'
+                  : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
+              }`}
+            >
+              Nâng Cao
+            </button>
+          </div>
+
+          <div className="ux-liquid-pill inline-flex items-center rounded-xl overflow-hidden shrink-0">
+            <button
+              type="button"
+              data-testid="studio-undo-btn"
+              disabled={undoStack.length === 0}
+              onClick={handleUndo}
+              title="Hoàn tác (Ctrl+Z)"
+              aria-label="Hoàn tác thay đổi"
+              className="inline-flex items-center justify-center w-8 h-8 text-[var(--ux-ink)] hover:bg-[var(--ux-accent-soft)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="studio-redo-btn"
+              disabled={redoStack.length === 0}
+              onClick={handleRedo}
+              title="Làm lại (Ctrl+Y)"
+              aria-label="Làm lại thay đổi"
+              className="inline-flex items-center justify-center w-8 h-8 text-[var(--ux-ink)] border-l border-[var(--ux-line)] hover:bg-[var(--ux-accent-soft)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
           <button
             type="button"
             data-testid="studio-save-confirm-btn"
@@ -1661,7 +1909,7 @@ export function LyricGrooveSketchpadSection({
             </button>
 
             {showIdeaMenu && (
-              <div className="absolute right-0 mt-1.5 w-72 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-xl p-2 z-40 space-y-1">
+              <div className="ux-liquid-glass-strong ux-modal-pop absolute right-0 mt-1.5 w-72 rounded-xl p-2 z-40 space-y-1">
                 <div className="px-2 py-1 text-[11px] font-semibold text-[var(--ux-ink-2)]">
                   Chọn phong cách để nạp hợp âm + giai điệu mẫu
                 </div>
@@ -1694,23 +1942,42 @@ export function LyricGrooveSketchpadSection({
                 setShowExportMenu((v) => !v);
                 setShowIdeaMenu(false);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-[0_8px_18px_-8px_rgba(106,87,242,0.55)]"
+              className="ux-btn-tactile ux-btn-shimmer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-[0_8px_18px_-8px_rgba(22,156,104,0.48)]"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isExportingWav ? 'Đang xuất WAV...' : 'Xuất bản'}</span>
               <ChevronDown className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
             </button>
 
+            <input
+              ref={importFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => void handleImportJsonFile(e.target.files?.[0] ?? null)}
+            />
+
             {showExportMenu && (
-              <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-xl p-1.5 z-40 space-y-1">
+              <div className="ux-liquid-glass-strong ux-modal-pop absolute right-0 mt-1.5 w-60 rounded-xl p-1.5 z-40 space-y-1">
                 <button
                   type="button"
+                  data-testid="export-section-wav-btn"
+                  disabled={isExportingWav}
+                  onClick={() => void handleExportSectionWav()}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--ux-accent)] hover:bg-[var(--ux-accent-soft)] cursor-pointer"
+                >
+                  <FileAudio className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Audio Đoạn Này (.WAV · Nhanh)</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="export-full-wav-btn"
                   disabled={isExportingWav}
                   onClick={() => void handleExportWav()}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <FileAudio className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
-                  <span>Audio Demo (.WAV)</span>
+                  <FileAudio className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
+                  <span>Audio Cả Bài (.WAV)</span>
                 </button>
                 <button
                   type="button"
@@ -1721,7 +1988,7 @@ export function LyricGrooveSketchpadSection({
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                  <Download className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
                   <span>Track MIDI (.MID)</span>
                 </button>
                 <button
@@ -1733,7 +2000,7 @@ export function LyricGrooveSketchpadSection({
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
                   <span>Lead Sheet (.PDF)</span>
                 </button>
                 <button
@@ -1745,8 +2012,34 @@ export function LyricGrooveSketchpadSection({
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <ImageIcon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
                   <span>Ảnh bản nhạc (.PNG)</span>
+                </button>
+                <div className="my-1 border-t border-[var(--ux-line)]" />
+                <button
+                  type="button"
+                  data-testid="export-json-btn"
+                  onClick={() => {
+                    exportDraftJson(activeDraft);
+                    setExportStatus('Đã sao lưu dự án (.sketchpad.json)');
+                    setShowExportMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
+                  <span>Sao lưu dự án (.JSON)</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="import-json-btn"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    importFileInputRef.current?.click();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
+                  <span>Nhập dự án (.JSON)</span>
                 </button>
               </div>
             )}
@@ -1820,8 +2113,8 @@ export function LyricGrooveSketchpadSection({
         </div>
       )}
 
-      {/* Unified DAW Transport & Sound Bar */}
-      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 space-y-2.5">
+      {/* Unified DAW Transport & Sound Bar (Liquid Glass) */}
+      <div className="ux-liquid-glass rounded-2xl p-3.5 space-y-2.5">
         {/* Row 1: Song + Primary Transport Playhead */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
@@ -2019,6 +2312,7 @@ export function LyricGrooveSketchpadSection({
                 <option value="minor">Thứ</option>
               </select>
 
+              {studioMode === 'pro' && (
               <div className="flex items-center rounded-md border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] overflow-hidden">
                 <button
                   type="button"
@@ -2039,9 +2333,11 @@ export function LyricGrooveSketchpadSection({
                   +½
                 </button>
               </div>
+              )}
             </div>
 
-            {/* Time Signature */}
+            {/* Time Signature (Pro) */}
+            {studioMode === 'pro' && (
             <select
               id="time-signature-select"
               data-testid="time-signature-select"
@@ -2060,8 +2356,10 @@ export function LyricGrooveSketchpadSection({
               <option value="3/4">Nhịp 3/4</option>
               <option value="6/8">Nhịp 6/8</option>
             </select>
+            )}
 
-            {/* Mood */}
+            {/* Mood (Pro) */}
+            {studioMode === 'pro' && (
             <select
               id="mood-style-select"
               aria-label="Màu nhạc"
@@ -2075,6 +2373,7 @@ export function LyricGrooveSketchpadSection({
                 </option>
               ))}
             </select>
+            )}
 
             {/* Backing & Melody Instrument Select + 10 Core Arpeggios + Rhythm Styles */}
             <select
@@ -2102,6 +2401,7 @@ export function LyricGrooveSketchpadSection({
               <option value="guitar-strum">Nhạc cụ: Guitar Acoustic</option>
             </select>
 
+            {studioMode === 'pro' && (
             <select
               data-testid="backing-pattern-select"
               aria-label="Kiểu rải hợp âm"
@@ -2140,6 +2440,7 @@ export function LyricGrooveSketchpadSection({
                 ))}
               </optgroup>
             </select>
+            )}
 
             <select
               data-testid="rhythm-style-select"
@@ -2180,6 +2481,8 @@ export function LyricGrooveSketchpadSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            {studioMode === 'pro' && (
+            <>
             <select
               data-testid="melody-mode-select"
               aria-label="Chế độ phát nốt nhạc"
@@ -2257,8 +2560,37 @@ export function LyricGrooveSketchpadSection({
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>10 Rải · {RHYTHM_STYLE_META.length} Điệu</span>
             </button>
+            </>
+            )}
+
+            <button
+              type="button"
+              data-testid="studio-mixer-toggle-btn"
+              onClick={() => setShowMixer((v) => !v)}
+              className={`ux-btn-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showMixer
+                  ? 'border-[var(--ux-accent)] bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
+                  : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Mixer</span>
+            </button>
 
             <div className="flex items-center gap-1.5 pl-1 border-l border-[var(--ux-line)]">
+              <button
+                type="button"
+                data-testid="tap-tempo-btn"
+                onClick={handleTapTempo}
+                title="Bấm theo nhịp tay (ít nhất 2 lần) để dò BPM tự động"
+                className={`px-2 py-1 rounded-md text-[11px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  tapPulse
+                    ? 'border-[var(--ux-accent)] bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] scale-95'
+                    : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-accent)] hover:border-[var(--ux-accent)]'
+                }`}
+              >
+                Tap
+              </button>
               <input
                 id="bpm-slider"
                 aria-label="Tốc độ BPM"
@@ -2271,12 +2603,69 @@ export function LyricGrooveSketchpadSection({
                 }
                 className="w-20 sm:w-24 accent-[var(--ux-accent)] cursor-pointer"
               />
-              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ux-ink)] min-w-[54px] text-right">
+              <span
+                data-testid="studio-bpm-readout"
+                className="font-mono text-xs font-semibold tabular-nums text-[var(--ux-ink)] min-w-[54px] text-right"
+              >
                 {activeDraft.bpm} BPM
               </span>
             </div>
           </div>
         </div>
+
+        {/* 4-Channel Mini Mixer Strip (Liquid Glass) */}
+        {showMixer && (
+          <div
+            data-testid="studio-mixer-panel"
+            className="ux-drawer-down ux-liquid-glass rounded-xl p-3 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--ux-accent)]">
+                Mini Mixer 4 Kênh (Điều chỉnh khi phát trực tiếp)
+              </span>
+              <button
+                type="button"
+                data-testid="studio-mixer-reset-btn"
+                onClick={handleResetChannelVolumes}
+                className="px-2 py-0.5 rounded-md border border-[var(--ux-line)] text-[11px] font-medium text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer"
+              >
+                Đặt lại 100%
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {(
+                [
+                  { id: 'backing', label: 'Đệm (Hợp âm)' },
+                  { id: 'drums', label: 'Trống / Điệu' },
+                  { id: 'melody', label: 'Giai điệu' },
+                  { id: 'metronome', label: 'Nhịp đếm' },
+                ] as const
+              ).map((ch) => (
+                <label key={ch.id} className="space-y-1 block">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[var(--ux-ink)]">{ch.label}</span>
+                    <span className="font-mono tabular-nums text-[var(--ux-accent)]">
+                      {Math.round(channelVolumes[ch.id] * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    data-testid={`mixer-slider-${ch.id}`}
+                    aria-label={`Âm lượng ${ch.label}`}
+                    min={0}
+                    max={1.25}
+                    step={0.05}
+                    value={channelVolumes[ch.id]}
+                    onChange={(e) =>
+                      handleChannelVolumeChange(ch.id, Number(e.target.value))
+                    }
+                    className="w-full accent-[var(--ux-accent)] cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Interactive 10 Core Arpeggios & 20 Rhythm Styles Reference + 1-Click Apply Drawer */}
         {showGrooveLibrary && (
@@ -3603,7 +3992,7 @@ export function LyricGrooveSketchpadSection({
           data-testid="save-confirm-dialog"
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="max-w-md w-full rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] p-5 space-y-4 shadow-2xl">
+          <div className="ux-modal-pop ux-liquid-glass-strong max-w-md w-full rounded-2xl p-5 space-y-4">
             {confirmModal.kind === 'delete-draft' ? (
               <>
                 <div className="space-y-1.5">
@@ -3768,14 +4157,14 @@ export function LyricGrooveSketchpadSection({
           aria-modal="true"
           aria-labelledby="studio-history-modal-title"
           data-testid="version-history-modal"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+          className="ux-modal-backdrop fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setShowHistoryModal(false);
             }
           }}
         >
-          <div className="max-w-2xl w-full max-h-[85vh] flex flex-col rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-2xl overflow-hidden">
+          <div className="ux-modal-pop ux-liquid-glass-strong max-w-2xl w-full max-h-[85vh] flex flex-col rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--ux-line)]">
               <div className="min-w-0">
                 <h2

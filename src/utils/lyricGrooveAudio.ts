@@ -21,7 +21,10 @@ import {
   type BackingInstrumentId,
   type BackingPatternId,
   buildChordTimeline,
+  computeMusicalHumanizeOffsetSec,
+  computeSectionDynamicProfile,
   type ConcreteArpeggioPatternId,
+  DEFAULT_STUDIO_CHANNEL_VOLUMES,
   type DrumPatternId,
   encodePcmToWav,
   isSectionMelodyMuted,
@@ -41,6 +44,7 @@ import {
   sanitizePartSchedule,
   type SketchpadDraft,
   type SongSection,
+  type StudioChannelVolumes,
   type TimeSignatureId,
   type VoiceSlotState,
 } from './lyricGrooveEngine.ts';
@@ -222,6 +226,7 @@ class SafeNoiseVoicePool {
 
 interface SynthRig {
   grandPiano: GrandPianoEngine;
+  melodyPiano: GrandPianoEngine;
   acousticGuitar: AcousticGuitarEngine;
   rhodes: Tone.PolySynth;
   bass: SafePitchedVoicePool<Tone.MonoSynth>;
@@ -235,6 +240,13 @@ interface SynthRig {
   stringsPad: Tone.PolySynth;
   melodySynth: Tone.PolySynth;
   masterGain: Tone.Gain;
+  backingBus: Tone.Gain;
+  drumBus: Tone.Gain;
+  melodyBus: Tone.Gain;
+  metronomeBus: Tone.Gain;
+  backingWetBus: Tone.Gain | null;
+  drumWetBus: Tone.Gain | null;
+  melodyWetBus: Tone.Gain | null;
   fftAnalyser: Tone.Analyser | null;
   waveAnalyser: Tone.Analyser | null;
   resetFutureVoices: () => void;
@@ -268,14 +280,30 @@ function createSynthRig(
   const reverb = offlineFast ? null : new Tone.Reverb({ decay: 1.8, wet: 0.22 }).connect(masterGain);
   const wetBus: Tone.InputNode = reverb ?? masterGain;
 
-  // Concert Grand Piano studio sample + acoustic engine
+  const backingBus = new Tone.Gain(channelVolumes.backing).connect(masterGain);
+  const drumBus = new Tone.Gain(channelVolumes.drums).connect(masterGain);
+  const melodyBus = new Tone.Gain(channelVolumes.melody).connect(masterGain);
+  const metronomeBus = new Tone.Gain(channelVolumes.metronome).connect(masterGain);
+  const backingWetGain = reverb ? new Tone.Gain(channelVolumes.backing).connect(wetBus) : null;
+  const drumWetGain = reverb ? new Tone.Gain(channelVolumes.drums).connect(wetBus) : null;
+  const melodyWetGain = reverb ? new Tone.Gain(channelVolumes.melody).connect(wetBus) : null;
+  const backingWetBus: Tone.InputNode = backingWetGain ?? backingBus;
+  const drumWetBus: Tone.InputNode = drumWetGain ?? drumBus;
+  const melodyWetBus: Tone.InputNode = melodyWetGain ?? melodyBus;
+
+  // Concert Grand Piano studio sample + acoustic engine (separate backing & melody buses)
   const grandPiano = new GrandPianoEngine(
     masterGain.context,
-    masterGain.input,
+    backingBus.input,
+    predecodedPianoBuffers
+  );
+  const melodyPiano = new GrandPianoEngine(
+    masterGain.context,
+    melodyBus.input,
     predecodedPianoBuffers
   );
 
-  const rhodesFilter = new Tone.Filter(3400, 'lowpass').connect(wetBus);
+  const rhodesFilter = new Tone.Filter(3400, 'lowpass').connect(backingWetBus);
   const rhodes = new Tone.PolySynth(Tone.FMSynth, {
     harmonicity: 2,
     modulationIndex: 1.45,
@@ -289,7 +317,7 @@ function createSynthRig(
   // Studio-sampled Acoustic Guitar routed directly through its own calibrated studio room bus
   const acousticGuitar = new AcousticGuitarEngine(
     masterGain.context,
-    masterGain.input,
+    backingBus.input,
     predecodedGuitarBuffers
   );
 
@@ -308,7 +336,7 @@ function createSynthRig(
         octaves: 1.4,
       },
       volume: -12,
-    }).connect(masterGain)
+    }).connect(backingBus)
   );
 
   const kick = new SafePitchedVoicePool(masterGain.context, 4, () =>
@@ -319,10 +347,10 @@ function createSynthRig(
       oscillator: { type: 'sine' },
       envelope: { attack: 0.002, decay: 0.28, sustain: 0.01, release: 0.25 },
       volume: -6,
-    }).connect(masterGain)
+    }).connect(drumBus)
   );
 
-  const snareFilter = new Tone.Filter(1800, 'bandpass').connect(wetBus);
+  const snareFilter = new Tone.Filter(1800, 'bandpass').connect(drumWetBus);
   const snare = new SafeNoiseVoicePool(masterGain.context, 4, () =>
     new Tone.NoiseSynth({
       context: masterGain.context,
@@ -332,7 +360,7 @@ function createSynthRig(
     }).connect(snareFilter)
   );
 
-  const hatFilter = new Tone.Filter(6800, 'highpass').connect(masterGain);
+  const hatFilter = new Tone.Filter(6800, 'highpass').connect(drumBus);
   const hat = new SafeNoiseVoicePool(masterGain.context, 4, () =>
     new Tone.NoiseSynth({
       context: masterGain.context,
@@ -342,7 +370,7 @@ function createSynthRig(
     }).connect(hatFilter)
   );
 
-  const slapFilter = new Tone.Filter(980, 'bandpass').connect(masterGain);
+  const slapFilter = new Tone.Filter(980, 'bandpass').connect(drumBus);
   slapFilter.Q.value = 1.6;
   const slap = new SafeNoiseVoicePool(masterGain.context, 4, () =>
     new Tone.NoiseSynth({
@@ -361,7 +389,7 @@ function createSynthRig(
       oscillator: { type: 'sine' },
       envelope: { attack: 0.002, decay: 0.24, sustain: 0.01, release: 0.18 },
       volume: -6,
-    }).connect(masterGain)
+    }).connect(drumBus)
   );
 
   const bodySlap = new SafeNoiseVoicePool(masterGain.context, 3, () =>
@@ -381,17 +409,17 @@ function createSynthRig(
       oscillator: { type: 'sine' },
       envelope: { attack: 0.001, decay: 0.055, sustain: 0, release: 0.025 },
       volume: -12,
-    }).connect(masterGain)
+    }).connect(metronomeBus)
   );
 
-  const stringsFilter = new Tone.Filter(1250, 'lowpass').connect(wetBus);
+  const stringsFilter = new Tone.Filter(1450, 'lowpass').connect(backingWetBus);
   const stringsPad = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'sawtooth4' },
-    envelope: { attack: 0.56, decay: 0.38, sustain: 0.7, release: 1.55 },
-    volume: -18,
+    envelope: { attack: 0.62, decay: 0.42, sustain: 0.72, release: 1.85 },
+    volume: -16.5,
   }).connect(stringsFilter);
 
-  const synthFilter = new Tone.Filter(2300, 'lowpass').connect(wetBus);
+  const synthFilter = new Tone.Filter(2300, 'lowpass').connect(melodyWetBus);
   const melodySynth = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'sawtooth4' },
     envelope: { attack: 0.025, decay: 0.25, sustain: 0.52, release: 0.45 },
@@ -411,6 +439,7 @@ function createSynthRig(
 
   return {
     grandPiano,
+    melodyPiano,
     acousticGuitar,
     rhodes,
     bass,
@@ -424,11 +453,19 @@ function createSynthRig(
     stringsPad,
     melodySynth,
     masterGain,
+    backingBus,
+    drumBus,
+    melodyBus,
+    metronomeBus,
+    backingWetBus: backingWetGain,
+    drumWetBus: drumWetGain,
+    melodyWetBus: melodyWetGain,
     fftAnalyser,
     waveAnalyser,
     resetFutureVoices,
     dispose: () => {
       grandPiano.dispose();
+      melodyPiano.dispose();
       acousticGuitar.dispose();
       rhodes.dispose();
       rhodesFilter.dispose();
@@ -447,12 +484,46 @@ function createSynthRig(
       stringsFilter.dispose();
       melodySynth.dispose();
       synthFilter.dispose();
+      backingWetGain?.dispose();
+      drumWetGain?.dispose();
+      melodyWetGain?.dispose();
+      backingBus.dispose();
+      drumBus.dispose();
+      melodyBus.dispose();
+      metronomeBus.dispose();
       reverb?.dispose();
       fftAnalyser?.dispose();
       waveAnalyser?.dispose();
       masterGain.dispose();
     },
   };
+}
+
+let channelVolumes: StudioChannelVolumes = { ...DEFAULT_STUDIO_CHANNEL_VOLUMES };
+
+export function getStudioChannelVolumes(): StudioChannelVolumes {
+  return { ...channelVolumes };
+}
+
+export function setStudioChannelVolumes(partial: Partial<StudioChannelVolumes>): StudioChannelVolumes {
+  const clamp = (v: number) => Math.max(0, Math.min(1.25, Number.isFinite(v) ? v : 1));
+  channelVolumes = {
+    backing: partial.backing !== undefined ? clamp(partial.backing) : channelVolumes.backing,
+    drums: partial.drums !== undefined ? clamp(partial.drums) : channelVolumes.drums,
+    melody: partial.melody !== undefined ? clamp(partial.melody) : channelVolumes.melody,
+    metronome: partial.metronome !== undefined ? clamp(partial.metronome) : channelVolumes.metronome,
+  };
+  if (liveRig) {
+    const now = Tone.now();
+    liveRig.backingBus.gain.rampTo(channelVolumes.backing, 0.04, now);
+    liveRig.drumBus.gain.rampTo(channelVolumes.drums, 0.04, now);
+    liveRig.melodyBus.gain.rampTo(channelVolumes.melody, 0.04, now);
+    liveRig.metronomeBus.gain.rampTo(channelVolumes.metronome, 0.04, now);
+    liveRig.backingWetBus?.gain.rampTo(channelVolumes.backing, 0.04, now);
+    liveRig.drumWetBus?.gain.rampTo(channelVolumes.drums, 0.04, now);
+    liveRig.melodyWetBus?.gain.rampTo(channelVolumes.melody, 0.04, now);
+  }
+  return { ...channelVolumes };
 }
 
 let liveRig: SynthRig | null = null;
@@ -484,11 +555,18 @@ export function getLoadedPianoSampleCount(): number {
 }
 
 async function ensureLivePianoSamplesReady(rig: SynthRig, maxWaitMs = 2500): Promise<void> {
-  if (rig.grandPiano.hasDecodedSamples() && getDecodedPianoSampleCount() >= 30) {
+  if (
+    rig.grandPiano.hasDecodedSamples() &&
+    rig.melodyPiano.hasDecodedSamples() &&
+    getDecodedPianoSampleCount() >= 30
+  ) {
     return;
   }
   await Promise.race([
-    rig.grandPiano.ensureLoaded().then(() => undefined),
+    Promise.all([
+      rig.grandPiano.ensureLoaded(),
+      rig.melodyPiano.ensureLoaded(),
+    ]).then(() => undefined),
     new Promise<void>((resolve) => window.setTimeout(resolve, maxWaitMs)),
   ]);
 }
@@ -792,7 +870,8 @@ function triggerGrandPianoBacking(
   secPerBeat: number,
   time: number,
   pattern: BackingPatternId,
-  sustainPedal: boolean
+  sustainPedal: boolean,
+  dynamicScale = 1
 ) {
   if (rightHandMidis.length === 0 && bassMidis.length === 0) return;
   const totalDurSec = Math.max(0.28, durationBeats * secPerBeat);
@@ -801,6 +880,7 @@ function triggerGrandPianoBacking(
   const lastRhIdx = Math.max(0, rightHandMidis.length - 1);
   const rootMidi = bassMidis[0] ?? (rightHandMidis[0] ? rightHandMidis[0] - 12 : 48);
   const fifthMidi = bassMidis[1] ?? rootMidi + 7;
+  const scaleVel = (v: number) => Math.max(0.16, Math.min(0.76, v * dynamicScale));
 
   if (isCoreArpPattern(concretePattern)) {
     const steps = buildCoreArpSteps(concretePattern, durationBeats);
@@ -813,8 +893,8 @@ function triggerGrandPianoBacking(
         rightHandMidis
       );
       if (hasSlap) {
-        rig.bodySlap.trigger('32n', when, step.vel);
-        rig.bodyThump.trigger('G1', '32n', when, step.vel * 0.26);
+        rig.bodySlap.trigger('32n', when, scaleVel(step.vel));
+        rig.bodyThump.trigger('G1', '32n', when, scaleVel(step.vel * 0.26));
       }
       const noteDurSec = Math.max(
         0.16,
@@ -825,7 +905,7 @@ function triggerGrandPianoBacking(
           midi,
           noteDurSec,
           when + idx * 0.01,
-          step.vel,
+          scaleVel(step.vel),
           step.staccato ? false : sustainPedal
         );
       });
@@ -839,7 +919,7 @@ function triggerGrandPianoBacking(
       rootMidi,
       Math.min(totalDurSec * 0.96, 2.9),
       time,
-      0.43,
+      scaleVel(0.43),
       sustainPedal
     );
     if (durationBeats >= 1.25) {
@@ -847,7 +927,7 @@ function triggerGrandPianoBacking(
         fifthMidi,
         Math.min(totalDurSec * 0.8, 2.1),
         time + secPerBeat * 0.5,
-        0.29,
+        scaleVel(0.29),
         sustainPedal
       );
     }
@@ -856,7 +936,7 @@ function triggerGrandPianoBacking(
         rootMidi + 12,
         Math.min(totalDurSec * 0.7, 1.8),
         time + secPerBeat,
-        0.26,
+        scaleVel(0.26),
         sustainPedal
       );
     }
@@ -868,7 +948,7 @@ function triggerGrandPianoBacking(
         midi,
         Math.min(totalDurSec * 0.88, 2.2),
         time + idx * 0.016,
-        isTop ? 0.39 : 0.25 + (idx % 2) * 0.025,
+        scaleVel(isTop ? 0.39 : 0.25 + (idx % 2) * 0.025),
         sustainPedal
       );
     });
@@ -884,7 +964,7 @@ function triggerGrandPianoBacking(
           targetMidi,
           Math.max(0.48, secPerBeat * 1.0),
           time + s * 0.5 * secPerBeat + (s % 2 === 1 ? 0.004 : 0),
-          vel,
+          scaleVel(vel),
           sustainPedal
         );
       }
@@ -898,7 +978,7 @@ function triggerGrandPianoBacking(
       rootMidi,
       Math.min(totalDurSec * 0.95, 2.6),
       time,
-      0.44,
+      scaleVel(0.44),
       sustainPedal
     );
     if (durationBeats >= 1.75) {
@@ -906,7 +986,7 @@ function triggerGrandPianoBacking(
         fifthMidi,
         Math.min(totalDurSec * 0.72, 1.8),
         time + secPerBeat * 1.52,
-        0.32,
+        scaleVel(0.32),
         sustainPedal
       );
     }
@@ -921,7 +1001,7 @@ function triggerGrandPianoBacking(
         midi,
         Math.max(0.48, secPerBeat * 1.15),
         time + beatOff * secPerBeat,
-        isColor ? 0.38 : 0.26,
+        scaleVel(isColor ? 0.38 : 0.26),
         sustainPedal
       );
     });
@@ -942,7 +1022,7 @@ function triggerGrandPianoBacking(
         midi,
         Math.max(0.55, (durationBeats - beatPos) * secPerBeat * 0.92),
         time + beatPos * secPerBeat,
-        0.32 + progress * 0.12,
+        scaleVel(0.32 + progress * 0.12),
         sustainPedal
       );
     });
@@ -952,14 +1032,14 @@ function triggerGrandPianoBacking(
         rightHandMidis[lastRhIdx - 1],
         secPerBeat * 0.9,
         time + 3.0 * secPerBeat,
-        0.27,
+        scaleVel(0.27),
         sustainPedal
       );
       rig.grandPiano.triggerNote(
         rightHandMidis[lastRhIdx],
         secPerBeat * 0.85,
         time + 3.5 * secPerBeat,
-        0.31,
+        scaleVel(0.31),
         sustainPedal
       );
     }
@@ -972,7 +1052,7 @@ function triggerGrandPianoBacking(
       rootMidi,
       Math.min(totalDurSec * 0.95, 2.7),
       time,
-      0.46,
+      scaleVel(0.46),
       sustainPedal
     );
     const descNotes = [...rightHandMidis].reverse();
@@ -981,7 +1061,7 @@ function triggerGrandPianoBacking(
         descNotes[0],
         Math.min(totalDurSec * 0.88, 2.2),
         time + 0.012,
-        0.44,
+        scaleVel(0.44),
         sustainPedal
       );
     }
@@ -993,7 +1073,7 @@ function triggerGrandPianoBacking(
         midi,
         Math.max(0.45, (durationBeats - beatPos) * secPerBeat * 0.85),
         time + beatPos * secPerBeat,
-        Math.max(0.25, 0.36 - idx * 0.03),
+        scaleVel(Math.max(0.25, 0.36 - idx * 0.03)),
         sustainPedal
       );
     });
@@ -1002,7 +1082,7 @@ function triggerGrandPianoBacking(
         fifthMidi,
         secPerBeat * 1.1,
         time + (durationBeats - 1) * secPerBeat,
-        0.31,
+        scaleVel(0.31),
         sustainPedal
       );
     }
@@ -1016,14 +1096,14 @@ function triggerGrandPianoBacking(
       rootMidi,
       Math.min(totalDurSec * 0.92, 2.3),
       time,
-      0.46,
+      scaleVel(0.46),
       sustainPedal
     );
     rig.grandPiano.triggerNote(
       topMidi,
       Math.min(totalDurSec * 0.82, 1.8),
       time + 0.008,
-      0.42,
+      scaleVel(0.42),
       sustainPedal
     );
     const innerPool =
@@ -1038,7 +1118,7 @@ function triggerGrandPianoBacking(
           fifthMidi,
           secPerBeat * 0.9,
           time + beatOff * secPerBeat,
-          0.34,
+          scaleVel(0.34),
           sustainPedal
         );
       } else {
@@ -1050,7 +1130,7 @@ function triggerGrandPianoBacking(
           midi,
           Math.max(0.35, secPerBeat * 0.8),
           time + beatOff * secPerBeat,
-          0.27 + (pIdx % 2) * 0.05,
+          scaleVel(0.27 + (pIdx % 2) * 0.05),
           sustainPedal
         );
       }
@@ -1073,7 +1153,7 @@ function triggerGrandPianoBacking(
             bm,
             Math.max(0.4, secPerBeat * 1.3),
             hitTime + bi * 0.01,
-            isDownbeat ? (bi === 0 ? 0.5 : 0.36) : 0.38,
+            scaleVel(isDownbeat ? (bi === 0 ? 0.5 : 0.36) : 0.38),
             sustainPedal
           );
         });
@@ -1085,7 +1165,7 @@ function triggerGrandPianoBacking(
           midi,
           durSec,
           hitTime + idx * 0.008,
-          isDownbeat ? (isTop ? 0.44 : 0.35) : isTop ? 0.36 : 0.28,
+          scaleVel(isDownbeat ? (isTop ? 0.44 : 0.35) : isTop ? 0.36 : 0.28),
           sustainPedal
         );
       });
@@ -1099,7 +1179,7 @@ function triggerGrandPianoBacking(
       bm,
       Math.min(totalDurSec * 0.96, 2.8),
       time + bi * 0.012,
-      bi === 0 ? 0.52 : 0.38,
+      scaleVel(bi === 0 ? 0.52 : 0.38),
       sustainPedal
     );
   });
@@ -1110,7 +1190,7 @@ function triggerGrandPianoBacking(
       midi,
       Math.min(totalDurSec * 0.94, 2.5),
       time + 0.008 + idx * 0.013,
-      isTop ? 0.46 : 0.34 + (idx % 2) * 0.03,
+      scaleVel(isTop ? 0.46 : 0.34 + (idx % 2) * 0.03),
       sustainPedal
     );
   });
@@ -1122,7 +1202,7 @@ function triggerGrandPianoBacking(
         midi,
         Math.min(totalDurSec * 0.45, 1.35),
         midTime + idx * 0.012,
-        0.29,
+        scaleVel(0.29),
         sustainPedal
       );
     });
@@ -1143,6 +1223,8 @@ function triggerChordWithStyle(
     backingPattern?: BackingPatternId;
     sustainPedal?: boolean;
     addSoftBass?: boolean;
+    dynamicScale?: number;
+    softBassVel?: number;
   }
 ) {
   if (notes.length === 0) return;
@@ -1151,6 +1233,8 @@ function triggerChordWithStyle(
   const concretePattern: ConcreteArpeggioPatternId =
     resolveConcreteArpPattern(pattern) ?? 'ballad-wave';
   const sustainPedal = options?.sustainPedal ?? true;
+  const dynamicScale = options?.dynamicScale ?? 1;
+  const clampBackingVel = (v: number) => Math.max(0.16, Math.min(0.92, v * dynamicScale));
 
   const rightMidis =
     options?.rightHandMidis && options.rightHandMidis.length > 0
@@ -1171,21 +1255,23 @@ function triggerChordWithStyle(
       secPerBeat,
       time,
       concretePattern,
-      sustainPedal
+      sustainPedal,
+      dynamicScale
     );
     if (options?.addSoftBass) {
+      const baseBassVel = options.softBassVel ?? 0.34;
       rig.bass.trigger(
         bassNote,
         Math.min(durationSec * 0.72, 1.9),
         time,
-        0.34
+        baseBassVel
       );
       if (durationBeats >= 3.25) {
         rig.bass.trigger(
           bassNote,
           Math.max(0.35, secPerBeat * 1.1),
           time + secPerBeat * 2.5,
-          0.26
+          Math.max(0.18, baseBassVel * 0.76)
         );
       }
     }
@@ -1363,13 +1449,13 @@ function triggerChordWithStyle(
         notes,
         Math.min(secPerBeat * 1.25, 1.15),
         time,
-        0.52
+        clampBackingVel(0.52)
       );
       rig.rhodes.triggerAttackRelease(
         notes,
         Math.min(secPerBeat * 1.0, 0.95),
         time + secPerBeat * 1.5,
-        0.4
+        clampBackingVel(0.4)
       );
     } else if (concretePattern === 'rising-arp' || concretePattern === 'falling-arp') {
       const seq = concretePattern === 'falling-arp' ? [...notes].reverse() : notes;
@@ -1378,7 +1464,7 @@ function triggerChordWithStyle(
           n,
           Math.min(durationSec * 0.85, 1.6),
           time + idx * Math.min(0.28, secPerBeat * 0.4),
-          0.42
+          clampBackingVel(0.42)
         );
       });
     } else if (concretePattern === 'lofi-broken') {
@@ -1388,14 +1474,14 @@ function triggerChordWithStyle(
         baseChord,
         Math.min(durationSec * 0.9, 2.2),
         time + 0.012,
-        0.46
+        clampBackingVel(0.46)
       );
       if (colorTop && durationBeats >= 1.5) {
         rig.rhodes.triggerAttackRelease(
           colorTop,
           Math.min(durationSec * 0.6, 1.3),
           time + secPerBeat * 0.75,
-          0.38
+          clampBackingVel(0.38)
         );
       }
     } else {
@@ -1403,7 +1489,7 @@ function triggerChordWithStyle(
         notes,
         Math.min(durationSec * 0.92, 2.3),
         time,
-        0.48
+        clampBackingVel(0.48)
       );
     }
   }
@@ -1412,7 +1498,7 @@ function triggerChordWithStyle(
     bassNote,
     Math.min(durationSec * 0.72, 1.6),
     time,
-    0.5
+    options?.softBassVel ?? clampBackingVel(0.5)
   );
 }
 
@@ -1426,22 +1512,24 @@ function triggerMelodyNote(
   sustainPedal = true
 ) {
   if (instrument === 'piano') {
-    rig.grandPiano.triggerNote(
+    rig.melodyPiano.triggerNote(
       midi,
-      Math.max(0.14, durationSec),
+      Math.max(0.16, durationSec),
       time,
-      Math.min(0.95, velocity * 1.05),
+      Math.min(0.96, velocity * 1.04),
       sustainPedal,
       true
     );
     return;
   }
   if (instrument === 'guitar') {
+    const melodyScale = channelVolumes.melody;
+    if (melodyScale <= 0.005) return;
     rig.acousticGuitar.triggerNote(
       midi,
       Math.max(0.16, durationSec),
       time,
-      Math.min(0.98, velocity * 1.02),
+      Math.min(0.98, velocity * 1.02 * melodyScale),
       sustainPedal,
       'melody'
     );
@@ -1975,27 +2063,63 @@ function schedulePatternToTransport(
   const secPerBeat = 60 / Math.max(45, Math.min(180, options.bpm));
   const sustainPedal = options.sustainPedal ?? true;
 
+  const totalSections = options.sections.length;
+  const totalChoruses = options.sections.filter((s) => s.kind === 'Chorus').length;
+  let verseSeen = 0;
+  let chorusSeen = 0;
+
   const sectionBeatSpans: Array<{
     id: string;
     kind: SongSection['kind'];
     start: number;
     end: number;
+    sectionIndex: number;
+    verseOccurrence: number;
+    chorusOccurrence: number;
   }> = [];
   let beatCursor = 0;
-  options.sections.forEach((sec) => {
+  options.sections.forEach((sec, sectionIndex) => {
     const dur = sec.bars * beatsPerBar;
+    if (sec.kind === 'Verse') verseSeen += 1;
+    if (sec.kind === 'Chorus') chorusSeen += 1;
     sectionBeatSpans.push({
       id: sec.id,
       kind: sec.kind,
       start: beatCursor,
       end: beatCursor + dur,
+      sectionIndex,
+      verseOccurrence: sec.kind === 'Verse' ? verseSeen : 0,
+      chorusOccurrence: sec.kind === 'Chorus' ? chorusSeen : 0,
     });
     beatCursor += dur;
   });
 
-  const isBalladArrangement = options.drumPattern === 'ballad';
+  const isBalladDrumStyle =
+    options.drumPattern === 'ballad' ||
+    options.drumPattern === 'slow-ballad-44' ||
+    options.drumPattern === 'pop-ballad-44' ||
+    options.drumPattern === 'ballad-24';
+  const isAcousticPianoBallad =
+    options.drumPattern === 'none' &&
+    options.songMood === 'pop-ballad' &&
+    options.backingInstrument === 'piano-ballad' &&
+    totalChoruses > 0;
+  const useStringsArrangement = isBalladDrumStyle || isAcousticPianoBallad;
 
-  // Schedule chords with smooth two-hand voicing & per-chord arpeggio style
+  const getSpanProfile = (span: (typeof sectionBeatSpans)[number], localBeat: number) => {
+    const spanDur = Math.max(1, span.end - span.start);
+    return computeSectionDynamicProfile({
+      kind: span.kind,
+      sectionIndex: span.sectionIndex,
+      totalSections,
+      verseOccurrence: span.verseOccurrence,
+      chorusOccurrence: span.chorusOccurrence,
+      totalChoruses,
+      localBeatRatio: localBeat / spanDur,
+    });
+  };
+
+  // Schedule chords with smooth two-hand voicing, dynamic arc & human phrasing
   const chordSchedule: Array<
     [
       number,
@@ -2003,24 +2127,39 @@ function schedulePatternToTransport(
         ev: (typeof events)[number];
         nextSymbol: string | null;
         addSoftBass: boolean;
+        softBassVel: number;
+        dynamicScale: number;
       },
     ]
   > = events.map((ev, idx) => {
     const span =
       sectionBeatSpans.find((s) => s.id === ev.sectionId) ?? sectionBeatSpans[0];
     const localBeat = span ? ev.startBeat - span.start : 0;
-    const isSoftBassActive =
-      isBalladArrangement &&
-      span !== undefined &&
-      !(span.kind === 'Intro' && localBeat < 16);
+    const profile = span
+      ? getSpanProfile(span, localBeat)
+      : {
+          backingScale: 1,
+          melodyScale: 1,
+          stringsVel: 0,
+          softBassVel: 0,
+          drumStage: 'silent' as const,
+        };
+    const softBassVel = isBalladDrumStyle
+      ? profile.softBassVel
+      : isAcousticPianoBallad && span && (span.kind === 'Chorus' || span.kind === 'Bridge')
+      ? Number((profile.softBassVel * 0.72).toFixed(3))
+      : 0;
+    const humanOffset = computeMusicalHumanizeOffsetSec(idx, ev.startBeat, false);
 
     return [
-      ev.startBeat * secPerBeat,
+      ev.startBeat * secPerBeat + humanOffset,
       {
         ev,
         nextSymbol:
           events[idx + 1]?.symbol ?? (isLoop && events[0] ? events[0].symbol : null),
-        addSoftBass: isSoftBassActive,
+        addSoftBass: softBassVel > 0,
+        softBassVel,
+        dynamicScale: useStringsArrangement ? profile.backingScale : 1,
       },
     ];
   });
@@ -2029,7 +2168,7 @@ function schedulePatternToTransport(
   const safeChordSchedule = sanitizePartSchedule(chordSchedule, loopEndSec, isLoop);
 
   const chordPart = new Tone.Part((time, item) => {
-    const { ev, nextSymbol, addSoftBass } = item;
+    const { ev, nextSymbol, addSoftBass, softBassVel, dynamicScale } = item;
     triggerChordWithStyle(
       rig,
       options.backingInstrument,
@@ -2044,6 +2183,8 @@ function schedulePatternToTransport(
         backingPattern: ev.arpPattern,
         sustainPedal,
         addSoftBass,
+        softBassVel,
+        dynamicScale,
       }
     );
     if (options.onChordTrigger) {
@@ -2068,8 +2209,8 @@ function schedulePatternToTransport(
   chordPart.start(0);
   activeLoopParts.push(chordPart);
 
-  // Schedule Warm Strings Pad Swells when using Ballad Beat arrangement
-  if (isBalladArrangement) {
+  // Schedule Orchestral Strings Pad Swells for Ballad & Acoustic Piano Ballad arrangements
+  if (useStringsArrangement) {
     const stringsSchedule: Array<
       [number, { notes: string[]; durSec: number; vel: number }]
     > = [];
@@ -2077,30 +2218,35 @@ function schedulePatternToTransport(
       const span = sectionBeatSpans.find((s) => s.id === ev.sectionId);
       if (!span) return;
       const localBeat = ev.startBeat - span.start;
-      let vel = 0;
-      if (span.kind === 'Chorus' || span.kind === 'Bridge') {
-        vel = 0.42;
-      } else if (span.kind === 'Pre-Chorus' || span.kind === 'Interlude') {
-        vel = 0.34;
-      } else if (span.kind === 'Verse' && localBeat >= 16) {
-        vel = 0.28;
-      } else if (span.kind === 'Intro' && localBeat >= 8) {
-        vel = 0.24;
-      } else if (span.kind === 'Outro' && localBeat < span.end - span.start - 4) {
-        vel = 0.26;
-      }
-      if (vel <= 0) return;
+      const profile = getSpanProfile(span, localBeat);
+      const vel = isAcousticPianoBallad
+        ? Number((profile.stringsVel * 0.85).toFixed(3))
+        : profile.stringsVel;
+      if (vel <= 0.01) return;
 
-      const stringNotes =
+      const isRichSection = span.kind === 'Chorus' || span.kind === 'Bridge';
+      const upperMidis =
         ev.rightHandMidis && ev.rightHandMidis.length > 0
-          ? ev.rightHandMidis.slice(0, 3).map((m) => midiToNoteName(m))
-          : ev.notes.slice(0, 3);
+          ? ev.rightHandMidis.slice(0, isRichSection ? 3 : 2)
+          : resolveMidisFromNoteNames(ev.notes.slice(0, isRichSection ? 3 : 2));
+      const stringMidis: number[] = [...upperMidis];
+
+      if (isRichSection && ev.bassMidis && ev.bassMidis.length > 0) {
+        let celloMidi = ev.bassMidis[0];
+        while (celloMidi < 48) celloMidi += 12;
+        while (celloMidi > 59) celloMidi -= 12;
+        if (!stringMidis.includes(celloMidi)) {
+          stringMidis.unshift(celloMidi);
+        }
+      }
+
+      const stringNotes = Array.from(new Set(stringMidis)).map((m) => midiToNoteName(m));
       if (stringNotes.length === 0) return;
       stringsSchedule.push([
         ev.startBeat * secPerBeat,
         {
           notes: stringNotes,
-          durSec: Math.min(Math.max(0.55, ev.durationBeats * secPerBeat * 0.92), 3.6),
+          durSec: Math.min(Math.max(0.65, ev.durationBeats * secPerBeat * 0.94), 4.0),
           vel,
         },
       ]);
@@ -2118,7 +2264,7 @@ function schedulePatternToTransport(
     }
   }
 
-  // Schedule melody notes according to MelodyPlaybackMode ('all' | 'intro-only' | 'off') & per-section mute list
+  // Schedule melody notes with singing legato phrasing, dynamic arc & humanization
   const effectiveMelodyMode = resolveMelodyPlaybackMode(options);
   const melodySchedule: Array<
     [
@@ -2137,14 +2283,35 @@ function schedulePatternToTransport(
     if (isSectionMelodyMuted(span, effectiveMelodyMode, options.mutedMelodySectionIds)) {
       return;
     }
-    const notesInSec = options.melodyNotes.filter((n) => n.sectionId === span.id);
-    notesInSec.forEach((n) => {
+    const notesInSec = options.melodyNotes
+      .filter((n) => n.sectionId === span.id)
+      .slice()
+      .sort((a, b) => a.startBeat - b.startBeat);
+    notesInSec.forEach((n, idx) => {
+      const profile = getSpanProfile(span, n.startBeat);
+      const nextNote = notesInSec[idx + 1];
+      let effectiveDurBeats = n.durationBeats;
+      if (nextNote) {
+        const gapToNext = nextNote.startBeat - n.startBeat;
+        if (gapToNext > 0.08 && gapToNext <= n.durationBeats * 1.65) {
+          if (nextNote.midi !== n.midi) {
+            effectiveDurBeats = Math.min(n.durationBeats * 1.12, gapToNext + 0.08);
+          } else {
+            effectiveDurBeats = Math.min(n.durationBeats * 0.96, gapToNext * 0.94);
+          }
+        }
+      }
+      const durSec = Math.max(0.14, effectiveDurBeats * secPerBeat);
+      const scaledVel = useStringsArrangement ? n.velocity * profile.melodyScale : n.velocity;
+      const vel = Math.max(0.55, Math.min(0.96, scaledVel));
+      const humanOffset = computeMusicalHumanizeOffsetSec(idx, n.startBeat, true);
+
       melodySchedule.push([
-        (span.start + n.startBeat) * secPerBeat,
+        (span.start + n.startBeat) * secPerBeat + humanOffset,
         {
           midi: n.midi,
-          durSec: n.durationBeats * secPerBeat,
-          vel: n.velocity,
+          durSec,
+          vel,
           sectionId: span.id,
           durationBeats: n.durationBeats,
           startBeat: n.startBeat,
@@ -2225,7 +2392,6 @@ function schedulePatternToTransport(
         },
       ]
     > = [];
-    const firstVerseId = sectionBeatSpans.find((s) => s.kind === 'Verse')?.id;
 
     for (let step = 0; step < totalSteps; step++) {
       const stepBeat = step / 4;
@@ -2238,32 +2404,76 @@ function schedulePatternToTransport(
         if (!span) continue;
         const localBeat = stepBeat - span.start;
         const spanDur = span.end - span.start;
+        const profile = getSpanProfile(span, localBeat);
 
-        // Expressive ballad dynamics: soft beat enters halfway through an 8-bar Intro and anchors Verse 1 from Bar 1
-        if (span.kind === 'Intro' && (spanDur < 24 || localBeat < 16)) continue;
-        if (span.kind === 'Outro' && localBeat >= spanDur - 4) continue;
+        if (profile.drumStage === 'silent') continue;
 
-        const isFirstVerse = span.id === firstVerseId;
-        const isSoftEntry = span.kind === 'Intro' || (isFirstVerse && localBeat < 16);
-        const isChorusIntensity =
-          span.kind === 'Chorus' || span.kind === 'Bridge' || span.kind === 'Interlude';
-        const isKick = isChorusIntensity
-          ? stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 14
-          : stepInBar === 0 || stepInBar === 10;
-        const isSnare = stepInBar === 4 || stepInBar === 12;
+        const isTurnaround =
+          (span.kind === 'Pre-Chorus' || span.kind === 'Bridge') &&
+          localBeat >= spanDur - 2;
+        const baseHatAccent = step % 4 === 0 ? 1.0 : 0.72;
+
+        if (profile.drumStage === 'pulse') {
+          const isKick = stepInBar === 0;
+          const isSnare = stepInBar === 12;
+          const isHat = step % 2 === 0;
+          if (isKick || isSnare || isHat) {
+            drumEvents.push([
+              step * stepSec,
+              {
+                kick: isKick,
+                snare: isSnare,
+                hat: isHat,
+                kickVel: 0.34,
+                snareVel: 0.18,
+                hatVel: baseHatAccent * 0.19,
+                slapVel: 0,
+              },
+            ]);
+          }
+          continue;
+        }
+
+        if (profile.drumStage === 'build') {
+          const isKick = stepInBar === 0 || stepInBar === 10;
+          const isSnare = isTurnaround
+            ? stepInBar === 4 || stepInBar === 12 || stepInBar === 14
+            : stepInBar === 4 || stepInBar === 12;
+          const isHat = step % 2 === 0;
+          if (isKick || isSnare || isHat) {
+            drumEvents.push([
+              step * stepSec,
+              {
+                kick: isKick,
+                snare: isSnare,
+                hat: isHat,
+                kickVel: isTurnaround ? 0.48 : 0.42,
+                snareVel: isTurnaround ? (stepInBar === 14 ? 0.34 : 0.32) : 0.28,
+                hatVel: baseHatAccent * 0.24,
+                slapVel: 0,
+              },
+            ]);
+          }
+          continue;
+        }
+
+        const isClimax = profile.drumStage === 'climax';
+        const isKick = stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 14;
+        const isSnare = isTurnaround
+          ? stepInBar === 4 || stepInBar === 12 || stepInBar === 14
+          : stepInBar === 4 || stepInBar === 12;
         const isHat = step % 2 === 0;
 
         if (isKick || isSnare || isHat) {
-          const baseHatVel = step % 4 === 0 ? 0.76 : 0.46;
           drumEvents.push([
             step * stepSec,
             {
               kick: isKick,
               snare: isSnare,
               hat: isHat,
-              kickVel: isChorusIntensity ? 0.56 : isSoftEntry ? 0.36 : 0.44,
-              snareVel: isChorusIntensity ? 0.44 : isSoftEntry ? 0.22 : 0.3,
-              hatVel: baseHatVel * (isChorusIntensity ? 0.34 : isSoftEntry ? 0.17 : 0.23),
+              kickVel: isClimax ? 0.62 : 0.54,
+              snareVel: isClimax ? 0.5 : 0.42,
+              hatVel: baseHatAccent * (isClimax ? 0.38 : 0.33),
               slapVel: 0,
             },
           ]);
