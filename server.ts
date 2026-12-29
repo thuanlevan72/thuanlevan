@@ -1331,15 +1331,23 @@ async function startServer() {
     try {
       const db = await enqueueDbTask(() => readOrSeedUserDb(userId));
       const dayOffset = typeof req.body?.dayOffset === 'number' ? req.body.dayOffset : 0;
-      const dayBlocks = db.blocks
-        .filter((b) => b.dayOffset === dayOffset)
-        .sort((a, b) => a.startMin - b.startMin);
+      const dayBlocks = Array.isArray(req.body?.dayBlocks)
+        ? (req.body.dayBlocks as Array<{
+            startMin?: number;
+            durationMin?: number;
+            title?: string;
+            flexType?: string;
+            cognitiveLoad?: string;
+          }>).sort((a, b) => Number(a.startMin ?? 0) - Number(b.startMin ?? 0))
+        : db.blocks
+            .filter((b) => b.dayOffset === dayOffset)
+            .sort((a, b) => a.startMin - b.startMin);
 
-      const stats = computeDeepVsShallowStats(dayBlocks);
+      const stats = computeDeepVsShallowStats(dayBlocks as typeof db.blocks);
       const scheduleSummary = dayBlocks
         .map(
           (b) =>
-            `- ${formatMinToHHMM(b.startMin)}–${formatMinToHHMM(b.startMin + b.durationMin)} | ${b.title} [${b.flexType}, trí lực: ${b.cognitiveLoad}]`
+            `- ${formatMinToHHMM(Number(b.startMin ?? 0))}–${formatMinToHHMM(Number(b.startMin ?? 0) + Number(b.durationMin ?? 0))} | ${b.title ?? 'Khối công việc'} [${b.flexType ?? 'soft'}, trí lực: ${b.cognitiveLoad ?? 'medium'}]`
         )
         .join('\n');
 

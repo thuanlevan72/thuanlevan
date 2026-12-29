@@ -107,24 +107,32 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
   const persistTimerRef = useRef<number | null>(null);
   const latestDbRef = useRef<ChronosDatabase | null>(null);
   const activeUserIdRef = useRef<string>(userId);
+  const localOnlyModeRef = useRef<boolean>(false);
   activeUserIdRef.current = userId;
 
   const refreshUsersList = useCallback(async () => {
+    if (localOnlyModeRef.current) return;
     try {
       const resp = await fetch('/api/users');
-      if (!resp.ok) return;
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!resp.ok || !ct.includes('application/json')) return;
       const data = (await resp.json()) as { users?: ChronosUserSummary[] };
       if (Array.isArray(data.users)) {
         setUsersList(data.users);
       }
     } catch {
-      // Ignore user list fetch errors in offline fallback
+      // Ignore user list fetch errors in local-browser mode
     }
   }, []);
 
   const persistToDisk = useCallback(
     async (nextDb: ChronosDatabase, targetUserId?: string) => {
       const ownerId = targetUserId ?? nextDb.userId ?? activeUserIdRef.current;
+      if (localOnlyModeRef.current) {
+        saveChronosOfflineSnapshot(ownerId, nextDb, false);
+        setSaveStatus('saved');
+        return;
+      }
       setSaveStatus('saving');
       try {
         const resp = await fetch(`/api/db?userId=${encodeURIComponent(ownerId)}`, {
@@ -135,6 +143,13 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
           },
           body: JSON.stringify({ ...nextDb, userId: ownerId }),
         });
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (resp.status === 404 || !ct.includes('application/json')) {
+          localOnlyModeRef.current = true;
+          saveChronosOfflineSnapshot(ownerId, nextDb, false);
+          setSaveStatus('saved');
+          return;
+        }
         if (!resp.ok) throw new Error('Persist failed');
         const data = (await resp.json()) as { db: ChronosDatabase };
         if (data?.db && ownerId === activeUserIdRef.current) {
@@ -170,7 +185,27 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
         const resp = await fetch(`/api/db?${params.toString()}`, {
           headers: { 'x-chronos-user': targetUserId },
         });
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (resp.status === 404 || !ct.includes('application/json')) {
+          // Deployed on static/serverless host (e.g. Vercel): run cleanly in browser localStorage mode
+          localOnlyModeRef.current = true;
+          const localSnap = loadChronosOfflineSnapshot(targetUserId);
+          const chosen =
+            localSnap?.db ??
+            createInitialChronosDatabase({
+              userId: targetUserId,
+              userName: hints?.userName,
+              userRole: hints?.userRole,
+            });
+          saveChronosOfflineSnapshot(targetUserId, chosen, false);
+          setDb(chosen);
+          latestDbRef.current = chosen;
+          setLoadError(null);
+          setSaveStatus('saved');
+          return;
+        }
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        localOnlyModeRef.current = false;
         const data = (await resp.json()) as { db: ChronosDatabase };
         if (data.db) {
           setDb(data.db);

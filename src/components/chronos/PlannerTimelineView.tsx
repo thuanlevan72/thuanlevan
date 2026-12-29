@@ -715,14 +715,29 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
+      const dayBlocks = db.blocks.filter((b) => b.dayOffset === selectedDay);
       const resp = await fetch(`/api/ai/coach?userId=${encodeURIComponent(userId)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-chronos-user': userId,
         },
-        body: JSON.stringify({ dayOffset: selectedDay, userId }),
+        body: JSON.stringify({
+          dayOffset: selectedDay,
+          userId,
+          userName: db.userName,
+          energyProfile: db.energyProfile,
+          dayBlocks,
+        }),
       });
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setAiError(
+          'Máy chủ chưa bật API /api/ai/coach (trả về HTML thay vì JSON). Hãy redeploy hoặc kiểm tra vercel.json.'
+        );
+        setAiCoachResult(null);
+        return;
+      }
       const data = (await resp.json()) as AiCoachResponse & { error?: string };
       if (!resp.ok) {
         setAiError(data.error || 'Không thể lấy phân tích Gemini AI.');
