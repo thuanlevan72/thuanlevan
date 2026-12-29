@@ -50,6 +50,11 @@ import {
   runAutoReschedule,
   simulateMeetingOverrun,
 } from '../../utils/chronosEngine.ts';
+import {
+  type AiSuggestedBlock,
+  applyAiBlocksToCalendar,
+  sanitizeAiSuggestedBlocks,
+} from '../../utils/aiScheduleBuilder.ts';
 
 interface PlannerTimelineViewProps {
   db: ChronosDatabase;
@@ -81,7 +86,32 @@ interface AiCoachResponse {
   headline: string;
   recommendations: string[];
   energyRiskLevel: string;
+  suggestedBlocks?: AiSuggestedBlock[];
+  modelUsed?: string;
 }
+
+const AI_PLANNER_PRESETS: ReadonlyArray<{ label: string; prompt: string; mode: 'replace_day' | 'append' }> = [
+  {
+    label: 'Lập ngày Deep Work',
+    prompt: 'Lập lịch một ngày làm việc kỹ thuật năng suất cao (08:30–18:00): 2 khối Deep Work buổi sáng, nghỉ trưa, họp/review nhẹ buổi chiều và tổng kết cuối ngày.',
+    mode: 'replace_day',
+  },
+  {
+    label: 'Xếp Kho Đầu Việc',
+    prompt: 'Ưu tiên xếp toàn bộ các đầu việc chưa xếp trong kho vào khung giờ hợp lý theo nhịp sinh học.',
+    mode: 'append',
+  },
+  {
+    label: 'Ngày học & nghỉ cân bằng',
+    prompt: 'Lập lịch ngày học tập và chăm sóc bản thân cân bằng: học kỹ năng mới buổi sáng, thực hành dự án, nghỉ ngơi và tập thể dục cuối chiều.',
+    mode: 'replace_day',
+  },
+  {
+    label: 'Tối ưu lịch hôm nay',
+    prompt: 'Bổ sung các khối việc còn thiếu để tối ưu lịch hôm nay (bảo vệ giờ vàng Deep Work và khoảng nghỉ).',
+    mode: 'append',
+  },
+];
 
 interface BlockModalDraft {
   mode: 'create' | 'edit';
@@ -170,8 +200,13 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
   const [newAccLabel, setNewAccLabel] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
 
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiAutoApply, setAiAutoApply] = useState(true);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiCoachResult, setAiCoachResult] = useState<AiCoachResponse | null>(null);
+  const [aiSuggestedBlocks, setAiSuggestedBlocks] = useState<TimeBlock[]>([]);
+  const [aiAppliedCount, setAiAppliedCount] = useState(0);
   const [aiError, setAiError] = useState<string | null>(null);
 
   const [nowMinutes, setNowMinutes] = useState<number>(() => {
@@ -711,11 +746,48 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
     e.target.value = '';
   };
 
-  const handleRunGeminiCoach = async () => {
+  const applySuggestedBlocks = useCallback(
+    (blocksToApply: TimeBlock[], mode: 'replace_day' | 'append') => {
+      if (blocksToApply.length === 0) return;
+      const mergedBlocks = applyAiBlocksToCalendar(db.blocks, blocksToApply, selectedDay, mode);
+      const linkedTaskIds = new Set(
+        blocksToApply.map((b) => b.taskId).filter((id): id is string => Boolean(id))
+      );
+      const nextTasks =
+        linkedTaskIds.size > 0
+          ? db.tasks.map((t) =>
+              linkedTaskIds.has(t.id) && t.status === 'inbox'
+                ? { ...t, status: 'scheduled' as const }
+                : t
+            )
+          : undefined;
+      commitCalendarState(mergedBlocks, nextTasks);
+      setAiAppliedCount(blocksToApply.length);
+    },
+    [commitCalendarState, db.blocks, db.tasks, selectedDay]
+  );
+
+  const handleRunGeminiCoach = async (
+    overridePrompt?: string,
+    applyMode: 'replace_day' | 'append' = 'append'
+  ) => {
+    const promptToSend = (overridePrompt ?? aiPrompt).trim();
     setAiLoading(true);
     setAiError(null);
+    setAiAppliedCount(0);
     try {
       const dayBlocks = db.blocks.filter((b) => b.dayOffset === selectedDay);
+      const unscheduledTasks = db.tasks
+        .filter((t) => t.status === 'inbox')
+        .slice(0, 20)
+        .map((t) => ({
+          id: t.id,
+          title: t.title,
+          estimatedMinutes: t.estimatedMinutes,
+          cognitiveLoad: t.cognitiveLoad,
+          urgent: t.urgent,
+          important: t.important,
+        }));
       const resp = await fetch(`/api/ai/coach?userId=${encodeURIComponent(userId)}`, {
         method: 'POST',
         headers: {
@@ -726,8 +798,13 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           dayOffset: selectedDay,
           userId,
           userName: db.userName,
+          userPrompt: promptToSend,
+          protectLunch,
+          lunchStartMin,
+          lunchEndMin,
           energyProfile: db.energyProfile,
           dayBlocks,
+          unscheduledTasks,
         }),
       });
       const ct = (resp.headers.get('content-type') || '').toLowerCase();
@@ -736,14 +813,26 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           'Máy chủ chưa bật API /api/ai/coach (trả về HTML thay vì JSON). Hãy redeploy hoặc kiểm tra vercel.json.'
         );
         setAiCoachResult(null);
+        setAiSuggestedBlocks([]);
         return;
       }
       const data = (await resp.json()) as AiCoachResponse & { error?: string };
       if (!resp.ok) {
         setAiError(data.error || 'Không thể lấy phân tích Gemini AI.');
         setAiCoachResult(null);
+        setAiSuggestedBlocks([]);
       } else {
+        const sanitized = sanitizeAiSuggestedBlocks(data.suggestedBlocks, selectedDay, {
+          protectLunch,
+          lunchStartMin,
+          lunchEndMin,
+          bufferMin: bufferMinutes,
+        });
         setAiCoachResult(data);
+        setAiSuggestedBlocks(sanitized);
+        if (aiAutoApply && sanitized.length > 0) {
+          applySuggestedBlocks(sanitized, applyMode);
+        }
       }
     } catch {
       setAiError('Không thể kết nối tới endpoint /api/ai/coach.');
@@ -957,12 +1046,17 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
 
             <button
               type="button"
-              onClick={handleRunGeminiCoach}
+              data-testid="gemini-ai-toggle-btn"
+              onClick={() => setAiPanelOpen((v) => !v)}
               disabled={aiLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/12 px-2.5 py-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium disabled:opacity-60 cursor-pointer whitespace-nowrap transition-colors ${
+                aiPanelOpen
+                  ? 'border-indigo-400 bg-indigo-500/25 text-indigo-800 dark:text-indigo-200'
+                  : 'border-indigo-400/40 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20'
+              }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{aiLoading ? 'Đang phân tích...' : 'Gemini AI'}</span>
+              <span>{aiLoading ? 'Đang lập lịch...' : 'Gemini AI'}</span>
             </button>
           </div>
         </div>
@@ -1108,18 +1202,101 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           </div>
         )}
 
-        {/* Gemini AI Coach Banner */}
+        {/* Gemini AI Auto-Planner Panel */}
+        {aiPanelOpen && (
+          <div
+            data-testid="gemini-ai-panel"
+            className="rounded-xl border border-indigo-400/40 bg-indigo-500/8 p-3.5 space-y-2.5 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-indigo-800 dark:text-indigo-200 inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Gemini AI Auto-Planner — Mô tả lịch bạn muốn, AI tự điền thẳng vào lịch</span>
+              </div>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-[var(--ux-ink-2)]">
+                <input
+                  type="checkbox"
+                  checked={aiAutoApply}
+                  onChange={(e) => setAiAutoApply(e.target.checked)}
+                  className="accent-indigo-500"
+                />
+                <span>Tự điền thẳng vào lịch</span>
+              </label>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleRunGeminiCoach(undefined, db.blocks.filter((b) => b.dayOffset === selectedDay && b.provider === 'chronos').length === 0 ? 'replace_day' : 'append');
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="text"
+                data-testid="gemini-ai-prompt-input"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Vd: Code API thanh toán 2 tiếng buổi sáng, họp team 14h 30p, đọc sách & tập gym 17h30..."
+                className="flex-1 min-w-0 rounded-lg border border-indigo-400/35 bg-[var(--ux-surface)] px-3 py-2 text-xs outline-none focus:border-indigo-500"
+              />
+              <button
+                type="submit"
+                data-testid="gemini-ai-submit-btn"
+                disabled={aiLoading}
+                className="shrink-0 min-h-[36px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
+              >
+                {aiLoading ? 'Đang tạo lịch...' : 'Lập & Điền Lịch'}
+              </button>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[var(--ux-ink-3)] mr-0.5">Chọn nhanh:</span>
+              {AI_PLANNER_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={() => {
+                    setAiPrompt(preset.prompt);
+                    void handleRunGeminiCoach(preset.prompt, preset.mode);
+                  }}
+                  className="rounded-lg border border-indigo-400/30 bg-[var(--ux-surface)]/80 hover:border-indigo-400 px-2.5 py-1 text-[11px] font-medium text-[var(--ux-ink)] disabled:opacity-50 cursor-pointer"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Gemini AI Coach & Auto-Fill Result Banner */}
         {(aiCoachResult || aiError) && (
-          <div className="rounded-xl border border-indigo-400/35 bg-indigo-500/10 p-3 text-xs">
+          <div
+            data-testid="gemini-ai-result"
+            className="rounded-xl border border-indigo-400/35 bg-indigo-500/10 p-3.5 text-xs space-y-2.5"
+          >
             <div className="flex items-start justify-between gap-2">
               {aiError ? (
                 <p className="text-amber-700 dark:text-amber-300">{aiError}</p>
               ) : aiCoachResult ? (
-                <div className="space-y-1.5">
-                  <div className="font-semibold text-indigo-900 dark:text-indigo-200">
-                    Gemini Coach · {aiCoachResult.headline} ({aiCoachResult.energyRiskLevel})
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 font-semibold text-indigo-900 dark:text-indigo-200">
+                    <span>
+                      Gemini AI · {aiCoachResult.headline} ({aiCoachResult.energyRiskLevel})
+                    </span>
+                    {aiAppliedCount > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Đã tự điền {aiAppliedCount} khối vào lịch
+                      </span>
+                    )}
+                    {aiCoachResult.modelUsed && (
+                      <span className="font-mono text-[10px] text-[var(--ux-ink-3)]">
+                        {aiCoachResult.modelUsed}
+                      </span>
+                    )}
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-[var(--ux-ink-2)]">
+                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--ux-ink-2)]">
                     {aiCoachResult.recommendations.map((rec, i) => (
                       <li key={i}>{rec}</li>
                     ))}
@@ -1130,13 +1307,63 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                 type="button"
                 onClick={() => {
                   setAiCoachResult(null);
+                  setAiSuggestedBlocks([]);
+                  setAiAppliedCount(0);
                   setAiError(null);
                 }}
-                className="text-[var(--ux-ink-3)] hover:text-[var(--ux-ink)] cursor-pointer"
+                aria-label="Đóng thông báo AI"
+                className="text-[var(--ux-ink-3)] hover:text-[var(--ux-ink)] cursor-pointer shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            {aiSuggestedBlocks.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-indigo-400/25">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                  {aiSuggestedBlocks.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface)]/85 px-2.5 py-1.5"
+                    >
+                      <span className="truncate font-medium text-[var(--ux-ink)]">{b.title}</span>
+                      <span className="shrink-0 font-mono text-[10px] tabular-nums text-indigo-700 dark:text-indigo-300">
+                        {formatMinToHHMM(b.startMin)}–{formatMinToHHMM(b.startMin + b.durationMin)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applySuggestedBlocks(aiSuggestedBlocks, 'append')}
+                    className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                  >
+                    + Thêm vào lịch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySuggestedBlocks(aiSuggestedBlocks, 'replace_day')}
+                    className="rounded-lg border border-indigo-400/40 bg-[var(--ux-surface)] px-3 py-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 cursor-pointer"
+                  >
+                    Thay lịch ngày này
+                  </button>
+                  {aiAppliedCount > 0 && undoStack.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleUndo();
+                        setAiAppliedCount(0);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--ux-line)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer"
+                    >
+                      <Undo2 className="h-3 w-3" />
+                      Hoàn tác
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

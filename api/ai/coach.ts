@@ -20,8 +20,21 @@ interface IncomingBlock {
   cognitiveLoad?: string;
 }
 
+interface IncomingTask {
+  id?: string;
+  title?: string;
+  estimatedMinutes?: number;
+  cognitiveLoad?: string;
+  urgent?: boolean;
+  important?: boolean;
+}
+
 interface IncomingCoachBody {
   userName?: string;
+  userPrompt?: string;
+  protectLunch?: boolean;
+  lunchStartMin?: number;
+  lunchEndMin?: number;
   energyProfile?: {
     peakStartMin?: number;
     peakEndMin?: number;
@@ -29,6 +42,7 @@ interface IncomingCoachBody {
     troughEndMin?: number;
   };
   dayBlocks?: IncomingBlock[];
+  unscheduledTasks?: IncomingTask[];
 }
 
 const DEFAULT_MODEL_CHAIN = [
@@ -104,15 +118,23 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
   const userName = typeof body.userName === 'string' && body.userName.trim()
     ? body.userName.trim().slice(0, 80)
     : 'Người dùng ChronosFlow';
+  const userPrompt = typeof body.userPrompt === 'string' ? body.userPrompt.trim().slice(0, 600) : '';
   const peakStart = typeof body.energyProfile?.peakStartMin === 'number' ? body.energyProfile.peakStartMin : 8 * 60 + 30;
   const peakEnd = typeof body.energyProfile?.peakEndMin === 'number' ? body.energyProfile.peakEndMin : 11 * 60 + 30;
   const troughStart = typeof body.energyProfile?.troughStartMin === 'number' ? body.energyProfile.troughStartMin : 13 * 60 + 30;
   const troughEnd = typeof body.energyProfile?.troughEndMin === 'number' ? body.energyProfile.troughEndMin : 15 * 60 + 30;
+  const protectLunch = body.protectLunch !== false;
+  const lunchStart = typeof body.lunchStartMin === 'number' ? body.lunchStartMin : 12 * 60;
+  const lunchEnd = typeof body.lunchEndMin === 'number' ? body.lunchEndMin : 13 * 60;
 
   const dayBlocks = Array.isArray(body.dayBlocks)
     ? body.dayBlocks
         .filter((b) => b && typeof b === 'object')
         .sort((a, b) => Number(a.startMin ?? 0) - Number(b.startMin ?? 0))
+    : [];
+
+  const unscheduledTasks = Array.isArray(body.unscheduledTasks)
+    ? body.unscheduledTasks.filter((t) => t && typeof t === 'object').slice(0, 20)
     : [];
 
   let deepMin = 0;
@@ -133,13 +155,31 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     })
     .join('\n');
 
-  const prompt = `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${userName}.
-Hãy phân tích lịch trình ngày hôm nay và đưa ra 3 gợi ý ngắn gọn, thực tế bằng tiếng Việt:
-- Đỉnh cao trí tuệ: ${formatMinToHHMM(peakStart)} - ${formatMinToHHMM(peakEnd)}
-- Trũng năng lượng: ${formatMinToHHMM(troughStart)} - ${formatMinToHHMM(troughEnd)}
-- Tỷ lệ Deep Work hiện tại: ${deepRatioPct}%
-Lịch trình:
-${scheduleSummary || '(Chưa có khối thời gian nào)'}`;
+  const taskSummary = unscheduledTasks
+    .map(
+      (t) =>
+        `- id="${String(t.id ?? '')}" | ${String(t.title ?? '').slice(0, 100)} (${Number(t.estimatedMinutes ?? 45)}p, trí lực: ${String(t.cognitiveLoad ?? 'medium')}, urgent=${Boolean(t.urgent)}, important=${Boolean(t.important)})`
+    )
+    .join('\n');
+
+  const prompt = `Bạn là AI Auto-Planner của ChronosFlow cho người dùng ${userName}.
+Mục tiêu: PHẢI LUÔN trả về mảng "suggestedBlocks" gồm 3–6 khối công việc thực tế, không chồng lấn, bằng tiếng Việt để hệ thống TỰ ĐIỀN THẲNG LÊN LỊCH.
+
+Quy tắc thời gian (đơn vị: phút tính từ 00:00, ví dụ 08:30 = 510, 09:00 = 540, 14:00 = 840, 17:30 = 1050):
+- Đỉnh cao trí tuệ (ưu tiên Deep Work cognitiveLoad="high"): ${formatMinToHHMM(peakStart)} (${peakStart}) – ${formatMinToHHMM(peakEnd)} (${peakEnd})
+- Trũng năng lượng (ưu tiên việc nhẹ cognitiveLoad="low" hoặc họp flexType="meeting"): ${formatMinToHHMM(troughStart)} (${troughStart}) – ${formatMinToHHMM(troughEnd)} (${troughEnd})
+- ${protectLunch ? `BẮT BUỘC NÉ GIỜ TRƯA: ${formatMinToHHMM(lunchStart)} (${lunchStart}) – ${formatMinToHHMM(lunchEnd)} (${lunchEnd})` : 'Không bắt buộc né giờ trưa'}
+- startMin bội số 15, nằm trong 480..1260; durationMin bội số 15, nằm trong 30..180.
+- Nếu có yêu cầu riêng từ người dùng, BẮT BUỘC ưu tiên tạo đúng các khối theo yêu cầu đó.
+- Nếu có danh sách đầu việc chưa xếp, ưu tiên dùng đúng title và taskId tương ứng.
+- Nếu lịch trống và không có task, hãy lập sẵn một lịch mẫu năng suất cao trong ngày (08:30–18:00).
+
+Yêu cầu từ người dùng: ${userPrompt || '(Tự lập lịch tối ưu nhất cho hôm nay theo nhịp sinh học)'}
+Tỷ lệ Deep Work hiện tại: ${deepRatioPct}%
+Lịch hiện có:
+${scheduleSummary || '(Chưa có khối thời gian nào)'}
+Kho đầu việc chưa xếp:
+${taskSummary || '(Không có đầu việc chờ)'}`;
 
   const candidateModels = buildModels(process.env.GEMINI_MODEL);
   let responseText: string | undefined;
@@ -168,8 +208,24 @@ ${scheduleSummary || '(Chưa có khối thời gian nào)'}`;
                   items: { type: Type.STRING },
                 },
                 energyRiskLevel: { type: Type.STRING },
+                suggestedBlocks: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      startMin: { type: Type.INTEGER },
+                      durationMin: { type: Type.INTEGER },
+                      flexType: { type: Type.STRING },
+                      cognitiveLoad: { type: Type.STRING },
+                      taskId: { type: Type.STRING },
+                      notes: { type: Type.STRING },
+                    },
+                    required: ['title', 'startMin', 'durationMin', 'flexType', 'cognitiveLoad'],
+                  },
+                },
               },
-              required: ['headline', 'recommendations', 'energyRiskLevel'],
+              required: ['headline', 'recommendations', 'energyRiskLevel', 'suggestedBlocks'],
             },
           },
         });

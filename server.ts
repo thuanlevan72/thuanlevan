@@ -1343,6 +1343,27 @@ async function startServer() {
             .filter((b) => b.dayOffset === dayOffset)
             .sort((a, b) => a.startMin - b.startMin);
 
+      const userPrompt = typeof req.body?.userPrompt === 'string'
+        ? req.body.userPrompt.trim().slice(0, 600)
+        : '';
+      const protectLunch = req.body?.protectLunch !== false;
+      const lunchStartMin = typeof req.body?.lunchStartMin === 'number'
+        ? req.body.lunchStartMin
+        : db.energyProfile.lunchStartMin ?? 12 * 60;
+      const lunchEndMin = typeof req.body?.lunchEndMin === 'number'
+        ? req.body.lunchEndMin
+        : db.energyProfile.lunchEndMin ?? 13 * 60;
+      const unscheduledTasks = Array.isArray(req.body?.unscheduledTasks)
+        ? (req.body.unscheduledTasks as Array<{
+            id?: string;
+            title?: string;
+            estimatedMinutes?: number;
+            cognitiveLoad?: string;
+            urgent?: boolean;
+            important?: boolean;
+          }>).slice(0, 20)
+        : db.tasks.filter((t) => t.status === 'inbox').slice(0, 20);
+
       const stats = computeDeepVsShallowStats(dayBlocks as typeof db.blocks);
       const scheduleSummary = dayBlocks
         .map(
@@ -1350,15 +1371,32 @@ async function startServer() {
             `- ${formatMinToHHMM(Number(b.startMin ?? 0))}–${formatMinToHHMM(Number(b.startMin ?? 0) + Number(b.durationMin ?? 0))} | ${b.title ?? 'Khối công việc'} [${b.flexType ?? 'soft'}, trí lực: ${b.cognitiveLoad ?? 'medium'}]`
         )
         .join('\n');
+      const taskSummary = unscheduledTasks
+        .map(
+          (t) =>
+            `- id="${String(t.id ?? '')}" | ${String(t.title ?? '').slice(0, 100)} (${Number(t.estimatedMinutes ?? 45)}p, trí lực: ${String(t.cognitiveLoad ?? 'medium')}, urgent=${Boolean(t.urgent)}, important=${Boolean(t.important)})`
+        )
+        .join('\n');
 
       const candidateModels = buildGeminiCandidateModels(process.env.GEMINI_MODEL);
-      const prompt = `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${db.userName}.
-Hãy phân tích lịch trình ngày hôm nay và đưa ra 3 gợi ý ngắn gọn, thực tế bằng tiếng Việt:
-- Đỉnh cao trí tuệ: ${formatMinToHHMM(db.energyProfile.peakStartMin)} - ${formatMinToHHMM(db.energyProfile.peakEndMin)}
-- Trũng năng lượng: ${formatMinToHHMM(db.energyProfile.troughStartMin)} - ${formatMinToHHMM(db.energyProfile.troughEndMin)}
-- Tỷ lệ Deep Work hiện tại: ${stats.deepRatioPct}%
-Lịch trình:
-${scheduleSummary || '(Chưa có khối thời gian nào)'}`;
+      const prompt = `Bạn là AI Auto-Planner của ChronosFlow cho người dùng ${db.userName}.
+Mục tiêu: PHẢI LUÔN trả về mảng "suggestedBlocks" gồm 3–6 khối công việc thực tế, không chồng lấn, bằng tiếng Việt để hệ thống TỰ ĐIỀN THẲNG LÊN LỊCH.
+
+Quy tắc thời gian (đơn vị: phút tính từ 00:00, ví dụ 08:30 = 510, 09:00 = 540, 14:00 = 840, 17:30 = 1050):
+- Đỉnh cao trí tuệ (ưu tiên Deep Work cognitiveLoad="high"): ${formatMinToHHMM(db.energyProfile.peakStartMin)} (${db.energyProfile.peakStartMin}) – ${formatMinToHHMM(db.energyProfile.peakEndMin)} (${db.energyProfile.peakEndMin})
+- Trũng năng lượng (ưu tiên việc nhẹ cognitiveLoad="low" hoặc họp flexType="meeting"): ${formatMinToHHMM(db.energyProfile.troughStartMin)} (${db.energyProfile.troughStartMin}) – ${formatMinToHHMM(db.energyProfile.troughEndMin)} (${db.energyProfile.troughEndMin})
+- ${protectLunch ? `BẮT BUỘC NÉ GIỜ TRƯA: ${formatMinToHHMM(lunchStartMin)} (${lunchStartMin}) – ${formatMinToHHMM(lunchEndMin)} (${lunchEndMin})` : 'Không bắt buộc né giờ trưa'}
+- startMin bội số 15, nằm trong 480..1260; durationMin bội số 15, nằm trong 30..180.
+- Nếu có yêu cầu riêng từ người dùng, BẮT BUỘC ưu tiên tạo đúng các khối theo yêu cầu đó.
+- Nếu có danh sách đầu việc chưa xếp, ưu tiên dùng đúng title và taskId tương ứng.
+- Nếu lịch trống và không có task, hãy lập sẵn một lịch mẫu năng suất cao trong ngày (08:30–18:00).
+
+Yêu cầu từ người dùng: ${userPrompt || '(Tự lập lịch tối ưu nhất cho hôm nay theo nhịp sinh học)'}
+Tỷ lệ Deep Work hiện tại: ${stats.deepRatioPct}%
+Lịch hiện có:
+${scheduleSummary || '(Chưa có khối thời gian nào)'}
+Kho đầu việc chưa xếp:
+${taskSummary || '(Không có đầu việc chờ)'}`;
 
       let responseText: string | undefined;
       let modelUsed = candidateModels[0];
@@ -1386,8 +1424,24 @@ ${scheduleSummary || '(Chưa có khối thời gian nào)'}`;
                       items: { type: Type.STRING },
                     },
                     energyRiskLevel: { type: Type.STRING },
+                    suggestedBlocks: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          title: { type: Type.STRING },
+                          startMin: { type: Type.INTEGER },
+                          durationMin: { type: Type.INTEGER },
+                          flexType: { type: Type.STRING },
+                          cognitiveLoad: { type: Type.STRING },
+                          taskId: { type: Type.STRING },
+                          notes: { type: Type.STRING },
+                        },
+                        required: ['title', 'startMin', 'durationMin', 'flexType', 'cognitiveLoad'],
+                      },
+                    },
                   },
-                  required: ['headline', 'recommendations', 'energyRiskLevel'],
+                  required: ['headline', 'recommendations', 'energyRiskLevel', 'suggestedBlocks'],
                 },
               },
             });
