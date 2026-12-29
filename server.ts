@@ -39,6 +39,10 @@ import {
 } from './src/utils/viteClientPatch.ts';
 import { injectRouteSeoHtml } from './src/utils/seoHtmlInjector.ts';
 import { createRateLimiter } from './src/utils/apiRateLimiter.ts';
+import {
+  buildGeminiCandidateModels,
+  collectGeminiApiKeys,
+} from './src/utils/geminiFallback.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -384,7 +388,10 @@ async function startServer() {
       service: 'ChronosFlow Server (Per-User Storage & Online Board Games)',
       usersDir: USERS_DIR,
       wsPath: BOARD_WS_PATH,
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      aiConfigured: collectGeminiApiKeys(
+        process.env.GEMINI_API_KEY,
+        process.env.GEMINI_API_KEY_BACKUP
+      ).length > 0,
     });
   });
 
@@ -1309,8 +1316,11 @@ async function startServer() {
 
   app.post('/api/ai/coach', async (req, res) => {
     if (!enforceRate(aiRateLimiter, req, res)) return;
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const apiKeys = collectGeminiApiKeys(
+      process.env.GEMINI_API_KEY,
+      process.env.GEMINI_API_KEY_BACKUP
+    );
+    if (apiKeys.length === 0) {
       res.status(503).json({
         error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Bộ máy Auto-Rescheduler thuật toán cục bộ vẫn hoạt động đầy đủ.',
       });
@@ -1333,51 +1343,55 @@ async function startServer() {
         )
         .join('\n');
 
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { timeout: 15000, headers: { 'User-Agent': 'aistudio-build' } },
-      });
-
-      const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-      const candidateModels = Array.from(new Set([primaryModel, 'gemini-4-hydrogen']));
-      let responseText: string | undefined;
-      let modelUsed = primaryModel;
-      let lastErr: unknown = null;
-
-      for (const model of candidateModels) {
-        try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${db.userName}.
+      const candidateModels = buildGeminiCandidateModels(process.env.GEMINI_MODEL);
+      const prompt = `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${db.userName}.
 Hãy phân tích lịch trình ngày hôm nay và đưa ra 3 gợi ý ngắn gọn, thực tế bằng tiếng Việt:
 - Đỉnh cao trí tuệ: ${formatMinToHHMM(db.energyProfile.peakStartMin)} - ${formatMinToHHMM(db.energyProfile.peakEndMin)}
 - Trũng năng lượng: ${formatMinToHHMM(db.energyProfile.troughStartMin)} - ${formatMinToHHMM(db.energyProfile.troughEndMin)}
 - Tỷ lệ Deep Work hiện tại: ${stats.deepRatioPct}%
 Lịch trình:
-${scheduleSummary || '(Chưa có khối thời gian nào)'}`,
-            config: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  headline: { type: Type.STRING },
-                  recommendations: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
+${scheduleSummary || '(Chưa có khối thời gian nào)'}`;
+
+      let responseText: string | undefined;
+      let modelUsed = candidateModels[0];
+      let keySlotUsed = 1;
+      let lastErr: unknown = null;
+
+      for (let keyIdx = 0; keyIdx < apiKeys.length && !responseText; keyIdx += 1) {
+        const ai = new GoogleGenAI({
+          apiKey: apiKeys[keyIdx],
+          httpOptions: { timeout: 12000, headers: { 'User-Agent': 'aistudio-build' } },
+        });
+        for (const model of candidateModels) {
+          try {
+            const response = await ai.models.generateContent({
+              model,
+              contents: prompt,
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    headline: { type: Type.STRING },
+                    recommendations: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    energyRiskLevel: { type: Type.STRING },
                   },
-                  energyRiskLevel: { type: Type.STRING },
+                  required: ['headline', 'recommendations', 'energyRiskLevel'],
                 },
-                required: ['headline', 'recommendations', 'energyRiskLevel'],
               },
-            },
-          });
-          if (response.text) {
-            responseText = response.text;
-            modelUsed = model;
-            break;
+            });
+            if (response.text) {
+              responseText = response.text;
+              modelUsed = model;
+              keySlotUsed = keyIdx + 1;
+              break;
+            }
+          } catch (err) {
+            lastErr = err;
           }
-        } catch (err) {
-          lastErr = err;
         }
       }
 
@@ -1386,7 +1400,7 @@ ${scheduleSummary || '(Chưa có khối thời gian nào)'}`,
       }
 
       const parsed = JSON.parse(responseText) as Record<string, unknown>;
-      res.json({ ...parsed, modelUsed });
+      res.json({ ...parsed, modelUsed, keySlotUsed });
     } catch (err) {
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Lỗi kết nối Gemini API trên máy chủ.',
@@ -1405,7 +1419,10 @@ ${scheduleSummary || '(Chưa có khối thời gian nào)'}`,
       cardOnlineRoomsCount: cardRooms.listPublicRooms().length,
       activeWsClients: socketToClient.size + cardSocketToMeta.size,
       usersCount: listAllUserWorkspaces().length,
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      aiConfigured: collectGeminiApiKeys(
+        process.env.GEMINI_API_KEY,
+        process.env.GEMINI_API_KEY_BACKUP
+      ).length > 0,
     });
   });
 
