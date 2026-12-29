@@ -59,7 +59,7 @@ import {
   renderChessBoardCanvas,
 } from '../utils/chessCanvasRenderer.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
-import { formatClockMs } from '../utils/onlineBoardProtocol.ts';
+import { formatClockMs, type OnlineBoardGameType } from '../utils/onlineBoardProtocol.ts';
 import {
   markResumableAutoResume,
   readResumableOnlineMatch,
@@ -83,7 +83,7 @@ interface ChessGameSectionProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   initialOnlineRoomCode?: string | null;
-  onSwitchGameWithRoom?: (targetGame: 'chess' | 'xiangqi', roomCode: string) => void;
+  onSwitchGameWithRoom?: (targetGame: OnlineBoardGameType, roomCode: string) => void;
 }
 
 interface SnapshotHistoryItem {
@@ -180,7 +180,7 @@ function StauntonMiniIcon({ type, side, className = 'w-5 h-5' }: { type: 'K' | '
 }
 
 function playChessSound(
-  type: 'move' | 'capture' | 'castle' | 'check' | 'win' | 'lose',
+  type: 'move' | 'capture' | 'castle' | 'check' | 'win' | 'lose' | 'tick',
   enabled: boolean,
   audioCtxRef: { current: AudioContext | null }
 ) {
@@ -240,6 +240,8 @@ function playChessSound(
     } else if (type === 'lose') {
       playTone(392, 349.23, 0.18, 0.14, 'triangle', 0);
       playTone(293.66, 220, 0.28, 0.15, 'triangle', 0.15);
+    } else if (type === 'tick') {
+      playTone(880, 620, 0.04, 0.09, 'sine');
     }
   } catch {
     // Ignore audio blocks
@@ -298,6 +300,13 @@ export function ChessGameSection({
   });
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [confirmMobileResign, setConfirmMobileResign] = useState(false);
+
+  useEffect(() => {
+    if (!confirmMobileResign) return;
+    const t = window.setTimeout(() => setConfirmMobileResign(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmMobileResign]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -352,6 +361,24 @@ export function ChessGameSection({
   const fxSeqRef = useRef<number>(1);
   const rafRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
+  const animTimeRef = useRef<number>(0);
+  const inCheckActiveRef = useRef<boolean>(false);
+  const pendingMoveRef = useRef<{ from: BoardCoord; to: BoardCoord } | null>(null);
+  const lastOnlineDragMoveRef = useRef<{ from: BoardCoord; to: BoardCoord } | null>(null);
+  const lastTickSecRef = useRef<number>(-1);
+  const pendingFxQueueRef = useRef<
+    Array<{
+      coord: BoardCoord;
+      kind: BoardFxEventKind;
+      spanMult: number;
+      alpha: number;
+      playbackRate: number;
+    }>
+  >([]);
+  const scheduleAnimationLoopRef = useRef<() => void>(() => {});
+  const spawnBoardPixelFxRef = useRef<
+    (coord: BoardCoord, kind: BoardFxEventKind, spanMult?: number, alpha?: number, playbackRate?: number) => void
+  >(() => {});
 
   const ensurePixelFxEngine = useCallback(() => {
     if (pixelFxEngineRef.current || fxModeRef.current === 'off') return;
@@ -361,6 +388,19 @@ export function ChessGameSection({
           pixelFxEngineRef.current = new mod.PixelFxCanvasEngine({ maxConcurrent: 10 });
         }
         getPixelFxMetaRef.current = mod.getPixelFxMeta;
+        if (pendingFxQueueRef.current.length > 0 && fxModeRef.current !== 'off') {
+          const queued = pendingFxQueueRef.current.splice(0);
+          for (const item of queued) {
+            spawnBoardPixelFxRef.current(
+              item.coord,
+              item.kind,
+              item.spanMult,
+              item.alpha,
+              item.playbackRate
+            );
+          }
+          scheduleAnimationLoopRef.current();
+        }
       })
       .catch(() => {
         // Ignore transient chunk load failures for optional decorative FX
@@ -414,14 +454,21 @@ export function ChessGameSection({
     activeGameResult.status === 'ongoing' &&
     pendingPromotion === null &&
     (isOnlineMode
-      ? isOnlinePlayer && sideToMove === onlineSeat
+      ? isOnlinePlayer && sideToMove === onlineSeat && !online.pendingMove
       : gameMode === 'pvp' || (sideToMove === playerSide && !isAiThinking));
+
+  pendingMoveRef.current = isOnlineMode && online.pendingMove ? online.pendingMove : null;
 
   const inCheckSide: ChessSide | null = useMemo(() => {
     if (isSideInCheck(board, 'white')) return 'white';
     if (isSideInCheck(board, 'black')) return 'black';
     return null;
   }, [board]);
+
+  inCheckActiveRef.current =
+    inCheckSide !== null &&
+    effectiveGameState === 'playing' &&
+    !(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const capturedStats = useMemo(() => {
     const whiteCaptured: ChessPiece[] = [];
@@ -562,11 +609,13 @@ export function ChessGameSection({
       const mode = fxModeRef.current;
       const engine = pixelFxEngineRef.current;
       if (mode === 'off') return;
-      if (!engine) {
-        ensurePixelFxEngine();
+      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
       }
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!engine) {
+        if (pendingFxQueueRef.current.length >= 6) pendingFxQueueRef.current.shift();
+        pendingFxQueueRef.current.push({ coord, kind, spanMult, alpha, playbackRate });
+        ensurePixelFxEngine();
         return;
       }
       fxSeqRef.current += 1;
@@ -590,6 +639,7 @@ export function ChessGameSection({
     },
     [boardToCanvasPoint, ensurePixelFxEngine]
   );
+  spawnBoardPixelFxRef.current = spawnBoardPixelFx;
 
   const spawnChessMoveEffects = useCallback(
     (move: ChessMove, boardAfter: ChessPosition['board'], sideAfter: ChessSide, resultStatus: ChessGameResult) => {
@@ -647,6 +697,8 @@ export function ChessGameSection({
       dragState: dragStateRef.current,
       particles: particlesRef.current,
       shockwaves: shockwavesRef.current,
+      pendingMove: pendingMoveRef.current,
+      animTime: animTimeRef.current,
       pixelFxEngine: pixelFxEngineRef.current,
     });
   }, [
@@ -672,6 +724,7 @@ export function ChessGameSection({
       const rawDt = (now - lastFrameTimeRef.current) / 1000;
       lastFrameTimeRef.current = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      animTimeRef.current += dt;
 
       let keepRunning = false;
 
@@ -723,6 +776,13 @@ export function ChessGameSection({
         keepRunning = true;
       }
 
+      if (
+        (inCheckActiveRef.current || pendingMoveRef.current !== null) &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
+        keepRunning = true;
+      }
+
       renderCanvasRef.current();
 
       if (keepRunning) {
@@ -734,6 +794,33 @@ export function ChessGameSection({
 
     rafRef.current = requestAnimationFrame(tick);
   }, []);
+  scheduleAnimationLoopRef.current = scheduleAnimationLoop;
+
+  // Keep check pulse & pending-move outline smoothly animated
+  useEffect(() => {
+    if ((inCheckSide !== null || online.pendingMove !== null) && effectiveGameState === 'playing') {
+      scheduleAnimationLoop();
+    }
+  }, [effectiveGameState, inCheckSide, online.pendingMove, scheduleAnimationLoop]);
+
+  // Low-time (<30s) tick warning sound for active online clock
+  useEffect(() => {
+    if (!isOnlineMode || effectiveGameState !== 'playing' || !online.displayClocksMs) {
+      lastTickSecRef.current = -1;
+      return;
+    }
+    const activeMs = online.displayClocksMs[sideToMove] ?? 0;
+    const secsLeft = Math.ceil(activeMs / 1000);
+    if (secsLeft > 0 && secsLeft <= 30) {
+      const shouldTick = secsLeft <= 10 || secsLeft === 20 || secsLeft === 30;
+      if (shouldTick && lastTickSecRef.current !== secsLeft) {
+        lastTickSecRef.current = secsLeft;
+        playChessSound('tick', soundEnabled, audioCtxRef);
+      }
+    } else {
+      lastTickSecRef.current = -1;
+    }
+  }, [effectiveGameState, isOnlineMode, online.displayClocksMs, sideToMove, soundEnabled]);
 
   // ResizeObserver for crisp responsive Canvas scaling
   useEffect(() => {
@@ -927,7 +1014,16 @@ export function ChessGameSection({
       setPendingPromotion(null);
       setHintMove(null);
 
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const recentDrag = lastOnlineDragMoveRef.current;
+      const matchesRecentDrag =
+        recentDrag !== null &&
+        recentDrag.from.row === m.from.row &&
+        recentDrag.from.col === m.from.col &&
+        recentDrag.to.row === m.to.row &&
+        recentDrag.to.col === m.to.col;
+      lastOnlineDragMoveRef.current = null;
+
+      if (!matchesRecentDrag && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         slideAnimRef.current = {
           piece: m.piece,
           from: m.from,
@@ -972,6 +1068,12 @@ export function ChessGameSection({
       setSelectedSquare(null);
       setLegalTargets([]);
       setPendingPromotion(null);
+      if (onlineChess.result.winner) {
+        spawnBoardPixelFx({ row: 3, col: 3 }, 'victory', 2.8, 1, 1.2);
+        spawnBoardPixelFx({ row: 4, col: 4 }, 'victory', 2.6, 0.95, 1.15);
+      } else {
+        spawnBoardPixelFx({ row: 3, col: 3 }, 'draw', 2.4, 0.92, 1.2);
+      }
       const soundType = onlineChess.result.winner
         ? isOnlinePlayer
           ? onlineChess.result.winner === onlineSeat
@@ -980,6 +1082,7 @@ export function ChessGameSection({
           : 'win'
         : 'check';
       playChessSound(soundType, soundEnabled, audioCtxRef);
+      scheduleAnimationLoop();
     }
 
     prevOnlineSyncRef.current = {
@@ -1257,6 +1360,7 @@ export function ChessGameSection({
         setSelectedSquare(null);
         setLegalTargets([]);
         setHintMove(null);
+        lastOnlineDragMoveRef.current = animateSlide ? null : { from, to };
         online.submitMove(from, to);
         return;
       }
@@ -1436,6 +1540,10 @@ export function ChessGameSection({
       ? 'Hai kỳ thủ đã đồng ý thỏa thuận hòa.'
       : activeGameResult.reason === 'timeout'
       ? `${activeGameResult.winner === 'white' ? 'Quân Đen' : 'Quân Trắng'} đã hết thời gian suy nghĩ.`
+      : activeGameResult.reason === 'abandon'
+      ? activeGameResult.winner === null
+        ? 'Ván đấu xử hòa do đối thủ mất kết nối quá 60 giây.'
+        : 'Đối thủ mất kết nối quá 60 giây — xử thắng theo luật phòng.'
       : activeGameResult.reason === 'stalemate'
       ? 'Bên đến lượt không còn nước đi hợp lệ nhưng không bị chiếu (Hòa Pat).'
       : activeGameResult.reason === 'threefold_repetition'
@@ -1599,7 +1707,9 @@ export function ChessGameSection({
                   {getPlayerLabel(topSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
-                  {gameMode === 'ai' && isAiThinking && sideToMove === topSide
+                  {isOnlineMode && onlineSnap && onlineSnap.players[topSide] && !onlineSnap.players[topSide]!.connected && !onlineSnap.players[topSide]!.left
+                    ? 'Đang mất kết nối — chờ quay lại...'
+                    : gameMode === 'ai' && isAiThinking && sideToMove === topSide
                     ? `Đang tính nước đi (${activeLevelInfo.badge})...`
                     : sideToMove === topSide && effectiveGameState === 'playing'
                     ? 'Đang đến lượt đi'
@@ -1611,6 +1721,15 @@ export function ChessGameSection({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {isOnlineMode &&
+                onlineSnap &&
+                onlineSnap.players[topSide] &&
+                !onlineSnap.players[topSide]!.connected &&
+                !onlineSnap.players[topSide]!.left && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold">
+                    Mất kết nối
+                  </span>
+                )}
               {inCheckSide === topSide && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
@@ -1620,7 +1739,9 @@ export function ChessGameSection({
               <span
                 className={`font-mono text-xs sm:text-sm font-semibold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                   isOnlineMode && online.displayClocksMs && sideToMove === topSide && effectiveGameState === 'playing'
-                    ? 'bg-emerald-600 text-white'
+                    ? (online.displayClocksMs[topSide] ?? 0) <= 30_000
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-emerald-600 text-white'
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                 }`}
               >
@@ -1893,10 +2014,10 @@ export function ChessGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Chọn quân phong cấp"
-                className="absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
+                className="ux-modal-backdrop absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.82)' }}
               >
-                <div className="w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-amber-500/50 p-4 sm:p-5 mobile-ls:p-3 text-center space-y-2.5 sm:space-y-3 mobile-ls:space-y-2 text-white shadow-2xl">
+                <div className="ux-modal-pop w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-amber-500/50 p-4 sm:p-5 mobile-ls:p-3 text-center space-y-2.5 sm:space-y-3 mobile-ls:space-y-2 text-white shadow-2xl">
                   <p className="text-xs font-mono uppercase tracking-widest text-amber-400">
                     Phong Cấp Tốt
                   </p>
@@ -1952,10 +2073,10 @@ export function ChessGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Trò chơi đang tạm dừng"
-                className="absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
+                className="ux-modal-backdrop absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.82)' }}
               >
-                <div className="w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-slate-700 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                <div className="ux-modal-pop w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-slate-700 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
                   <p className="text-[11px] font-mono uppercase tracking-widest text-amber-400">
                     Tạm Dừng Ván Cờ
                   </p>
@@ -2010,10 +2131,10 @@ export function ChessGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Kết quả ván Cờ Vua"
-                className="absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
+                className="ux-modal-backdrop absolute inset-0 flex flex-col items-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.85)' }}
               >
-                <div className="w-full max-w-sm my-auto rounded-2xl bg-[#111827] border border-amber-500/40 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                <div className="ux-modal-pop w-full max-w-sm my-auto rounded-2xl bg-[#111827] border border-amber-500/40 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
                   <div className="mx-auto w-10 h-10 sm:w-12 sm:h-12 mobile-ls:hidden rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
                     <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
@@ -2111,7 +2232,9 @@ export function ChessGameSection({
                   {getPlayerLabel(bottomSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
-                  {effectiveGameState === 'playing' && sideToMove === bottomSide
+                  {isOnlineMode && online.pendingMove
+                    ? 'Đang gửi nước đi...'
+                    : effectiveGameState === 'playing' && sideToMove === bottomSide
                     ? 'Đến lượt đi'
                     : `Đã ăn ${capturedStats.bottomCaptured.length} quân${
                         capturedStats.bottomDelta !== 0
@@ -2133,7 +2256,9 @@ export function ChessGameSection({
                 <span
                   className={`font-mono text-xs sm:text-sm font-bold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                     sideToMove === bottomSide && effectiveGameState === 'playing'
-                      ? 'bg-emerald-600 text-white'
+                      ? (online.displayClocksMs[bottomSide] ?? 0) <= 30_000
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : 'bg-emerald-600 text-white'
                       : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                   }`}
                 >
@@ -2316,11 +2441,22 @@ export function ChessGameSection({
                       <button
                         type="button"
                         disabled={!isOnlinePlayer || onlineSnap.status !== 'playing'}
-                        onClick={online.resign}
-                        className="min-h-[44px] px-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 disabled:opacity-45 text-xs font-semibold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                        onClick={() => {
+                          if (!confirmMobileResign) {
+                            setConfirmMobileResign(true);
+                            return;
+                          }
+                          setConfirmMobileResign(false);
+                          online.resign();
+                        }}
+                        className={`min-h-[44px] px-2 rounded-xl border disabled:opacity-45 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation transition-colors ${
+                          confirmMobileResign
+                            ? 'border-rose-500 bg-rose-600 text-white font-bold animate-pulse'
+                            : 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                        }`}
                       >
                         <Flag className="w-4 h-4 shrink-0" />
-                        Xin Thua
+                        {confirmMobileResign ? 'Chắc chắn?' : 'Xin Thua'}
                       </button>
                     </>
                   )}
@@ -2509,12 +2645,14 @@ export function ChessGameSection({
                   gameType="chess"
                   connectionStatus={online.connectionStatus}
                   roomSnapshot={onlineSnap}
+                  clockNowMs={online.clockNowMs}
                   errorMessage={online.errorMessage}
                   onClearError={online.clearError}
                   onResign={online.resign}
                   onOfferDraw={online.offerDraw}
                   onRespondDraw={online.respondDraw}
                   onRequestRematch={online.requestRematch}
+                  onClaimDisconnectOutcome={online.claimDisconnectOutcome}
                   onSuspendMatch={online.suspendMatch}
                   onLeaveRoom={online.leaveRoom}
                   onSendChat={online.sendChat}

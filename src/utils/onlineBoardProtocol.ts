@@ -7,6 +7,14 @@ import type {
   ChessSide,
 } from './chessEngine.ts';
 import type {
+  GoBoard,
+  GoBoardSize,
+  GoCoord,
+  GoGameResult,
+  GoMove,
+  GoSide,
+} from './goEngine.ts';
+import type {
   BoardCoord as XiangqiBoardCoord,
   XiangqiBoard,
   XiangqiGameResult,
@@ -15,9 +23,28 @@ import type {
 } from './xiangqiEngine.ts';
 
 export const BOARD_WS_PATH = '/ws/board-games';
+export const DISCONNECT_CLAIM_GRACE_MS = 60_000;
 
-export type OnlineBoardGameType = 'chess' | 'xiangqi';
-export type OnlineBoardSeat = ChessSide | XiangqiSide;
+/**
+ * Computes a deterministic dual-32-bit FNV-1a hex hash so public MQTT relay payloads
+ * never expose raw secret playerTokens.
+ */
+export function hashRelayPublicId(token: string, salt: string): string {
+  const input = `${salt}::${token}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + (i * 31);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return `id-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export type OnlineBoardGameType = 'chess' | 'xiangqi' | 'go';
+export type OnlineBoardSeat = ChessSide | XiangqiSide | GoSide;
 export type OnlineRoomStatus = 'waiting' | 'playing' | 'finished';
 export type OnlineSeatPreference = 'first' | 'second' | 'random';
 export type OnlineTimeControlId = 'untimed' | 'blitz_5' | 'rapid_10' | 'rapid_15';
@@ -65,6 +92,7 @@ export interface OnlineRoomSummary {
   status: OnlineRoomStatus;
   isPublic: boolean;
   timeControl: OnlineTimeControlId;
+  boardSize?: GoBoardSize;
   playerCount: number;
   spectatorCount: number;
   openSeat: OnlineBoardSeat | null;
@@ -79,13 +107,36 @@ export interface OnlineChessRoomStatePayload {
   result: ChessGameResult;
 }
 
+export interface OnlineSeriesScore {
+  firstSeatWins: number;
+  secondSeatWins: number;
+  draws: number;
+  yourWins: number;
+  opponentWins: number;
+}
+
 export interface OnlineXiangqiRoomStatePayload {
   board: XiangqiBoard;
   sideToMove: XiangqiSide;
   moveHistory: XiangqiMove[];
   lastMove: XiangqiMove | null;
   pliesWithoutCapture: number;
+  positionKeys?: string[];
   result: XiangqiGameResult;
+}
+
+export interface OnlineGoRoomStatePayload {
+  boardSize: GoBoardSize;
+  board: GoBoard;
+  sideToMove: GoSide;
+  komi: number;
+  capturesByBlack: number;
+  capturesByWhite: number;
+  consecutivePasses: number;
+  previousPositionKey: string | null;
+  lastMove: GoMove | null;
+  moveHistory: GoMove[];
+  result: GoGameResult;
 }
 
 export interface OnlineRoomSnapshot {
@@ -94,6 +145,7 @@ export interface OnlineRoomSnapshot {
   status: OnlineRoomStatus;
   isPublic: boolean;
   timeControl: OnlineTimeControlId;
+  boardSize?: GoBoardSize;
   yourSeat: OnlineBoardSeat | 'spectator' | null;
   players: Record<string, OnlinePlayerPublic | null>;
   spectatorCount: number;
@@ -103,9 +155,11 @@ export interface OnlineRoomSnapshot {
   clocksMs: Record<string, number> | null;
   turnStartedAt: number | null;
   matchNumber: number;
+  seriesScore: OnlineSeriesScore;
   serverNow: number;
   chess?: OnlineChessRoomStatePayload;
   xiangqi?: OnlineXiangqiRoomStatePayload;
+  go?: OnlineGoRoomStatePayload;
 }
 
 export type OnlineClientMessage =
@@ -125,6 +179,7 @@ export type OnlineClientMessage =
       seatPref?: OnlineSeatPreference;
       isPublic?: boolean;
       timeControl?: OnlineTimeControlId;
+      boardSize?: GoBoardSize;
     }
   | {
       type: 'join_room';
@@ -147,9 +202,13 @@ export type OnlineClientMessage =
   | {
       type: 'make_move';
       roomCode: string;
-      from: ChessBoardCoord | XiangqiBoardCoord;
-      to: ChessBoardCoord | XiangqiBoardCoord;
+      from: ChessBoardCoord | XiangqiBoardCoord | GoCoord;
+      to: ChessBoardCoord | XiangqiBoardCoord | GoCoord;
       promotion?: ChessPromotionType;
+    }
+  | {
+      type: 'pass_turn';
+      roomCode: string;
     }
   | {
       type: 'resign';
@@ -172,6 +231,11 @@ export type OnlineClientMessage =
       type: 'send_chat';
       roomCode: string;
       text: string;
+    }
+  | {
+      type: 'claim_disconnect_win';
+      roomCode: string;
+      outcome: 'win' | 'draw';
     }
   | {
       type: 'ping';
@@ -280,13 +344,24 @@ export function buildOnlineInviteUrl(
   return `${base}/game?play=${gameType}&room=${encodeURIComponent(normalizedCode)}`;
 }
 
+export function getGameLabel(gameType: OnlineBoardGameType): string {
+  if (gameType === 'chess') return 'Cờ Vua';
+  if (gameType === 'go') return 'Cờ Vây';
+  return 'Cờ Tướng';
+}
+
 export function getSeatsForGame(gameType: OnlineBoardGameType): readonly [OnlineBoardSeat, OnlineBoardSeat] {
-  return gameType === 'chess' ? ['white', 'black'] : ['red', 'black'];
+  if (gameType === 'chess') return ['white', 'black'];
+  if (gameType === 'go') return ['black', 'white'];
+  return ['red', 'black'];
 }
 
 export function getSeatLabel(gameType: OnlineBoardGameType, seat: OnlineBoardSeat): string {
   if (gameType === 'chess') {
     return seat === 'white' ? 'Quân Trắng' : 'Quân Đen';
+  }
+  if (gameType === 'go') {
+    return seat === 'black' ? 'Quân Đen' : 'Quân Trắng';
   }
   return seat === 'red' ? 'Quân Đỏ' : 'Quân Đen';
 }

@@ -1,12 +1,16 @@
 import type {
+  BlockRecurrence,
   ChronosDatabase,
   ChronosTask,
   CognitiveLoad,
+  DailyCapacityStats,
   EisenhowerQuadrant,
   EnergyProfile,
   FocusPresetId,
   KanbanColumnId,
+  MonthGridCell,
   OKR,
+  PositionedTimeBlock,
   Project,
   RescheduleChange,
   RescheduleConflict,
@@ -94,7 +98,14 @@ export function formatDayHeader(baseISO: string, dayOffset: number): { weekday: 
   const parts = iso.split('-').map(Number);
   const d = new Date(parts[0], parts[1] - 1, parts[2]);
   return {
-    weekday: dayOffset === 0 ? 'Hôm nay' : dayOffset === 1 ? 'Ngày mai' : WEEKDAY_NAMES_VI[d.getDay()],
+    weekday:
+      dayOffset === 0
+        ? 'Hôm nay'
+        : dayOffset === 1
+        ? 'Ngày mai'
+        : dayOffset === -1
+        ? 'Hôm qua'
+        : WEEKDAY_NAMES_VI[d.getDay()],
     dateStr: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
   };
 }
@@ -180,27 +191,33 @@ function intervalsOverlap(startA: number, durA: number, startB: number, durB: nu
 }
 
 function findNextFreeSlot(
-  occupied: Array<{ startMin: number; durationMin: number }>,
+  occupied: Array<{ startMin: number; durationMin: number; isBufferProtected?: boolean }>,
   earliestStartMin: number,
   durationMin: number,
   workdayEndMin: number,
-  preferredZone?: { startMin: number; endMin: number }
+  preferredZone?: { startMin: number; endMin: number },
+  bufferMinutes = 0
 ): number {
-  const step = 15;
-  const maxScan = Math.max(workdayEndMin + 120, 22 * 60);
+  const step = 5;
+  const maxScan = Math.max(workdayEndMin + 180, 22 * 60 + 30);
+  const buf = Math.max(0, Math.round(bufferMinutes));
+
+  const collidesAt = (t: number): boolean =>
+    occupied.some((occ) => {
+      const gap = occ.isBufferProtected === false ? 0 : buf;
+      return intervalsOverlap(t, durationMin, occ.startMin - gap, occ.durationMin + gap * 2);
+    });
 
   // First try preferred biological energy window if provided
   if (preferredZone) {
     const zoneStart = Math.max(earliestStartMin, preferredZone.startMin);
     for (let t = zoneStart; t + durationMin <= preferredZone.endMin; t += step) {
-      const collides = occupied.some((occ) => intervalsOverlap(t, durationMin, occ.startMin, occ.durationMin));
-      if (!collides) return t;
+      if (!collidesAt(t)) return t;
     }
   }
 
   for (let t = earliestStartMin; t <= maxScan; t += step) {
-    const collides = occupied.some((occ) => intervalsOverlap(t, durationMin, occ.startMin, occ.durationMin));
-    if (!collides) return t;
+    if (!collidesAt(t)) return t;
   }
 
   return earliestStartMin;
@@ -210,6 +227,7 @@ function findNextFreeSlot(
  * Core Constraint-Based Auto-Rescheduler:
  * Keeps Hard-blocks, Meetings, and External Calendar events anchored.
  * Automatically reflows overlapping or displaced Soft-blocks around anchors,
+ * optionally protects lunch window and inserts buffer breathing room,
  * optimizes by energy curve when requested, and flags Hard Deadline collisions.
  */
 export function runAutoReschedule(
@@ -219,10 +237,14 @@ export function runAutoReschedule(
   options?: {
     optimizeEnergy?: boolean;
     pushFromMin?: number;
+    protectLunch?: boolean;
+    bufferMinutes?: number;
   }
 ): RescheduleResult {
   const optimizeEnergy = options?.optimizeEnergy ?? false;
   const pushFromMin = options?.pushFromMin ?? energyProfile.workdayStartMin;
+  const protectLunch = options?.protectLunch ?? false;
+  const bufferMinutes = Math.max(0, Math.round(options?.bufferMinutes ?? 0));
 
   const otherDays = blocks.filter((b) => b.dayOffset !== dayOffset);
   const dayBlocks = blocks
@@ -243,10 +265,22 @@ export function runAutoReschedule(
     return a.startMin - b.startMin;
   });
 
-  const occupied: Array<{ startMin: number; durationMin: number }> = anchored.map((a) => ({
+  const occupied: Array<{ startMin: number; durationMin: number; isBufferProtected?: boolean }> = anchored.map((a) => ({
     startMin: a.startMin,
     durationMin: a.durationMin,
+    isBufferProtected: bufferMinutes > 0,
   }));
+
+  if (protectLunch) {
+    const lunchStart = energyProfile.lunchStartMin ?? 12 * 60;
+    const lunchEnd = energyProfile.lunchEndMin ?? 13 * 60;
+    const lunchDur = Math.max(30, lunchEnd - lunchStart);
+    occupied.push({
+      startMin: lunchStart,
+      durationMin: lunchDur,
+      isBufferProtected: false,
+    });
+  }
 
   const changes: RescheduleChange[] = [];
   const conflicts: RescheduleConflict[] = [];
@@ -259,7 +293,7 @@ export function runAutoReschedule(
         intervalsOverlap(sb.startMin, sb.durationMin, occ.startMin, occ.durationMin)
       );
       if (!collidesWithAnchor) {
-        occupied.push({ startMin: sb.startMin, durationMin: sb.durationMin });
+        occupied.push({ startMin: sb.startMin, durationMin: sb.durationMin, isBufferProtected: bufferMinutes > 0 });
         placedSoft.push(sb);
         continue;
       }
@@ -283,7 +317,8 @@ export function runAutoReschedule(
       earliest,
       sb.durationMin,
       energyProfile.workdayEndMin,
-      preferredZone
+      preferredZone,
+      bufferMinutes
     );
 
     const moved = chosenStart !== sb.startMin;
@@ -323,7 +358,7 @@ export function runAutoReschedule(
     }
 
     const updatedBlock: TimeBlock = { ...sb, startMin: chosenStart };
-    occupied.push({ startMin: chosenStart, durationMin: sb.durationMin });
+    occupied.push({ startMin: chosenStart, durationMin: sb.durationMin, isBufferProtected: bufferMinutes > 0 });
     placedSoft.push(updatedBlock);
   }
 
@@ -696,7 +731,7 @@ export function parseIcsEvents(icsText: string, baseDateISO: string): TimeBlock[
 
     const evDate = new Date(`${startMatch[1]}-${startMatch[2]}-${startMatch[3]}T00:00:00`);
     const dayOffset = Math.round((evDate.getTime() - baseDate.getTime()) / (1000 * 60 * 60 * 24));
-    const clampedDay = dayOffset >= 0 && dayOffset <= 4 ? dayOffset : 0;
+    const clampedDay = Math.max(-365, Math.min(365, dayOffset));
 
     const startMin = Number(startMatch[4]) * 60 + Number(startMatch[5]);
     let durationMin = 45;
@@ -835,5 +870,336 @@ export function moveKanbanTaskInDb(
     ...db,
     tasks: nextTasks,
     blocks: nextBlocks,
+  };
+}
+
+/**
+ * Computes Google Calendar-style side-by-side overlap layout for blocks in a single day.
+ */
+export function computeOverlapLayout(dayBlocks: TimeBlock[]): PositionedTimeBlock[] {
+  if (dayBlocks.length === 0) return [];
+  const sorted = [...dayBlocks].sort((a, b) =>
+    a.startMin !== b.startMin ? a.startMin - b.startMin : b.durationMin - a.durationMin
+  );
+
+  const clusters: TimeBlock[][] = [];
+  let currentCluster: TimeBlock[] = [];
+  let clusterEnd = -Infinity;
+
+  for (const blk of sorted) {
+    const end = blk.startMin + Math.max(15, blk.durationMin);
+    if (currentCluster.length === 0 || blk.startMin < clusterEnd) {
+      currentCluster.push(blk);
+      if (end > clusterEnd) clusterEnd = end;
+    } else {
+      clusters.push(currentCluster);
+      currentCluster = [blk];
+      clusterEnd = end;
+    }
+  }
+  if (currentCluster.length > 0) clusters.push(currentCluster);
+
+  const positioned: PositionedTimeBlock[] = [];
+  for (const cluster of clusters) {
+    const columnEnds: number[] = [];
+    const assigned: Array<{ block: TimeBlock; columnIndex: number }> = [];
+
+    for (const blk of cluster) {
+      const end = blk.startMin + Math.max(15, blk.durationMin);
+      let colIdx = columnEnds.findIndex((colEnd) => colEnd <= blk.startMin);
+      if (colIdx === -1) {
+        colIdx = columnEnds.length;
+        columnEnds.push(end);
+      } else {
+        columnEnds[colIdx] = end;
+      }
+      assigned.push({ block: blk, columnIndex: colIdx });
+    }
+
+    const totalColumns = Math.max(1, columnEnds.length);
+    for (const item of assigned) {
+      positioned.push({
+        block: item.block,
+        columnIndex: item.columnIndex,
+        totalColumns,
+      });
+    }
+  }
+
+  return positioned;
+}
+
+/**
+ * Computes daily capacity & breakdown stats for a day header load bar.
+ */
+export function computeDailyCapacity(
+  dayBlocks: TimeBlock[],
+  energyProfile: EnergyProfile
+): DailyCapacityStats {
+  let deepMinutes = 0;
+  let meetingMinutes = 0;
+  let shallowMinutes = 0;
+
+  for (const b of dayBlocks) {
+    const dur = Math.max(0, b.durationMin);
+    if (b.flexType === 'meeting' || b.flexType === 'external') {
+      meetingMinutes += dur;
+    } else if (b.cognitiveLoad === 'high' || (b.cognitiveLoad === 'medium' && dur >= 45)) {
+      deepMinutes += dur;
+    } else {
+      shallowMinutes += dur;
+    }
+  }
+
+  const totalMinutes = deepMinutes + meetingMinutes + shallowMinutes;
+  const capacityMinutes = Math.max(60, energyProfile.workdayEndMin - energyProfile.workdayStartMin);
+  const loadPct = Math.round((totalMinutes / capacityMinutes) * 100);
+
+  return {
+    totalMinutes,
+    deepMinutes,
+    meetingMinutes,
+    shallowMinutes,
+    capacityMinutes,
+    loadPct,
+    isOverloaded: loadPct > 95,
+  };
+}
+
+/**
+ * Materializes recurring TimeBlock instances sharing a recurrenceSeriesId.
+ */
+export function createRecurringBlockInstances(
+  template: Omit<TimeBlock, 'id'>,
+  baseDateISO: string,
+  horizonDays = 14
+): TimeBlock[] {
+  const recurrence: BlockRecurrence = template.recurrence ?? 'none';
+  const uidBase = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  if (recurrence === 'none') {
+    return [{ ...template, id: uidBase, recurrence: 'none' }];
+  }
+
+  const seriesId = template.recurrenceSeriesId ?? `ser-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const offsets: number[] = [];
+
+  if (recurrence === 'daily') {
+    for (let i = 0; i < Math.max(1, horizonDays); i++) {
+      offsets.push(template.dayOffset + i);
+    }
+  } else if (recurrence === 'weekdays') {
+    for (let i = 0; i < Math.max(1, horizonDays); i++) {
+      const offset = template.dayOffset + i;
+      const iso = addDaysToISO(baseDateISO, offset);
+      const parts = iso.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const dow = d.getDay();
+      if (dow >= 1 && dow <= 5) {
+        offsets.push(offset);
+      }
+    }
+    if (offsets.length === 0) offsets.push(template.dayOffset);
+  } else if (recurrence === 'weekly') {
+    for (let w = 0; w < 4; w++) {
+      offsets.push(template.dayOffset + w * 7);
+    }
+  }
+
+  return offsets.map((offset, idx) => ({
+    ...template,
+    id: `${uidBase}-${idx}`,
+    dayOffset: offset,
+    recurrence,
+    recurrenceSeriesId: seriesId,
+  }));
+}
+
+/**
+ * One-click Auto-Plan: places all unscheduled tasks by Eisenhower + cognitive priority
+ * across targetDayOffsets while respecting anchors, lunch break, and buffer spacing.
+ */
+export function autoScheduleUnscheduledTasks(
+  blocks: TimeBlock[],
+  tasks: ChronosTask[],
+  targetDayOffsets: number[],
+  energyProfile: EnergyProfile,
+  options?: {
+    onlyMit?: boolean;
+    protectLunch?: boolean;
+    bufferMinutes?: number;
+  }
+): {
+  updatedBlocks: TimeBlock[];
+  scheduledTaskIds: string[];
+  result: RescheduleResult;
+} {
+  const days = targetDayOffsets.length > 0 ? targetDayOffsets : [0];
+  const protectLunch = options?.protectLunch ?? true;
+  const bufferMinutes = Math.max(0, Math.round(options?.bufferMinutes ?? 0));
+  const alreadyScheduled = new Set(blocks.map((b) => b.taskId).filter(Boolean));
+
+  const candidates = tasks
+    .filter((t) => {
+      if (t.status === 'done') return false;
+      if (alreadyScheduled.has(t.id)) return false;
+      if (options?.onlyMit && !t.isMit) return false;
+      return true;
+    })
+    .sort((a, b) => computeTaskPriorityScore(b) - computeTaskPriorityScore(a));
+
+  if (candidates.length === 0) {
+    return {
+      updatedBlocks: blocks,
+      scheduledTaskIds: [],
+      result: {
+        updatedBlocks: blocks,
+        changes: [],
+        conflicts: [],
+        summary: 'Không còn đầu việc nào chưa lên lịch để tự động phân bổ.',
+      },
+    };
+  }
+
+  let workingBlocks = [...blocks];
+  const scheduledTaskIds: string[] = [];
+  const allChanges: RescheduleChange[] = [];
+  const allConflicts: RescheduleConflict[] = [];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const task = candidates[i];
+    const preferredStart =
+      task.cognitiveLoad === 'high'
+        ? energyProfile.peakStartMin
+        : task.cognitiveLoad === 'low'
+        ? energyProfile.troughStartMin
+        : energyProfile.workdayStartMin;
+
+    let chosenRes: RescheduleResult | null = null;
+    let leastLoadedRes: RescheduleResult | null = null;
+    let leastLoadedTotal = Infinity;
+    let chosenBlockId = '';
+    let leastLoadedBlockId = '';
+
+    for (const dayOffset of days) {
+      const candidateId = `blk-auto-${Date.now()}-${i}-${dayOffset}`;
+      const draft: TimeBlock = {
+        id: candidateId,
+        taskId: task.id,
+        title: task.title,
+        dayOffset,
+        startMin: preferredStart,
+        durationMin: Math.max(15, Math.min(240, task.estimatedMinutes)),
+        flexType: 'soft',
+        cognitiveLoad: task.cognitiveLoad,
+        provider: 'chronos',
+        projectId: task.projectId,
+        hardDeadlineMin:
+          task.deadlineDayOffset === dayOffset && task.deadlineTime
+            ? Number(task.deadlineTime.split(':')[0]) * 60 + Number(task.deadlineTime.split(':')[1] || 0)
+            : undefined,
+      };
+
+      const attempt = runAutoReschedule([...workingBlocks, draft], dayOffset, energyProfile, {
+        optimizeEnergy: true,
+        protectLunch,
+        bufferMinutes,
+      });
+
+      const placed = attempt.updatedBlocks.find((b) => b.id === candidateId);
+      const dayTotal = attempt.updatedBlocks
+        .filter((b) => b.dayOffset === dayOffset)
+        .reduce((sum, b) => sum + b.durationMin, 0);
+
+      if (dayTotal < leastLoadedTotal) {
+        leastLoadedTotal = dayTotal;
+        leastLoadedRes = attempt;
+        leastLoadedBlockId = candidateId;
+      }
+
+      if (placed && placed.startMin + placed.durationMin <= energyProfile.shutdownMin) {
+        chosenRes = attempt;
+        chosenBlockId = candidateId;
+        break;
+      }
+    }
+
+    const picked = chosenRes ?? leastLoadedRes;
+    const pickedId = chosenRes ? chosenBlockId : leastLoadedBlockId;
+    if (picked) {
+      workingBlocks = picked.updatedBlocks;
+      scheduledTaskIds.push(task.id);
+      const placed = workingBlocks.find((b) => b.id === pickedId);
+      if (placed) {
+        allChanges.push({
+          blockId: placed.id,
+          title: placed.title,
+          oldStartMin: preferredStart,
+          newStartMin: placed.startMin,
+          reason: `Tự xếp vào ngày +${placed.dayOffset}`,
+        });
+      }
+      for (const c of picked.conflicts) {
+        if (!allConflicts.some((existing) => existing.blockId === c.blockId)) {
+          allConflicts.push(c);
+        }
+      }
+    }
+  }
+
+  return {
+    updatedBlocks: workingBlocks,
+    scheduledTaskIds,
+    result: {
+      updatedBlocks: workingBlocks,
+      changes: allChanges,
+      conflicts: allConflicts,
+      summary: `Đã tự xếp ${scheduledTaskIds.length} đầu việc vào lịch${allConflicts.length > 0 ? ` (${allConflicts.length} cảnh báo vượt giờ Shutdown)` : ' · Đã né giờ trưa & giữ đệm nghỉ'}.`,
+    },
+  };
+}
+
+/**
+ * Builds a 42-cell (6x7 Monday-first) month grid relative to baseDateISO.
+ */
+export function buildMonthGrid(
+  baseDateISO: string,
+  anchorDayOffset: number
+): { year: number; monthIndex: number; monthLabel: string; cells: MonthGridCell[] } {
+  const baseParts = baseDateISO.split('-').map(Number);
+  const baseDate = new Date(baseParts[0], baseParts[1] - 1, baseParts[2]);
+  const anchorDate = new Date(baseDate.getTime());
+  anchorDate.setDate(anchorDate.getDate() + anchorDayOffset);
+
+  const year = anchorDate.getFullYear();
+  const monthIndex = anchorDate.getMonth();
+  const firstOfMonth = new Date(year, monthIndex, 1);
+  // Convert JS Sun=0..Sat=6 to Monday-first Mon=0..Sun=6
+  const leadDays = (firstOfMonth.getDay() + 6) % 7;
+  const gridStart = new Date(year, monthIndex, 1 - leadDays);
+  const todayISO = getTodayISO();
+
+  const cells: MonthGridCell[] = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const dateISO = `${y}-${m}-${day}`;
+    const dayOffset = Math.round((d.getTime() - baseDate.getTime()) / (1000 * 60 * 60 * 24));
+    cells.push({
+      dayOffset,
+      dateISO,
+      dayOfMonth: d.getDate(),
+      inCurrentMonth: d.getMonth() === monthIndex,
+      isToday: dateISO === todayISO,
+    });
+  }
+
+  return {
+    year,
+    monthIndex,
+    monthLabel: `Tháng ${monthIndex + 1} / ${year}`,
+    cells,
   };
 }

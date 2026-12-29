@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { OnlineBoardRoomManager } from './onlineBoardRoomManager.ts';
 import {
   buildOnlineInviteUrl,
+  DISCONNECT_CLAIM_GRACE_MS,
   extractRoomCodeFromInput,
+  hashRelayPublicId,
   normalizeRoomCode,
   sanitizePlayerName,
 } from './onlineBoardProtocol.ts';
@@ -261,5 +263,141 @@ test('keepSeat soft-pause preserves active match across leave & server persisten
   assert.equal(forfeited?.status, 'finished');
   assert.equal(forfeited?.chess?.result.winner, 'black');
   assert.equal(forfeited?.chess?.result.reason, 'resign');
+});
+
+test('Disconnect grace claim (untimed), series scoreboard across rematch, Xiangqi 3-fold draw, and chat rate limit', () => {
+  let clock = 10_000_000;
+  const mgr = new OnlineBoardRoomManager({ now: () => clock, random: () => 0.15 });
+
+  // 1) Untimed Chess match: opponent disconnects -> grace enforced -> claim win after 60s
+  const r1 = mgr.createRoom('tok-a', 'An', {
+    gameType: 'chess',
+    seatPref: 'first',
+    isPublic: true,
+    timeControl: 'untimed',
+  });
+  assert.equal(r1.ok, true);
+  if (!r1.ok) return;
+  assert.equal(mgr.joinRoom('tok-b', r1.roomCode, 'Bình').ok, true);
+
+  // Chat rate limiting: 5 messages allowed, 6th rejected within 8s window
+  for (let i = 1; i <= 5; i++) {
+    assert.equal(mgr.sendChat('tok-a', r1.roomCode, `Tin nhắn ${i}`).ok, true);
+  }
+  const spam = mgr.sendChat('tok-a', r1.roomCode, 'Spam thứ 6');
+  assert.equal(spam.ok, false);
+  if (!spam.ok) assert.equal(spam.code, 'RATE_LIMITED');
+  clock += 8_500;
+  assert.equal(mgr.sendChat('tok-a', r1.roomCode, 'Sau 8s OK').ok, true);
+
+  // Opponent disconnects
+  mgr.markConnected('tok-b', false);
+  clock += 15_000;
+  const tooEarly = mgr.claimDisconnectOutcome('tok-a', r1.roomCode, 'win');
+  assert.equal(tooEarly.ok, false);
+  if (!tooEarly.ok) assert.equal(tooEarly.code, 'DISCONNECT_GRACE_ACTIVE');
+
+  clock += DISCONNECT_CLAIM_GRACE_MS;
+  const claimedWin = mgr.claimDisconnectOutcome('tok-a', r1.roomCode, 'win');
+  assert.equal(claimedWin.ok, true);
+  const snapAfterWin = mgr.getSnapshotForToken(r1.roomCode, 'tok-a');
+  assert.equal(snapAfterWin?.status, 'finished');
+  assert.equal(snapAfterWin?.chess?.result.winner, 'white');
+  assert.equal(snapAfterWin?.chess?.result.reason, 'abandon');
+  assert.equal(snapAfterWin?.seriesScore.yourWins, 1);
+  assert.equal(snapAfterWin?.seriesScore.opponentWins, 0);
+
+  // Reconnect & rematch swaps seats -> series score still follows tok-a & tok-b
+  assert.equal(mgr.joinRoom('tok-b', r1.roomCode, 'Bình').ok, true);
+  assert.equal(mgr.requestRematch('tok-a', r1.roomCode).ok, true);
+  assert.equal(mgr.requestRematch('tok-b', r1.roomCode).ok, true);
+  const rematchSnapA = mgr.getSnapshotForToken(r1.roomCode, 'tok-a');
+  assert.equal(rematchSnapA?.yourSeat, 'black');
+  assert.equal(rematchSnapA?.seriesScore.yourWins, 1);
+  assert.equal(rematchSnapA?.seriesScore.opponentWins, 0);
+  assert.equal(rematchSnapA?.seriesScore.secondSeatWins, 1);
+
+  // Draw by disconnect claim updates draws counter
+  mgr.markConnected('tok-b', false);
+  clock += DISCONNECT_CLAIM_GRACE_MS + 1000;
+  assert.equal(mgr.claimDisconnectOutcome('tok-a', r1.roomCode, 'draw').ok, true);
+  const snapAfterDraw = mgr.getSnapshotForToken(r1.roomCode, 'tok-a');
+  assert.equal(snapAfterDraw?.chess?.result.reason, 'abandon');
+  assert.equal(snapAfterDraw?.chess?.result.status, 'draw');
+  assert.equal(snapAfterDraw?.seriesScore.draws, 1);
+
+  // 2) Xiangqi threefold repetition draw detection
+  const rx = mgr.createRoom('x-a', 'Đỏ', {
+    gameType: 'xiangqi',
+    seatPref: 'first',
+    isPublic: false,
+    timeControl: 'untimed',
+  });
+  assert.equal(rx.ok, true);
+  if (!rx.ok) return;
+  assert.equal(mgr.joinRoom('x-b', rx.roomCode, 'Đen').ok, true);
+
+  // Shuffle Red Rook (9,0)->(8,0)->(9,0) and Black Rook (0,0)->(1,0)->(0,0) to repeat start position 3x
+  for (let cycle = 0; cycle < 2; cycle++) {
+    assert.equal(mgr.submitMove('x-a', rx.roomCode, { row: 9, col: 0 }, { row: 8, col: 0 }).ok, true);
+    assert.equal(mgr.submitMove('x-b', rx.roomCode, { row: 0, col: 0 }, { row: 1, col: 0 }).ok, true);
+    assert.equal(mgr.submitMove('x-a', rx.roomCode, { row: 8, col: 0 }, { row: 9, col: 0 }).ok, true);
+    assert.equal(mgr.submitMove('x-b', rx.roomCode, { row: 1, col: 0 }, { row: 0, col: 0 }).ok, true);
+  }
+  const repSnap = mgr.getSnapshotForToken(rx.roomCode, 'x-a');
+  assert.equal(repSnap?.status, 'finished');
+  assert.equal(repSnap?.xiangqi?.result.status, 'draw');
+  assert.equal(repSnap?.xiangqi?.result.reason, 'threefold_repetition');
+});
+
+test('hashRelayPublicId is deterministic, salt-scoped, and does not contain raw secret token', () => {
+  const h1 = hashRelayPublicId('pl-secret-token-123', 'ABC123');
+  const h2 = hashRelayPublicId('pl-secret-token-123', 'ABC123');
+  const hOtherSalt = hashRelayPublicId('pl-secret-token-123', 'XYZ999');
+  assert.equal(h1, h2);
+  assert.notEqual(h1, hOtherSalt);
+  assert.equal(h1.includes('secret'), false);
+});
+
+test('Go online room supports 9x9/13x13/19x19 creation, stone placement, double-pass scoring, and rematch seat swap', () => {
+  const mgr = new OnlineBoardRoomManager({ random: () => 0.25 });
+  const c = mgr.createRoom('g-b', 'Kỳ Thủ Đen', {
+    gameType: 'go',
+    seatPref: 'first',
+    isPublic: true,
+    timeControl: 'rapid_10',
+    boardSize: 13,
+  });
+  assert.equal(c.ok, true);
+  if (!c.ok) return;
+
+  assert.equal(mgr.joinRoom('g-w', c.roomCode, 'Kỳ Thủ Trắng').ok, true);
+  const start = mgr.getSnapshotForToken(c.roomCode, 'g-b');
+  assert.equal(start?.boardSize, 13);
+  assert.equal(start?.yourSeat, 'black');
+  assert.equal(start?.go?.boardSize, 13);
+  assert.equal(start?.go?.sideToMove, 'black');
+
+  // Black places at (3,3), White tries same point -> rejected, White places at (3,4)
+  assert.equal(mgr.submitMove('g-b', c.roomCode, { row: 3, col: 3 }, { row: 3, col: 3 }).ok, true);
+  assert.equal(mgr.submitMove('g-w', c.roomCode, { row: 3, col: 3 }, { row: 3, col: 3 }).ok, false);
+  assert.equal(mgr.submitMove('g-w', c.roomCode, { row: 3, col: 4 }, { row: 3, col: 4 }).ok, true);
+
+  // Two consecutive passes finish the match with Chinese area scoring
+  assert.equal(mgr.passTurn('g-b', c.roomCode).ok, true);
+  assert.equal(mgr.passTurn('g-w', c.roomCode).ok, true);
+  const finished = mgr.getSnapshotForToken(c.roomCode, 'g-b');
+  assert.equal(finished?.status, 'finished');
+  assert.equal(finished?.go?.result.reason, 'score');
+  assert.ok(finished?.go?.result.score);
+
+  // Rematch swaps seats and resets board size to 13x13
+  assert.equal(mgr.requestRematch('g-b', c.roomCode).ok, true);
+  assert.equal(mgr.requestRematch('g-w', c.roomCode).ok, true);
+  const rematched = mgr.getSnapshotForToken(c.roomCode, 'g-b');
+  assert.equal(rematched?.status, 'playing');
+  assert.equal(rematched?.yourSeat, 'white');
+  assert.equal(rematched?.go?.boardSize, 13);
+  assert.equal(rematched?.go?.moveHistory.length, 0);
 });
 

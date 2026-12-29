@@ -3,6 +3,8 @@ import {
   Cat,
   ChevronDown,
   ChevronUp,
+  CircleDot,
+  Club,
   Code2,
   Cpu,
   Crown,
@@ -15,13 +17,19 @@ import {
   Maximize2,
   Minimize2,
   Network,
+  Spade,
   Sparkles,
   Sprout,
   Zap,
 } from 'lucide-react';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts';
-import { extractRoomCodeFromInput, type OnlineBoardGameType } from '../utils/onlineBoardProtocol.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
+import {
+  extractRoomCodeFromInput,
+  getGameLabel,
+  type OnlineBoardGameType,
+} from '../utils/onlineBoardProtocol.ts';
 import {
   markResumableAutoResume,
   readLatestResumableOnlineMatch,
@@ -56,6 +64,9 @@ const XiangqiGameSection = lazyWithRetry(() =>
 const ChessGameSection = lazyWithRetry(() =>
   import('./ChessGameSection.tsx').then((m) => ({ default: m.ChessGameSection }))
 );
+const GoGameSection = lazyWithRetry(() => import('./GoGameSection.tsx'));
+const TienLenGameSection = lazyWithRetry(() => import('./TienLenGameSection.tsx'));
+const PhomGameSection = lazyWithRetry(() => import('./PhomGameSection.tsx'));
 const ThanhMinhGameSection = lazyWithRetry(() =>
   import('./ThanhMinhGameSection.tsx').then((m) => ({
     default: m.ThanhMinhGameSection,
@@ -71,6 +82,9 @@ type GameId =
   | 'cloud_valley'
   | 'xiangqi'
   | 'chess'
+  | 'go'
+  | 'tien_len'
+  | 'phom'
   | 'anomaly'
   | 'thanh_minh'
   | 'asmr_organizer'
@@ -80,7 +94,7 @@ type GameId =
   | 'traffic_router'
   | 'fe_academy';
 
-export type GameHubCategoryId = 'all' | 'strategy' | 'casual' | 'tech' | 'arcade';
+export type GameHubCategoryId = 'all' | 'strategy' | 'cards' | 'casual' | 'tech' | 'arcade';
 
 interface GameHubCategoryMeta {
   id: Exclude<GameHubCategoryId, 'all'>;
@@ -95,6 +109,12 @@ export const GAME_CATEGORIES: readonly GameHubCategoryMeta[] = [
     label: 'Chiến Thuật & Đấu Trường',
     shortLabel: 'Chiến Thuật',
     accentClass: 'text-rose-600 dark:text-rose-400',
+  },
+  {
+    id: 'cards',
+    label: 'Bài Dân Gian Online',
+    shortLabel: 'Bài Dân Gian',
+    accentClass: 'text-emerald-600 dark:text-emerald-400',
   },
   {
     id: 'casual',
@@ -157,6 +177,36 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     badge: 'Online · 10 Cấp AI',
     playable: true,
     gameKey: 'chess',
+  },
+  {
+    id: 'go',
+    category: 'strategy',
+    title: 'Cờ Vây Online & AI',
+    shortTitle: 'Cờ Vây',
+    subtitle: '9×9 / 13×13 / 19×19 · Luật Ko, Khí, Tính Đất & Komi 6.5 · Đấu Online & AI',
+    badge: '9×9–19×19 · Online',
+    playable: true,
+    gameKey: 'go',
+  },
+  {
+    id: 'tien-len',
+    category: 'cards',
+    title: 'Tiến Lên Nam & Bắc',
+    shortTitle: 'Tiến Lên',
+    subtitle: 'Đủ 2 luật Miền Nam (TLMN) & Miền Bắc (TLMB) · Đấu Bot AI & Phòng Online 2–4P',
+    badge: '2 Luật · Online',
+    playable: true,
+    gameKey: 'tien_len',
+  },
+  {
+    id: 'phom',
+    category: 'cards',
+    title: 'Phỏm (Tá Lả) Online',
+    shortTitle: 'Phỏm',
+    subtitle: '4 Vòng chuẩn luật · Ăn bài, Hạ phỏm, Gửi bài, Ù/Móm · Phòng Online 2–4P ẩn bài',
+    badge: '2–4P · Online',
+    playable: true,
+    gameKey: 'phom',
   },
   {
     id: 'prism-td',
@@ -304,6 +354,36 @@ function renderGameIcon(gameKey: GameId | undefined, isSelected: boolean) {
       />
     );
   }
+  if (gameKey === 'go') {
+    return (
+      <CircleDot
+        className={`w-3.5 h-3.5 shrink-0 ${
+          isSelected ? 'text-sky-300' : 'text-slate-700 dark:text-slate-300'
+        }`}
+        aria-hidden="true"
+      />
+    );
+  }
+  if (gameKey === 'tien_len') {
+    return (
+      <Spade
+        className={`w-3.5 h-3.5 shrink-0 ${
+          isSelected ? 'text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'
+        }`}
+        aria-hidden="true"
+      />
+    );
+  }
+  if (gameKey === 'phom') {
+    return (
+      <Club
+        className={`w-3.5 h-3.5 shrink-0 ${
+          isSelected ? 'text-amber-200' : 'text-rose-600 dark:text-rose-400'
+        }`}
+        aria-hidden="true"
+      />
+    );
+  }
   if (gameKey === 'thanh_minh') {
     return (
       <Ghost
@@ -400,6 +480,33 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
         return 'chess';
       }
       if (
+        playParam === 'go' ||
+        playParam === 'covay' ||
+        playParam === 'co-vay' ||
+        playParam === 'co_vay' ||
+        playParam === 'baduk' ||
+        playParam === 'weiqi'
+      ) {
+        return 'go';
+      }
+      if (
+        playParam === 'tienlen' ||
+        playParam === 'tien-len' ||
+        playParam === 'tien_len' ||
+        playParam === 'tlmn' ||
+        playParam === 'tlmb'
+      ) {
+        return 'tien_len';
+      }
+      if (
+        playParam === 'phom' ||
+        playParam === 'tala' ||
+        playParam === 'ta-la' ||
+        playParam === 'ta_la'
+      ) {
+        return 'phom';
+      }
+      if (
         playParam === 'xiangqi' ||
         playParam === 'cotuong' ||
         playParam === 'co-tuong' ||
@@ -454,6 +561,12 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
     return 'xiangqi';
   });
 
+  const [initialTienLenVariant] = useState<'nam' | 'bac'>(() => {
+    if (typeof window === 'undefined') return 'nam';
+    const playParam = (new URLSearchParams(window.location.search).get('play') ?? '').toLowerCase();
+    return playParam === 'tlmb' ? 'bac' : 'nam';
+  });
+
   const [initialOnlineRoom, setInitialOnlineRoom] = useState<{ game: GameId; roomCode: string } | null>(() => {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
@@ -462,6 +575,15 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
     const playParam = (params.get('play') ?? '').toLowerCase();
     if (playParam === 'chess' || playParam === 'covua' || playParam === 'co-vua' || playParam === 'co_vua') {
       return { game: 'chess', roomCode: cleanCode };
+    }
+    if (playParam === 'go' || playParam === 'covay' || playParam === 'co-vay' || playParam === 'co_vay' || playParam === 'baduk' || playParam === 'weiqi') {
+      return { game: 'go', roomCode: cleanCode };
+    }
+    if (playParam === 'tienlen' || playParam === 'tien-len' || playParam === 'tien_len' || playParam === 'tlmn' || playParam === 'tlmb') {
+      return { game: 'tien_len', roomCode: cleanCode };
+    }
+    if (playParam === 'phom' || playParam === 'tala' || playParam === 'ta-la' || playParam === 'ta_la') {
+      return { game: 'phom', roomCode: cleanCode };
     }
     return { game: 'xiangqi', roomCode: cleanCode };
   });
@@ -488,6 +610,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<GameHubCategoryId>('all');
   const [hubExpanded, setHubExpanded] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const liquidPointer = useLiquidPointer();
   const gameViewportRef = useRef<HTMLDivElement | null>(null);
 
   const visibleCategories =
@@ -593,7 +716,8 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
       <div
         role="region"
         aria-label="Kho Trò Chơi 2D Theo Danh Mục"
-        className="ux-liquid-glass rounded-xl px-2.5 py-2 sm:px-3.5 mobile-ls:px-1.5 mobile-ls:py-0.5 space-y-2 mobile-ls:space-y-1 transition-colors"
+        {...liquidPointer}
+        className="ux-liquid-glass ux-liquid-interactive rounded-xl px-2.5 py-2 sm:px-3.5 mobile-ls:px-1.5 mobile-ls:py-0.5 space-y-2 mobile-ls:space-y-1 transition-colors"
       >
         {/* Ultra-compact Single Row Bar */}
         <div className="flex items-center gap-2 mobile-ls:gap-1 min-w-0">
@@ -816,7 +940,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
         >
           <span className="font-medium text-[var(--ux-ink)]">
             Bạn đang có ván{' '}
-            <strong>{backgroundResumable.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'} Online</strong>{' '}
+            <strong>{getGameLabel(backgroundResumable.gameType)} Online</strong>{' '}
             đánh dở tại phòng <span className="font-mono font-bold">#{backgroundResumable.roomCode}</span>
             {backgroundResumable.opponentName ? ` (vs ${backgroundResumable.opponentName})` : ''}.
           </span>
@@ -909,6 +1033,32 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                     initialOnlineRoom?.game === 'chess' ? initialOnlineRoom.roomCode : null
                   }
                   onSwitchGameWithRoom={handleSwitchGameWithRoom}
+                />
+              )}
+              {activeGame === 'go' && (
+                <GoGameSection
+                  onBackHub={() => setHubExpanded(true)}
+                  initialOnlineRoomCode={
+                    initialOnlineRoom?.game === 'go' ? initialOnlineRoom.roomCode : null
+                  }
+                  onSwitchOnlineGame={handleSwitchGameWithRoom}
+                />
+              )}
+              {activeGame === 'tien_len' && (
+                <TienLenGameSection
+                  onBackHub={() => setHubExpanded(true)}
+                  defaultVariant={initialTienLenVariant}
+                  initialOnlineRoomCode={
+                    initialOnlineRoom?.game === 'tien_len' ? initialOnlineRoom.roomCode : null
+                  }
+                />
+              )}
+              {activeGame === 'phom' && (
+                <PhomGameSection
+                  onBackHub={() => setHubExpanded(true)}
+                  initialOnlineRoomCode={
+                    initialOnlineRoom?.game === 'phom' ? initialOnlineRoom.roomCode : null
+                  }
                 />
               )}
               {activeGame === 'cat_finder' && (

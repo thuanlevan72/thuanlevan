@@ -3,15 +3,21 @@ import test from 'node:test';
 import {
   activateStreakFreeze,
   applyFocusSessionToRpg,
+  autoScheduleUnscheduledTasks,
+  buildMonthGrid,
+  computeDailyCapacity,
   computeDeepVsShallowStats,
   computeEstimationAccuracy,
   computeMemberLoadPct,
+  computeOverlapLayout,
   computeTaskPriorityScore,
+  createRecurringBlockInstances,
   findSmartMeetingSlots,
   getKanbanColumnForTask,
   getTasksForKanbanColumn,
   insertUrgentInterruption,
   moveKanbanTaskInDb,
+  parseIcsEvents,
   parseQuickCaptureInput,
   rollOverUnfinishedBlocksToTomorrow,
   runAutoReschedule,
@@ -173,6 +179,217 @@ test('Kanban board transitions map todo -> in_progress -> done, preserve order, 
   const reordered = moveKanbanTaskInDb(step3, lastId, 'todo', 0);
   const todoAfter = getTasksForKanbanColumn(reordered.tasks, 'todo');
   assert.equal(todoAfter[0].id, lastId);
+});
+
+test('computeOverlapLayout assigns side-by-side columns for overlapping clusters', () => {
+  const mk = (id: string, startMin: number, durationMin: number) => ({
+    id,
+    title: id,
+    dayOffset: 0,
+    startMin,
+    durationMin,
+    flexType: 'soft' as const,
+    cognitiveLoad: 'medium' as const,
+    provider: 'chronos' as const,
+  });
+
+  // Non-overlapping stays 1 column
+  const single = computeOverlapLayout([mk('a', 9 * 60, 60), mk('b', 10 * 60, 60)]);
+  assert.equal(single.every((p) => p.totalColumns === 1 && p.columnIndex === 0), true);
+
+  // 2 overlapping blocks share 2 columns side-by-side
+  const pair = computeOverlapLayout([mk('a', 14 * 60, 60), mk('b', 14 * 60 + 15, 45)]);
+  assert.equal(pair.length, 2);
+  assert.ok(pair.every((p) => p.totalColumns === 2));
+  assert.deepEqual(
+    pair.map((p) => p.columnIndex).sort(),
+    [0, 1]
+  );
+
+  // 3-block overlapping cluster spreads across 3 columns
+  const triple = computeOverlapLayout([
+    mk('a', 14 * 60, 90),
+    mk('b', 14 * 60, 60),
+    mk('c', 14 * 60 + 30, 60),
+  ]);
+  assert.ok(triple.every((p) => p.totalColumns === 3));
+});
+
+test('computeDailyCapacity flags normal vs overloaded schedules accurately', () => {
+  const db = createChronosTestFixture();
+  const normal = computeDailyCapacity(
+    [
+      {
+        id: 'n1',
+        title: 'Deep',
+        dayOffset: 0,
+        startMin: 9 * 60,
+        durationMin: 120,
+        flexType: 'soft',
+        cognitiveLoad: 'high',
+        provider: 'chronos',
+      },
+    ],
+    db.energyProfile
+  );
+  assert.equal(normal.isOverloaded, false);
+  assert.equal(normal.totalMinutes, 120);
+
+  const overloaded = computeDailyCapacity(
+    [
+      {
+        id: 'o1',
+        title: 'Marathon',
+        dayOffset: 0,
+        startMin: 8 * 60,
+        durationMin: 600,
+        flexType: 'hard',
+        cognitiveLoad: 'high',
+        provider: 'chronos',
+      },
+    ],
+    db.energyProfile
+  );
+  assert.equal(overloaded.isOverloaded, true);
+  assert.ok(overloaded.loadPct >= 100);
+});
+
+test('runAutoReschedule protects lunch window and inserts buffer gap when configured', () => {
+  const db = createChronosTestFixture();
+  const profile = {
+    ...db.energyProfile,
+    lunchStartMin: 12 * 60,
+    lunchEndMin: 13 * 60,
+  };
+  const blocks = [
+    {
+      id: 'b1',
+      title: 'Block 1',
+      dayOffset: 0,
+      startMin: 11 * 60 + 30,
+      durationMin: 60,
+      flexType: 'soft' as const,
+      cognitiveLoad: 'medium' as const,
+      provider: 'chronos' as const,
+    },
+    {
+      id: 'b2',
+      title: 'Block 2',
+      dayOffset: 0,
+      startMin: 12 * 60,
+      durationMin: 45,
+      flexType: 'soft' as const,
+      cognitiveLoad: 'medium' as const,
+      provider: 'chronos' as const,
+    },
+  ];
+  const res = runAutoReschedule(blocks, 0, profile, {
+    protectLunch: true,
+    bufferMinutes: 10,
+  });
+  const placed1 = res.updatedBlocks.find((b) => b.id === 'b1')!;
+  const placed2 = res.updatedBlocks.find((b) => b.id === 'b2')!;
+  // Neither block should overlap 12:00-13:00 lunch window
+  for (const b of [placed1, placed2]) {
+    const end = b.startMin + b.durationMin;
+    assert.ok(end <= 12 * 60 || b.startMin >= 13 * 60);
+  }
+  assert.ok(placed2.startMin >= placed1.startMin + placed1.durationMin + 10);
+});
+
+test('autoScheduleUnscheduledTasks schedules open tasks across visible days without overlapping lunch', () => {
+  const db = createChronosTestFixture();
+  const existingBlocks = db.blocks.filter((b) => b.dayOffset === 0 && b.flexType === 'meeting');
+  const openTasks = db.tasks.filter((t) => t.status !== 'done');
+  const plan = autoScheduleUnscheduledTasks(existingBlocks, openTasks, [0, 1], db.energyProfile, {
+    protectLunch: true,
+    bufferMinutes: 5,
+  });
+  assert.ok(plan.scheduledTaskIds.length > 0);
+  for (const blk of plan.updatedBlocks.filter((b) => b.flexType === 'soft')) {
+    const end = blk.startMin + blk.durationMin;
+    assert.ok(end <= 12 * 60 || blk.startMin >= 13 * 60);
+  }
+});
+
+test('createRecurringBlockInstances supports daily, weekdays (no Sat/Sun), and weekly series', () => {
+  const baseDate = '2026-12-28'; // Monday
+  const daily = createRecurringBlockInstances(
+    {
+      title: 'Standup',
+      dayOffset: 0,
+      startMin: 9 * 60,
+      durationMin: 15,
+      flexType: 'meeting',
+      cognitiveLoad: 'low',
+      provider: 'chronos',
+      recurrence: 'daily',
+    },
+    baseDate,
+    5
+  );
+  assert.equal(daily.length, 5);
+  assert.ok(daily[0].recurrenceSeriesId);
+  assert.ok(daily.every((b) => b.recurrenceSeriesId === daily[0].recurrenceSeriesId));
+
+  const weekdays = createRecurringBlockInstances(
+    {
+      title: 'Focus',
+      dayOffset: 0,
+      startMin: 10 * 60,
+      durationMin: 60,
+      flexType: 'soft',
+      cognitiveLoad: 'high',
+      provider: 'chronos',
+      recurrence: 'weekdays',
+    },
+    baseDate,
+    14
+  );
+  assert.equal(weekdays.length, 10);
+
+  const weekly = createRecurringBlockInstances(
+    {
+      title: 'Review',
+      dayOffset: 0,
+      startMin: 14 * 60,
+      durationMin: 30,
+      flexType: 'meeting',
+      cognitiveLoad: 'medium',
+      provider: 'chronos',
+      recurrence: 'weekly',
+    },
+    baseDate
+  );
+  assert.deepEqual(
+    weekly.map((b) => b.dayOffset),
+    [0, 7, 14, 21]
+  );
+});
+
+test('parseIcsEvents preserves true multi-week dayOffset instead of clamping to 0..4', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'SUMMARY:Quarterly Demo',
+    'DTSTART:20270112T100000',
+    'DTEND:20270112T110000',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const events = parseIcsEvents(ics, '2026-12-29');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].dayOffset, 14);
+});
+
+test('buildMonthGrid generates 42 Monday-first cells with valid dayOffset', () => {
+  const grid = buildMonthGrid('2026-12-29', 0);
+  assert.equal(grid.cells.length, 42);
+  assert.equal(grid.monthLabel, 'Tháng 12 / 2026');
+  const anchor = grid.cells.find((c) => c.dateISO === '2026-12-29');
+  assert.ok(anchor);
+  assert.equal(anchor!.dayOffset, 0);
+  assert.equal(anchor!.inCurrentMonth, true);
 });
 
 

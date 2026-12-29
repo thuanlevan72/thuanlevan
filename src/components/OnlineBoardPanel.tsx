@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Send,
   Swords,
+  Trophy,
   Users,
   Wifi,
   WifiOff,
@@ -24,7 +25,9 @@ import type {
 } from '../hooks/useOnlineBoardMatch.ts';
 import {
   buildOnlineInviteUrl,
+  DISCONNECT_CLAIM_GRACE_MS,
   extractRoomCodeFromInput,
+  getGameLabel,
   getSeatLabel,
   getSeatsForGame,
   getTimeControlConfig,
@@ -36,6 +39,7 @@ import {
   OnlineTimeControlId,
   type ResumableOnlineMatch,
 } from '../utils/onlineBoardProtocol.ts';
+import type { GoBoardSize } from '../utils/goEngine.ts';
 
 interface OnlineBoardLobbyOverlayProps {
   gameType: OnlineBoardGameType;
@@ -53,7 +57,9 @@ interface OnlineBoardLobbyOverlayProps {
     seatPref: OnlineSeatPreference;
     isPublic: boolean;
     timeControl: OnlineTimeControlId;
+    boardSize?: GoBoardSize;
   }) => void;
+  defaultBoardSize?: GoBoardSize;
   onJoinRoom: (roomCode: string, options?: { asSpectator?: boolean }) => void;
   onResumeMatch?: (roomCode: string) => void;
   onAbandonResumable?: (roomCode: string) => void;
@@ -77,6 +83,7 @@ export function OnlineBoardLobbyOverlay({
   onClearError,
   onQuickMatch,
   onCreateRoom,
+  defaultBoardSize = 9,
   onJoinRoom,
   onResumeMatch,
   onAbandonResumable,
@@ -89,9 +96,17 @@ export function OnlineBoardLobbyOverlay({
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [seatPref, setSeatPref] = useState<OnlineSeatPreference>('first');
   const [timeControl, setTimeControl] = useState<OnlineTimeControlId>('untimed');
+  const [boardSize, setBoardSize] = useState<GoBoardSize>(defaultBoardSize);
   const [isPublic, setIsPublic] = useState(true);
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
   const [isRefreshingLobby, setIsRefreshingLobby] = useState(false);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+
+  useEffect(() => {
+    if (!confirmAbandon) return;
+    const t = window.setTimeout(() => setConfirmAbandon(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmAbandon]);
 
   const extractedJoinCode = extractRoomCodeFromInput(joinCodeInput);
 
@@ -121,8 +136,9 @@ export function OnlineBoardLobbyOverlay({
     }
   };
 
-  const firstSeatShort = gameType === 'chess' ? 'Trắng' : 'Đỏ';
-  const secondSeatShort = 'Đen';
+  const firstSeatShort = gameType === 'chess' ? 'Trắng' : gameType === 'go' ? 'Đen' : 'Đỏ';
+  const secondSeatShort = gameType === 'go' ? 'Trắng' : 'Đen';
+  const gameTitle = getGameLabel(gameType);
 
   // Waiting Room View inside overlay
   if (roomSnapshot && roomSnapshot.status === 'waiting') {
@@ -141,10 +157,9 @@ export function OnlineBoardLobbyOverlay({
         aria-label="Phòng chờ đối thủ trực tuyến"
         data-testid="online-waiting-room"
         data-room-code={roomSnapshot.roomCode}
-        className="absolute inset-0 flex flex-col items-center justify-center p-3 sm:p-5 text-white overflow-y-auto"
-        style={{ backgroundColor: 'rgba(10, 15, 28, 0.92)' }}
+        className="ux-modal-backdrop absolute inset-0 flex flex-col items-center justify-center p-3 sm:p-5 text-white overflow-y-auto bg-[#060B09]/72 backdrop-blur-md"
       >
-        <div className="w-full max-w-md space-y-3 text-center">
+        <div className="ux-modal-pop ux-liquid-dark rounded-3xl p-4 sm:p-5 w-full max-w-md space-y-3 text-center">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
             Đang chờ đối thủ vào bàn...
@@ -240,18 +255,17 @@ export function OnlineBoardLobbyOverlay({
   return (
     <div
       role="region"
-      aria-label={`Sảnh Chơi Online ${gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}`}
+      aria-label={`Sảnh Chơi Online ${gameTitle}`}
       data-testid="online-lobby-overlay"
-      className="absolute inset-0 flex flex-col items-center p-3 sm:p-4 text-white overflow-y-auto overscroll-contain"
-      style={{ backgroundColor: 'rgba(10, 15, 28, 0.92)' }}
+      className="ux-modal-backdrop absolute inset-0 flex flex-col items-center p-3 sm:p-4 text-white overflow-y-auto overscroll-contain bg-[#060B09]/72 backdrop-blur-md"
     >
-      <div className="w-full max-w-md my-auto space-y-2.5 text-left">
+      <div className="ux-modal-pop ux-liquid-dark rounded-3xl p-4 sm:p-5 w-full max-w-md my-auto space-y-2.5 text-left">
         {/* Header + Server Connection Status */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Globe className="w-4 h-4 text-sky-400 shrink-0" />
             <h3 className="font-display text-xs sm:text-base font-bold leading-tight">
-              Đấu Trường Online · {gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}
+              Đấu Trường Online · {gameTitle}
             </h3>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -327,7 +341,7 @@ export function OnlineBoardLobbyOverlay({
                   }}
                   className="w-full min-h-[34px] px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition-colors"
                 >
-                  Chuyển sang {errorMeta.targetGameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'} &amp; Vào Phòng #{errorMeta.attemptedRoomCode}
+                  Chuyển sang {getGameLabel(errorMeta.targetGameType)} &amp; Vào Phòng #{errorMeta.attemptedRoomCode}
                 </button>
               )}
           </div>
@@ -368,10 +382,21 @@ export function OnlineBoardLobbyOverlay({
               <button
                 type="button"
                 data-testid="online-abandon-resumable-btn"
-                onClick={() => onAbandonResumable?.(resumableMatch.roomCode)}
-                className="min-h-[36px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-200 hover:text-rose-200 border border-slate-700 font-semibold text-[11px] cursor-pointer"
+                onClick={() => {
+                  if (!confirmAbandon) {
+                    setConfirmAbandon(true);
+                    return;
+                  }
+                  setConfirmAbandon(false);
+                  onAbandonResumable?.(resumableMatch.roomCode);
+                }}
+                className={`min-h-[36px] px-2 py-1 rounded-lg border font-semibold text-[11px] cursor-pointer transition-colors ${
+                  confirmAbandon
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white border-rose-400 animate-pulse'
+                    : 'bg-slate-800 hover:bg-rose-900/70 text-slate-200 hover:text-rose-200 border-slate-700'
+                }`}
               >
-                Hủy Ván
+                {confirmAbandon ? 'Chắc chắn?' : 'Hủy Ván'}
               </button>
             </div>
           </div>
@@ -422,6 +447,24 @@ export function OnlineBoardLobbyOverlay({
 
         {/* Quick Match + Create Room Controls */}
         <div className="rounded-xl bg-slate-900/90 border border-slate-700/90 p-2.5 space-y-2">
+          {gameType === 'go' && (
+            <div className="grid grid-cols-3 gap-1.5">
+              {([9, 13, 19] as GoBoardSize[]).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => setBoardSize(sz)}
+                  className={`min-h-[34px] px-1.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                    boardSize === sz
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  Bàn {sz}×{sz}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-1.5">
             {(
               [
@@ -474,7 +517,14 @@ export function OnlineBoardLobbyOverlay({
               type="button"
               data-testid="online-create-room-btn"
               disabled={connectionStatus !== 'connected'}
-              onClick={() => onCreateRoom({ seatPref, isPublic, timeControl })}
+              onClick={() =>
+                onCreateRoom({
+                  seatPref,
+                  isPublic,
+                  timeControl,
+                  ...(gameType === 'go' ? { boardSize } : {}),
+                })
+              }
               className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
               <Swords className="w-4 h-4 shrink-0" />
@@ -573,6 +623,7 @@ export function OnlineBoardLobbyOverlay({
                       <span className="font-semibold text-white truncate">{room.hostName}</span>
                     </div>
                     <p className="text-[10px] text-slate-400">
+                      {room.boardSize ? `${room.boardSize}×${room.boardSize} · ` : ''}
                       {getTimeControlConfig(room.timeControl).shortLabel} · {room.playerCount}/2 người
                     </p>
                   </div>
@@ -608,12 +659,14 @@ interface OnlineMatchSidebarPanelProps {
   gameType: OnlineBoardGameType;
   connectionStatus: OnlineConnectionStatus;
   roomSnapshot: OnlineRoomSnapshot;
+  clockNowMs?: number;
   errorMessage: string | null;
   onClearError: () => void;
   onResign: () => void;
   onOfferDraw: () => void;
   onRespondDraw: (accept: boolean) => void;
   onRequestRematch: () => void;
+  onClaimDisconnectOutcome?: (outcome: 'win' | 'draw') => void;
   onSuspendMatch?: () => void;
   onLeaveRoom: () => void;
   onSendChat: (text: string) => void;
@@ -625,18 +678,24 @@ export function OnlineMatchSidebarPanel({
   gameType,
   connectionStatus,
   roomSnapshot,
+  clockNowMs,
   errorMessage,
   onClearError,
   onResign,
   onOfferDraw,
   onRespondDraw,
   onRequestRematch,
+  onClaimDisconnectOutcome,
   onSuspendMatch,
   onLeaveRoom,
   onSendChat,
 }: OnlineMatchSidebarPanelProps) {
   const [chatInput, setChatInput] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [chatFocused, setChatFocused] = useState(false);
+  const [lastReadChatCount, setLastReadChatCount] = useState(roomSnapshot.chat.length);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
 
   const isPlayer =
     roomSnapshot.yourSeat !== null && roomSnapshot.yourSeat !== 'spectator';
@@ -659,6 +718,68 @@ export function OnlineMatchSidebarPanel({
   const p1 = roomSnapshot.players[firstSeat];
   const p2 = roomSnapshot.players[secondSeat];
   const opponentLeft = Boolean(p1?.left || p2?.left);
+  const oppSeat = isPlayer ? (roomSnapshot.yourSeat === firstSeat ? secondSeat : firstSeat) : null;
+  const oppPlayer = oppSeat ? roomSnapshot.players[oppSeat] : null;
+  const isOpponentDisconnected =
+    isPlaying &&
+    isPlayer &&
+    Boolean(oppPlayer && !oppPlayer.connected && !oppPlayer.left && oppPlayer.disconnectedAt !== null);
+  const effectiveNowMs = clockNowMs ?? roomSnapshot.serverNow;
+  const oppDisconnectedElapsedMs =
+    isOpponentDisconnected && oppPlayer?.disconnectedAt
+      ? Math.max(0, effectiveNowMs - oppPlayer.disconnectedAt)
+      : 0;
+  const oppDisconnectRemainSec = Math.max(
+    0,
+    Math.ceil((DISCONNECT_CLAIM_GRACE_MS - oppDisconnectedElapsedMs) / 1000)
+  );
+  const canClaimDisconnect = isOpponentDisconnected && oppDisconnectedElapsedMs >= DISCONNECT_CLAIM_GRACE_MS;
+
+  const seriesScore = roomSnapshot.seriesScore ?? {
+    firstSeatWins: 0,
+    secondSeatWins: 0,
+    draws: 0,
+    yourWins: 0,
+    opponentWins: 0,
+  };
+  const showSeriesScore =
+    roomSnapshot.matchNumber > 1 ||
+    seriesScore.firstSeatWins + seriesScore.secondSeatWins + seriesScore.draws > 0;
+  const unreadChatCount = (() => {
+    const newer = roomSnapshot.chat.slice(lastReadChatCount);
+    return newer.filter((m) => m.senderSeat !== roomSnapshot.yourSeat).length;
+  })();
+
+  // Never show an unread badge for messages sent by ourselves
+  useEffect(() => {
+    const lastMsg = roomSnapshot.chat[roomSnapshot.chat.length - 1];
+    if (lastMsg && lastMsg.senderSeat === roomSnapshot.yourSeat && lastReadChatCount < roomSnapshot.chat.length) {
+      setLastReadChatCount(roomSnapshot.chat.length);
+    }
+  }, [lastReadChatCount, roomSnapshot.chat, roomSnapshot.yourSeat]);
+
+  useEffect(() => {
+    if (!confirmResign) return;
+    const t = window.setTimeout(() => setConfirmResign(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmResign]);
+
+  useEffect(() => {
+    if (!isPlaying && confirmResign) {
+      setConfirmResign(false);
+    }
+  }, [confirmResign, isPlaying]);
+
+  // Auto-scroll chat list to newest message & track unread count
+  useEffect(() => {
+    const el = chatListRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+    if (chatFocused) {
+      setLastReadChatCount(roomSnapshot.chat.length);
+    }
+  }, [chatFocused, roomSnapshot.chat.length]);
 
   useEffect(() => {
     if (!copiedLink) return;
@@ -731,6 +852,60 @@ export function OnlineMatchSidebarPanel({
         </div>
       )}
 
+      {/* Series Scoreboard Strip */}
+      {showSeriesScore && (
+        <div
+          data-testid="online-series-scoreboard"
+          className="flex items-center justify-between gap-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200"
+        >
+          <span className="inline-flex items-center gap-1">
+            <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            Tỉ số phiên
+          </span>
+          <span className="font-mono tabular-nums">
+            {isPlayer
+              ? `Bạn ${seriesScore.yourWins} – ${seriesScore.opponentWins} Đối thủ${seriesScore.draws > 0 ? ` · ${seriesScore.draws} Hòa` : ''}`
+              : `${seriesScore.firstSeatWins} – ${seriesScore.secondSeatWins}${seriesScore.draws > 0 ? ` · ${seriesScore.draws} Hòa` : ''}`}
+          </span>
+        </div>
+      )}
+
+      {/* Opponent Disconnected Banner + Claim Win / Draw after 60s */}
+      {isOpponentDisconnected && (
+        <div
+          role="status"
+          data-testid="online-opponent-disconnect-banner"
+          className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 p-2.5 space-y-2 text-xs"
+        >
+          <p className="font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+            <WifiOff className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            {canClaimDisconnect
+              ? 'Đối thủ mất kết nối quá 60s — bạn có thể xử kết quả:'
+              : `Đối thủ mất kết nối — có thể xử thắng sau ${oppDisconnectRemainSec}s`}
+          </p>
+          {canClaimDisconnect && onClaimDisconnectOutcome && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="online-claim-win-btn"
+                onClick={() => onClaimDisconnectOutcome('win')}
+                className="min-h-[34px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+              >
+                Xử Thắng
+              </button>
+              <button
+                type="button"
+                data-testid="online-claim-draw-btn"
+                onClick={() => onClaimDisconnectOutcome('draw')}
+                className="min-h-[34px] rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold cursor-pointer"
+              >
+                Xử Hòa
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Draw Offer Banner */}
       {incomingDrawOffer && (
         <div
@@ -785,11 +960,22 @@ export function OnlineMatchSidebarPanel({
             <button
               type="button"
               data-testid="online-resign-btn"
-              onClick={onResign}
-              className="min-h-[38px] px-2 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-semibold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1 cursor-pointer"
+              onClick={() => {
+                if (!confirmResign) {
+                  setConfirmResign(true);
+                  return;
+                }
+                setConfirmResign(false);
+                onResign();
+              }}
+              className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                confirmResign
+                  ? 'border-rose-500 bg-rose-600 hover:bg-rose-500 text-white font-bold animate-pulse'
+                  : 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300'
+              }`}
             >
               <Flag className="w-3.5 h-3.5" />
-              Xin Thua
+              {confirmResign ? 'Xác Nhận Thua?' : 'Xin Thua'}
             </button>
           </>
         )}
@@ -833,18 +1019,33 @@ export function OnlineMatchSidebarPanel({
         )}
       </div>
 
-        <div id={`online-chat-section-${gameType}`} className="rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F5F9F6] dark:bg-[#11221A] p-2.5 space-y-2">
+        <div
+          id={`online-chat-section-${gameType}`}
+          onClick={() => setLastReadChatCount(roomSnapshot.chat.length)}
+          className="rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F5F9F6] dark:bg-[#11221A] p-2.5 space-y-2"
+        >
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#49574E] dark:text-[#A7B8AE] inline-flex items-center gap-1 whitespace-nowrap">
             <MessageSquare className="w-3.5 h-3.5 text-[#169C68] dark:text-[#5CE2AE] shrink-0" />
             Trò Chuyện
+            {unreadChatCount > 0 && !chatFocused && (
+              <span
+                data-testid="online-chat-unread-badge"
+                className="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[9.5px] font-mono font-extrabold normal-case leading-none"
+              >
+                +{unreadChatCount} mới
+              </span>
+            )}
           </span>
           <div className="flex flex-wrap items-center gap-1">
             {QUICK_CHATS.map((phrase) => (
               <button
                 key={phrase}
                 type="button"
-                onClick={() => onSendChat(phrase)}
+                onClick={() => {
+                  onSendChat(phrase);
+                  setLastReadChatCount(roomSnapshot.chat.length + 1);
+                }}
                 className="min-h-[30px] px-2 py-0.5 rounded bg-white dark:bg-[#162820] border border-[#DCE6D8] dark:border-[#244235] text-[11px] text-[#3B4A40] dark:text-[#D3E0D7] hover:border-[#169C68] whitespace-nowrap cursor-pointer touch-manipulation"
               >
                 {phrase}
@@ -853,7 +1054,11 @@ export function OnlineMatchSidebarPanel({
           </div>
         </div>
 
-        <div className="max-h-24 overflow-y-auto space-y-1 text-xs pr-1">
+        <div
+          ref={chatListRef}
+          data-testid="online-chat-list"
+          className="max-h-36 min-h-[54px] overflow-y-auto space-y-1 text-xs pr-1 scroll-smooth"
+        >
           {roomSnapshot.chat.length === 0 ? (
             <p className="text-[11px] text-[#7A8A80] text-center py-1.5">
               Chưa có tin nhắn. Chúc hai kỳ thủ thi đấu đẹp!
@@ -876,6 +1081,7 @@ export function OnlineMatchSidebarPanel({
             if (!chatInput.trim()) return;
             onSendChat(chatInput);
             setChatInput('');
+            setLastReadChatCount(roomSnapshot.chat.length + 1);
           }}
           className="flex items-center gap-1.5"
         >
@@ -885,6 +1091,11 @@ export function OnlineMatchSidebarPanel({
             data-testid="online-chat-input"
             maxLength={180}
             value={chatInput}
+            onFocus={() => {
+              setChatFocused(true);
+              setLastReadChatCount(roomSnapshot.chat.length);
+            }}
+            onBlur={() => setChatFocused(false)}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Nhắn tin với đối thủ..."
             className="flex-1 min-h-[40px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#0B1410] border border-[#DCE6D8] dark:border-[#1E3B2E] text-base sm:text-xs text-[#121A15] dark:text-[#F2F5ED] focus:outline-none focus:border-[#169C68]"

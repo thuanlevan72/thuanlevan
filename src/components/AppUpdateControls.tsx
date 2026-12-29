@@ -284,7 +284,7 @@ export function AppUpdateSuccessToast({
       aria-live="polite"
       data-testid="web-update-success-toast"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[77] rounded-2xl bg-[var(--ux-glass)] backdrop-blur-xl text-[var(--ux-ink)] p-3.5 shadow-[0_0_0_1px_var(--ux-mint),0_16px_40px_-14px_var(--ux-shadow-strong)]"
+      className="ux-modal-pop ux-liquid-glass-strong fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[77] rounded-2xl text-[var(--ux-ink)] p-3.5 ring-1 ring-[var(--ux-mint)]/60"
     >
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-[var(--ux-mint)] flex items-center justify-center shrink-0">

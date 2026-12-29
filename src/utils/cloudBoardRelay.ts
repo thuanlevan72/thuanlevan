@@ -1,6 +1,9 @@
 import { MqttBrowserClient, type MqttIncomingPublish } from './mqttBrowserClient.ts';
 import {
   extractRoomCodeFromInput,
+  getGameLabel,
+  getSeatsForGame,
+  hashRelayPublicId,
   normalizeRoomCode,
   type OnlineBoardGameType,
   type OnlineBoardSeat,
@@ -30,15 +33,16 @@ const JOIN_ROOM_TIMEOUT_MS = 7_500;
 const CLOCK_SKEW_HARD_MAX_MS = 12 * 60 * 60_000;
 
 export interface RelayLobbyRecord extends OnlineRoomSummary {
-  hostToken: string;
+  hostPublicId: string;
   heartbeatAt: number;
 }
 
 export interface RelayRoomStateRecord {
   roomCode: string;
-  hostToken: string;
-  seatTokens: Record<string, string | null>;
-  spectatorTokens: string[];
+  hostPublicId: string;
+  lobbyHostPublicId?: string;
+  seatPublicIds: Record<string, string | null>;
+  spectatorPublicIds: string[];
   snapshot: OnlineRoomSnapshot;
   lobbySummary: OnlineRoomSummary | null;
   heartbeatAt: number;
@@ -52,15 +56,16 @@ interface RelayRequestEnvelope {
 }
 
 export function resolveRelayYourSeat(
-  record: Pick<RelayRoomStateRecord, 'seatTokens' | 'spectatorTokens'>,
+  record: Pick<RelayRoomStateRecord, 'roomCode' | 'seatPublicIds' | 'spectatorPublicIds'>,
   playerToken: string
 ): OnlineBoardSeat | 'spectator' | null {
-  for (const [seat, token] of Object.entries(record.seatTokens)) {
-    if (token && token === playerToken) {
+  const pubId = hashRelayPublicId(playerToken, record.roomCode);
+  for (const [seat, id] of Object.entries(record.seatPublicIds)) {
+    if (id && id === pubId) {
       return seat as OnlineBoardSeat;
     }
   }
-  if (record.spectatorTokens.includes(playerToken)) {
+  if (record.spectatorPublicIds.includes(pubId)) {
     return 'spectator';
   }
   return null;
@@ -71,9 +76,35 @@ export function materializeRelaySnapshot(
   playerToken: string,
   now = Date.now()
 ): OnlineRoomSnapshot {
+  const yourSeat = resolveRelayYourSeat(record, playerToken);
+  const baseSeries = record.snapshot.seriesScore ?? {
+    firstSeatWins: 0,
+    secondSeatWins: 0,
+    draws: 0,
+    yourWins: 0,
+    opponentWins: 0,
+  };
+  const [firstSeat, secondSeat] = getSeatsForGame(record.snapshot.gameType);
+  const yourWins =
+    yourSeat === firstSeat
+      ? baseSeries.firstSeatWins
+      : yourSeat === secondSeat
+      ? baseSeries.secondSeatWins
+      : 0;
+  const opponentWins =
+    yourSeat === firstSeat
+      ? baseSeries.secondSeatWins
+      : yourSeat === secondSeat
+      ? baseSeries.firstSeatWins
+      : 0;
   return {
     ...record.snapshot,
-    yourSeat: resolveRelayYourSeat(record, playerToken),
+    yourSeat,
+    seriesScore: {
+      ...baseSeries,
+      yourWins,
+      opponentWins,
+    },
     serverNow: now,
   };
 }
@@ -85,13 +116,14 @@ export function pickQuickMatchRelayRoom(
   selfToken: string,
   now = Date.now()
 ): RelayLobbyRecord | null {
+  const selfLobbyId = hashRelayPublicId(selfToken, 'lobby');
   const fresh = rooms.filter(
     (r) =>
       r.gameType === gameType &&
       r.isPublic &&
       r.status === 'waiting' &&
       r.openSeat !== null &&
-      r.hostToken !== selfToken &&
+      r.hostPublicId !== selfLobbyId &&
       now - r.heartbeatAt <= ROOM_HEARTBEAT_TTL_MS
   );
   const exactTc = fresh.find((r) => r.timeControl === timeControl);
@@ -476,7 +508,7 @@ export class CloudBoardRelay {
     if (exported.lobbySummary) {
       const lobbyPayload: RelayLobbyRecord = {
         ...exported.lobbySummary,
-        hostToken: exported.hostToken,
+        hostPublicId: exported.lobbyHostPublicId,
         heartbeatAt: exported.heartbeatAt,
       };
       this.client.publish(
@@ -528,6 +560,9 @@ export class CloudBoardRelay {
           msg.promotion
         );
         break;
+      case 'pass_turn':
+        result = this.hostManager.passTurn(senderToken, roomCode);
+        break;
       case 'resign':
         result = this.hostManager.resign(senderToken, roomCode);
         break;
@@ -542,6 +577,13 @@ export class CloudBoardRelay {
         break;
       case 'send_chat':
         result = this.hostManager.sendChat(senderToken, roomCode, msg.text);
+        break;
+      case 'claim_disconnect_win':
+        result = this.hostManager.claimDisconnectOutcome(
+          senderToken,
+          roomCode,
+          msg.outcome === 'draw' ? 'draw' : 'win'
+        );
         break;
       default:
         return;
@@ -582,6 +624,7 @@ export class CloudBoardRelay {
     const freshEntries = Array.from(this.lobbyMap.values()).filter((entry) =>
       this.isLobbyEntryFresh(entry, now)
     );
+    const selfLobbyId = hashRelayPublicId(this.playerToken, 'lobby');
     const candidate = pickQuickMatchRelayRoom(
       freshEntries,
       this.gameType,
@@ -596,7 +639,7 @@ export class CloudBoardRelay {
           r.isPublic &&
           r.status === 'waiting' &&
           r.openSeat !== null &&
-          r.hostToken !== this.playerToken
+          r.hostPublicId !== selfLobbyId
       ) ??
       null;
 
@@ -647,12 +690,13 @@ export class CloudBoardRelay {
 
         if (this.pendingQuickMatchWarmupTc !== null) {
           const tc = this.pendingQuickMatchWarmupTc;
+          const selfLobbyId = hashRelayPublicId(this.playerToken, 'lobby');
           const freshMatch =
             parsed.gameType === this.gameType &&
             parsed.isPublic &&
             parsed.status === 'waiting' &&
             parsed.openSeat !== null &&
-            parsed.hostToken !== this.playerToken;
+            parsed.hostPublicId !== selfLobbyId;
           if (freshMatch) {
             this.clearQuickMatchWarmup();
             this.completeQuickMatchAfterWarmup(tc);
@@ -751,7 +795,7 @@ export class CloudBoardRelay {
             this.clearPendingJoinTimer();
             this.pendingJoinCode = null;
             this.pendingJoinSentForCode = null;
-            const targetLabel = record.snapshot.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng';
+            const targetLabel = getGameLabel(record.snapshot.gameType);
             this.options.onServerMessage({
               type: 'error',
               code: 'GAME_MISMATCH',
@@ -838,6 +882,7 @@ export class CloudBoardRelay {
       const freshEntries = Array.from(this.lobbyMap.values()).filter((entry) =>
         this.isLobbyEntryFresh(entry, now)
       );
+      const selfLobbyId = hashRelayPublicId(this.playerToken, 'lobby');
       const immediateCandidate =
         freshEntries.find(
           (r) =>
@@ -845,7 +890,7 @@ export class CloudBoardRelay {
             r.isPublic &&
             r.status === 'waiting' &&
             r.openSeat !== null &&
-            r.hostToken !== this.playerToken &&
+            r.hostPublicId !== selfLobbyId &&
             r.timeControl === tc
         ) ??
         freshEntries.find(
@@ -854,7 +899,7 @@ export class CloudBoardRelay {
             r.isPublic &&
             r.status === 'waiting' &&
             r.openSeat !== null &&
-            r.hostToken !== this.playerToken
+            r.hostPublicId !== selfLobbyId
         ) ??
         null;
 
@@ -904,6 +949,7 @@ export class CloudBoardRelay {
         seatPref: msg.seatPref,
         isPublic: msg.isPublic,
         timeControl: msg.timeControl,
+        boardSize: msg.boardSize,
       });
       if (!res.ok) {
         this.options.onServerMessage({

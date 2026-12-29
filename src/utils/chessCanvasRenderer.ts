@@ -712,6 +712,8 @@ export function renderChessBoardCanvas(params: {
   dragState: ChessDragRenderState;
   particles: ChessParticle[];
   shockwaves?: ChessShockwave[];
+  pendingMove?: { from: BoardCoord; to: BoardCoord } | null;
+  animTime?: number;
   pixelFxEngine?: PixelFxCanvasEngine | null;
 }): void {
   const {
@@ -729,6 +731,8 @@ export function renderChessBoardCanvas(params: {
     dragState,
     particles,
     shockwaves = [],
+    pendingMove = null,
+    animTime = 0,
     pixelFxEngine = null,
   } = params;
 
@@ -839,12 +843,28 @@ export function renderChessBoardCanvas(params: {
     ctx.restore();
   }
 
-  // 6. Check King Radial Danger Glow
+  // 5b. Pending Online Move dashed pulsing outline
+  if (pendingMove) {
+    const pulseAlpha = 0.55 + 0.35 * Math.sin(animTime * 8);
+    ctx.save();
+    ctx.globalAlpha = pulseAlpha;
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 4]);
+    for (const sq of [pendingMove.from, pendingMove.to]) {
+      const { dr, dc } = toDisplay(sq);
+      ctx.strokeRect(pad + dc * cellSize + 2, pad + dr * cellSize + 2, cellSize - 4, cellSize - 4);
+    }
+    ctx.restore();
+  }
+
+  // 6. Check King Radial Danger Glow (smoothly pulsing when animTime advances)
   if (checkedKingPos) {
     const pt = cellCenter(checkedKingPos);
+    const pulse = 0.68 + 0.32 * Math.sin(animTime * 5);
     const grad = ctx.createRadialGradient(pt.x, pt.y, cellSize * 0.08, pt.x, pt.y, cellSize * 0.56);
-    grad.addColorStop(0, 'rgba(220, 38, 38, 0.78)');
-    grad.addColorStop(0.65, 'rgba(220, 38, 38, 0.35)');
+    grad.addColorStop(0, `rgba(220, 38, 38, ${(0.82 * pulse).toFixed(3)})`);
+    grad.addColorStop(0.65, `rgba(220, 38, 38, ${(0.38 * pulse).toFixed(3)})`);
     grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
     ctx.fillStyle = grad;
     const { dr, dc } = toDisplay(checkedKingPos);

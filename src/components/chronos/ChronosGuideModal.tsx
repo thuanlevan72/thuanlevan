@@ -105,7 +105,7 @@ export const ChronosGuideModal: React.FC<ChronosGuideModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-5xl max-h-[88vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1424] shadow-2xl overflow-hidden">
+      <div className="ux-modal-pop ux-liquid-glass-strong w-full max-w-5xl max-h-[88vh] flex flex-col rounded-2xl overflow-hidden">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#090E1A]">
           <div className="flex items-center gap-3 min-w-0">

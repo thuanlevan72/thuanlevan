@@ -137,7 +137,7 @@ export function OfflineIndicator() {
       role="status"
       aria-live="polite"
       style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
-      className="fixed left-1/2 -translate-x-1/2 z-[75] px-3.5 py-2 rounded-xl bg-[#13141C]/95 backdrop-blur-md shadow-[0_0_0_1px_rgba(255,178,107,0.45)] text-[#FFB26B] text-xs font-mono font-semibold inline-flex items-center gap-2 shadow-lg whitespace-nowrap"
+      className="ux-liquid-dark fixed left-1/2 -translate-x-1/2 z-[75] px-3.5 py-2 rounded-xl ring-1 ring-[#FFB26B]/45 text-[#FFB26B] text-xs font-mono font-semibold inline-flex items-center gap-2 whitespace-nowrap"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>Đang chạy ngoại tuyến · Trò chơi vẫn hoạt động bình thường</span>

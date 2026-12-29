@@ -1,0 +1,831 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bot,
+  Flag,
+  Globe,
+  Lightbulb,
+  Palette,
+  RefreshCw,
+  SkipForward,
+  Sparkles,
+  Trophy,
+  Undo2,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useOnlineBoardMatch } from '../hooks/useOnlineBoardMatch.ts';
+import {
+  computeGoGeometry,
+  GO_THEMES,
+  type GoRenderParticle,
+  type GoShockwave,
+  type GoThemeId,
+  hitTestGoIntersection,
+  renderGoBoard,
+} from '../utils/goCanvasRenderer.ts';
+import {
+  createInitialGoState,
+  executeGoMove,
+  executeGoPass,
+  findBestGoMove,
+  GO_LEVELS,
+  type GoBoardSize,
+  type GoCoord,
+  type GoDifficulty,
+  type GoGameMode,
+  type GoGameState,
+  type GoSide,
+  isLegalGoMove,
+} from '../utils/goEngine.ts';
+import {
+  formatClockMs,
+  type OnlineBoardGameType,
+} from '../utils/onlineBoardProtocol.ts';
+import {
+  OnlineBoardLobbyOverlay,
+  OnlineMatchSidebarPanel,
+} from './OnlineBoardPanel.tsx';
+
+interface GoGameSectionProps {
+  onBackHub?: () => void;
+  initialOnlineRoomCode?: string | null;
+  onSwitchOnlineGame?: (targetGame: OnlineBoardGameType, roomCode: string) => void;
+}
+
+function playGoSound(kind: 'stone' | 'capture' | 'pass' | 'win' | 'error', muted: boolean): void {
+  if (muted || typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    if (kind === 'stone') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.065);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (kind === 'capture') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.11);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (kind === 'pass') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.12);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (kind === 'win') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.09);
+      osc.frequency.setValueAtTime(659, now + 0.18);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    } else {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(160, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    }
+    window.setTimeout(() => void ctx.close().catch(() => {}), 500);
+  } catch {
+    // Audio blocked
+  }
+}
+
+export default function GoGameSection({
+  onBackHub,
+  initialOnlineRoomCode = null,
+  onSwitchOnlineGame,
+}: GoGameSectionProps) {
+  const [boardSize, setBoardSize] = useState<GoBoardSize>(9);
+  const [mode, setMode] = useState<GoGameMode>(initialOnlineRoomCode ? 'online' : 'ai');
+  const [difficulty, setDifficulty] = useState<GoDifficulty>(2);
+  const [playerSide, setPlayerSide] = useState<GoSide>('black');
+  const [themeId, setThemeId] = useState<GoThemeId>('kaya');
+  const [muted, setMuted] = useState(false);
+
+  const [state, setState] = useState<GoGameState>(() => createInitialGoState(9, 6.5));
+  const [undoStack, setUndoStack] = useState<GoGameState[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [hintCoord, setHintCoord] = useState<GoCoord | null>(null);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [hoverCoord, setHoverCoord] = useState<GoCoord | null>(null);
+
+  const online = useOnlineBoardMatch({
+    gameType: 'go',
+    enabled: mode === 'online',
+    initialRoomCode: initialOnlineRoomCode,
+  });
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particlesRef = useRef<GoRenderParticle[]>([]);
+  const shockwavesRef = useRef<GoShockwave[]>([]);
+  const prevMoveCountRef = useRef(0);
+
+  const theme = useMemo(
+    () => GO_THEMES.find((t) => t.id === themeId) ?? GO_THEMES[0],
+    [themeId]
+  );
+
+  // Derive active displayed Go state (offline vs online server-synced)
+  const isOnline = mode === 'online';
+  const onlineGo = online.roomSnapshot?.go ?? null;
+  const activeState: GoGameState = useMemo(() => {
+    if (isOnline && onlineGo) {
+      return {
+        boardSize: onlineGo.boardSize,
+        board: onlineGo.board,
+        sideToMove: onlineGo.sideToMove,
+        komi: onlineGo.komi,
+        capturesByBlack: onlineGo.capturesByBlack,
+        capturesByWhite: onlineGo.capturesByWhite,
+        consecutivePasses: onlineGo.consecutivePasses,
+        previousPositionKey: onlineGo.previousPositionKey,
+        lastMove: onlineGo.lastMove,
+        moveHistory: onlineGo.moveHistory,
+        result: onlineGo.result,
+      };
+    }
+    return state;
+  }, [isOnline, onlineGo, state]);
+
+  const mySeat: GoSide | 'spectator' | null = isOnline
+    ? online.roomSnapshot?.yourSeat === 'black' || online.roomSnapshot?.yourSeat === 'white'
+      ? online.roomSnapshot.yourSeat
+      : online.roomSnapshot?.yourSeat === 'spectator'
+      ? 'spectator'
+      : null
+    : playerSide;
+
+  const canInteract = useMemo(() => {
+    if (activeState.result.status !== 'ongoing') return false;
+    if (isOnline) {
+      return (
+        online.roomSnapshot?.status === 'playing' &&
+        (mySeat === 'black' || mySeat === 'white') &&
+        activeState.sideToMove === mySeat
+      );
+    }
+    if (mode === 'pvp') return true;
+    return !aiThinking && activeState.sideToMove === playerSide;
+  }, [activeState.result.status, activeState.sideToMove, aiThinking, isOnline, mode, mySeat, online.roomSnapshot?.status, playerSide]);
+
+  const spawnStoneFx = useCallback((coord: GoCoord, captures: GoCoord[], side: GoSide) => {
+    shockwavesRef.current.push({
+      row: coord.row,
+      col: coord.col,
+      life: 0.45,
+      maxLife: 0.45,
+      color: side === 'black' ? '#38BDF8' : '#F59E0B',
+    });
+    for (const cap of captures) {
+      shockwavesRef.current.push({
+        row: cap.row,
+        col: cap.col,
+        life: 0.5,
+        maxLife: 0.5,
+        color: '#F43F5E',
+      });
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+        const spd = 1.4 + Math.random() * 2.2;
+        particlesRef.current.push({
+          x: cap.col,
+          y: cap.row,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.48,
+          maxLife: 0.48,
+          color: side === 'black' ? '#F8FAFC' : '#1E293B',
+          radius: 2 + Math.random() * 2.5,
+        });
+      }
+    }
+  }, []);
+
+  // Trigger FX on new moves (including opponent online moves)
+  useEffect(() => {
+    const count = activeState.moveHistory.length;
+    if (count > prevMoveCountRef.current && activeState.lastMove) {
+      const lm = activeState.lastMove;
+      if (lm.coord) {
+        spawnStoneFx(lm.coord, lm.captures, lm.side);
+        playGoSound(lm.captures.length > 0 ? 'capture' : 'stone', muted);
+      } else {
+        playGoSound('pass', muted);
+      }
+      if (activeState.result.status !== 'ongoing') {
+        playGoSound('win', muted);
+      }
+    }
+    prevMoveCountRef.current = count;
+  }, [activeState.lastMove, activeState.moveHistory.length, activeState.result.status, muted, spawnStoneFx]);
+
+  // Reset board cleanly when boardSize or offline mode restarts
+  const startNewOfflineGame = useCallback((nextSize: GoBoardSize = boardSize) => {
+    setBoardSize(nextSize);
+    setState(createInitialGoState(nextSize, 6.5));
+    setUndoStack([]);
+    setHintCoord(null);
+    setNotice(null);
+    prevMoveCountRef.current = 0;
+  }, [boardSize]);
+
+  // Offline AI turn
+  useEffect(() => {
+    if (isOnline || mode !== 'ai') return;
+    if (state.result.status !== 'ongoing') return;
+    if (state.sideToMove === playerSide) return;
+    setAiThinking(true);
+    const t = window.setTimeout(() => {
+      const choice = findBestGoMove(state, difficulty);
+      if (!choice) {
+        const res = executeGoPass(state);
+        setState(res.nextState);
+        setNotice(`Máy (${state.sideToMove === 'black' ? 'Đen' : 'Trắng'}) bỏ lượt.`);
+      } else {
+        const res = executeGoMove(state, choice.row, choice.col);
+        if (res) {
+          setState(res.nextState);
+          setNotice(
+            res.move.captures.length > 0
+              ? `Máy bắt ${res.move.captures.length} quân tại ${res.move.notation}!`
+              : null
+          );
+        }
+      }
+      setAiThinking(false);
+    }, 320);
+    return () => {
+      window.clearTimeout(t);
+      setAiThinking(false);
+    };
+  }, [difficulty, isOnline, mode, playerSide, state]);
+
+  // Canvas animation loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const draw = (ts: number) => {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rect = canvas.getBoundingClientRect();
+      const targetW = Math.max(240, Math.round(rect.width * dpr));
+      const targetH = Math.max(240, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Update FX
+      particlesRef.current = particlesRef.current
+        .map((p) => ({
+          ...p,
+          x: p.x + p.vx * dt,
+          y: p.y + p.vy * dt,
+          life: p.life - dt,
+        }))
+        .filter((p) => p.life > 0);
+      shockwavesRef.current = shockwavesRef.current
+        .map((s) => ({ ...s, life: s.life - dt }))
+        .filter((s) => s.life > 0);
+
+      const geo = computeGoGeometry(rect.width, rect.height, activeState.boardSize);
+      renderGoBoard(ctx, geo, {
+        board: activeState.board,
+        sideToMove: activeState.sideToMove,
+        theme,
+        lastMove: activeState.lastMove?.coord ?? null,
+        hover: hoverCoord,
+        hint: hintCoord,
+        canInteract,
+        score: activeState.result.score ?? null,
+        particles: particlesRef.current,
+        shockwaves: shockwavesRef.current,
+        timeSec: ts / 1000,
+      });
+
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeState, canInteract, hintCoord, hoverCoord, theme]);
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const geo = computeGoGeometry(rect.width, rect.height, activeState.boardSize);
+    setHoverCoord(hitTestGoIntersection(geo, e.clientX - rect.left, e.clientY - rect.top));
+  };
+
+  const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!canInteract) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const geo = computeGoGeometry(rect.width, rect.height, activeState.boardSize);
+    const coord = hitTestGoIntersection(geo, e.clientX - rect.left, e.clientY - rect.top);
+    if (!coord) return;
+
+    const check = isLegalGoMove(activeState, coord.row, coord.col);
+    if (!check.legal) {
+      playGoSound('error', muted);
+      setNotice(
+        check.reason === 'ko'
+          ? 'Nước đi phạm luật Ko (không lặp lại thế cờ ngay).'
+          : check.reason === 'suicide'
+          ? 'Không được tự sát (quân đặt xuống hết khí và không bắt được quân địch).'
+          : 'Giao điểm đã có quân.'
+      );
+      return;
+    }
+
+    setNotice(null);
+    setHintCoord(null);
+    if (isOnline) {
+      online.submitMove(coord, coord);
+    } else {
+      setUndoStack((prev) => [...prev.slice(-40), state]);
+      const res = executeGoMove(state, coord.row, coord.col);
+      if (res) setState(res.nextState);
+    }
+  };
+
+  const handlePass = () => {
+    if (!canInteract) return;
+    setHintCoord(null);
+    if (isOnline) {
+      online.passTurn();
+    } else {
+      setUndoStack((prev) => [...prev.slice(-40), state]);
+      const res = executeGoPass(state);
+      setState(res.nextState);
+      setNotice(
+        res.nextState.consecutivePasses >= 2
+          ? 'Hai bên liên tiếp bỏ lượt — đã tính đất và Komi 6.5!'
+          : 'Đã bỏ lượt. Nếu đối thủ cũng bỏ lượt sẽ kết thúc tính điểm.'
+      );
+    }
+  };
+
+  const handleUndo = () => {
+    if (isOnline || undoStack.length === 0) return;
+    const stepsBack = mode === 'ai' && undoStack.length >= 2 ? 2 : 1;
+    const target = undoStack[undoStack.length - stepsBack];
+    if (target) {
+      setState(target);
+      setUndoStack((prev) => prev.slice(0, prev.length - stepsBack));
+      setHintCoord(null);
+      setNotice(null);
+    }
+  };
+
+  const handleHint = () => {
+    if (isOnline || !canInteract) return;
+    const move = findBestGoMove(state, 4);
+    if (move) {
+      setHintCoord({ row: move.row, col: move.col });
+      setNotice('Gợi ý nước đi màu xanh lục trên bàn.');
+    } else {
+      setNotice('AI gợi ý: Nên bỏ lượt để vào giai đoạn tính điểm.');
+    }
+  };
+
+  const handleResignOffline = () => {
+    if (isOnline || state.result.status !== 'ongoing') return;
+    const loser = mode === 'ai' ? playerSide : state.sideToMove;
+    const winner: GoSide = loser === 'black' ? 'white' : 'black';
+    setState((prev) => ({
+      ...prev,
+      result: {
+        status: winner === 'black' ? 'black_win' : 'white_win',
+        reason: 'resign',
+        winner,
+      },
+    }));
+  };
+
+  const blackClock = online.displayClocksMs?.black;
+  const whiteClock = online.displayClocksMs?.white;
+
+  return (
+    <div className="space-y-4">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          {onBackHub && (
+            <button
+              type="button"
+              onClick={onBackHub}
+              className="min-h-[38px] px-3 rounded-xl ux-liquid-glass border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer hover:border-emerald-400"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Kho Game
+            </button>
+          )}
+          <div>
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight flex items-center gap-2">
+              Cờ Vây (Go / Baduk)
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-mono font-bold">
+                {activeState.boardSize}×{activeState.boardSize} · Komi 6.5
+              </span>
+            </h2>
+          </div>
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10">
+          {([
+            { id: 'ai', label: 'Đấu AI', icon: Bot },
+            { id: 'pvp', label: '2 Người', icon: Users },
+            { id: 'online', label: 'Online', icon: Globe },
+          ] as const).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`go-mode-${item.id}`}
+                onClick={() => setMode(item.id)}
+                className={`min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  mode === item.id
+                    ? 'bg-emerald-500 text-slate-950 shadow'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Grid */}
+      <div className="grid lg:grid-cols-[1fr_320px] gap-4 items-start">
+        {/* Board Card */}
+        <div className="relative rounded-2xl ux-liquid-glass p-2.5 sm:p-4 shadow-xl">
+          {/* Status Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold ${
+                  activeState.sideToMove === 'black'
+                    ? 'bg-slate-900 text-white border border-slate-700'
+                    : 'bg-white text-slate-900 border border-slate-300'
+                }`}
+              >
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    activeState.sideToMove === 'black' ? 'bg-slate-950 ring-1 ring-white/50' : 'bg-white ring-1 ring-slate-400'
+                  }`}
+                />
+                {activeState.result.status !== 'ongoing'
+                  ? 'Đã kết thúc'
+                  : aiThinking
+                  ? 'Máy đang nghĩ...'
+                  : `Lượt: Quân ${activeState.sideToMove === 'black' ? 'Đen' : 'Trắng'}`}
+              </span>
+              {activeState.consecutivePasses === 1 && activeState.result.status === 'ongoing' && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold">
+                  Vừa bỏ lượt 1/2
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 font-mono text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 text-white">
+                Đen bắt: {activeState.capturesByBlack}
+                {typeof blackClock === 'number' ? ` · ${formatClockMs(blackClock)}` : ''}
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-white text-slate-900 border border-slate-300">
+                Trắng bắt: {activeState.capturesByWhite}
+                {typeof whiteClock === 'number' ? ` · ${formatClockMs(whiteClock)}` : ''}
+              </span>
+            </div>
+          </div>
+
+          {/* Canvas Wrapper */}
+          <div className="relative w-full max-w-[600px] mx-auto aspect-square rounded-xl overflow-hidden shadow-inner">
+            <canvas
+              ref={canvasRef}
+              data-testid="go-board-canvas"
+              onPointerMove={handleCanvasPointerMove}
+              onPointerLeave={() => setHoverCoord(null)}
+              onPointerDown={handleCanvasClick}
+              className={`w-full h-full touch-none block ${canInteract ? 'cursor-crosshair' : 'cursor-default'}`}
+            />
+
+            {/* Online Lobby / Waiting Room Overlay */}
+            {isOnline && (!online.roomSnapshot || online.roomSnapshot.status === 'waiting') && (
+              <OnlineBoardLobbyOverlay
+                gameType="go"
+                defaultBoardSize={boardSize}
+                connectionStatus={online.connectionStatus}
+                playerName={online.playerName}
+                onChangePlayerName={online.setPlayerName}
+                lobbyRooms={online.lobbyRooms}
+                roomSnapshot={online.roomSnapshot}
+                resumableMatch={online.resumableMatch}
+                errorMessage={online.errorMessage}
+                errorMeta={online.errorMeta}
+                onClearError={online.clearError}
+                onQuickMatch={online.quickMatch}
+                onCreateRoom={online.createRoom}
+                onJoinRoom={online.joinRoom}
+                onResumeMatch={online.resumeMatch}
+                onAbandonResumable={online.abandonResumableMatch}
+                onRefreshLobby={online.refreshLobby}
+                onSwitchGameWithRoom={onSwitchOnlineGame}
+                onLeaveRoom={online.leaveRoom}
+                onBackOffline={() => setMode('ai')}
+                onRetryConnection={online.retryConnect}
+              />
+            )}
+
+            {/* Match Result Modal */}
+            {activeState.result.status !== 'ongoing' && (
+              <div className="ux-modal-backdrop absolute inset-0 flex items-center justify-center p-4 bg-slate-950/65">
+                <div className="ux-modal-pop w-full max-w-xs rounded-2xl bg-slate-900/95 border border-amber-400/50 p-4 text-center text-white space-y-3 shadow-2xl">
+                  <Trophy className="w-9 h-9 text-amber-400 mx-auto" />
+                  <div>
+                    <h3 className="font-display text-lg font-extrabold">
+                      {activeState.result.winner === 'black'
+                        ? 'Quân Đen Chiến Thắng!'
+                        : activeState.result.winner === 'white'
+                        ? 'Quân Trắng Chiến Thắng!'
+                        : 'Hòa Cờ!'}
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      {activeState.result.reason === 'score'
+                        ? 'Tính đất kiểu Trung Hoa (+6.5 Komi)'
+                        : activeState.result.reason === 'resign'
+                        ? 'Đối thủ xin thua'
+                        : activeState.result.reason === 'timeout'
+                        ? 'Hết giờ thi đấu'
+                        : 'Kết thúc ván đấu'}
+                    </p>
+                  </div>
+                  {activeState.result.score && (
+                    <div className="rounded-xl bg-slate-800/90 border border-white/10 p-2.5 text-xs space-y-1 font-mono">
+                      <div className="flex justify-between">
+                        <span className="text-slate-300">Đen (quân + đất):</span>
+                        <span className="font-bold text-white">{activeState.result.score.blackTotal}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-300">Trắng (+{activeState.result.score.komi} Komi):</span>
+                        <span className="font-bold text-amber-300">{activeState.result.score.whiteTotal}</span>
+                      </div>
+                      <div className="flex justify-between pt-1 border-t border-white/10 text-emerald-300 font-bold">
+                        <span>Cách biệt:</span>
+                        <span>{activeState.result.score.margin} điểm</span>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => (isOnline ? online.requestRematch() : startNewOfflineGame(boardSize))}
+                    className="w-full min-h-[40px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer"
+                  >
+                    {isOnline ? 'Yêu Cầu Đấu Lại' : 'Chơi Ván Mới'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {notice && (
+            <p className="mt-2 text-center text-xs font-medium text-amber-700 dark:text-amber-300">
+              {notice}
+            </p>
+          )}
+        </div>
+
+        {/* Right Sidebar */}
+        <div className="rounded-2xl ux-liquid-glass p-3.5 space-y-3.5 shadow-lg">
+          {/* Quick Actions */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="go-pass-btn"
+              disabled={!canInteract}
+              onClick={handlePass}
+              className="min-h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-slate-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              Bỏ Lượt (Pass)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              {muted ? 'Đang Tắt Âm' : 'Âm Thanh'}
+            </button>
+          </div>
+
+          {/* Offline Settings */}
+          {!isOnline && (
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Kích thước bàn cờ
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {([9, 13, 19] as GoBoardSize[]).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => startNewOfflineGame(sz)}
+                      className={`min-h-[34px] rounded-lg border font-bold cursor-pointer ${
+                        boardSize === sz
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                          : 'bg-white/60 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                      }`}
+                    >
+                      {sz}×{sz}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {mode === 'ai' && (
+                <>
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Cấp độ AI
+                    </span>
+                    <div className="grid grid-cols-5 gap-1">
+                      {GO_LEVELS.map((lvl) => (
+                        <button
+                          key={lvl.level}
+                          type="button"
+                          title={lvl.summary}
+                          onClick={() => setDifficulty(lvl.level)}
+                          className={`min-h-[32px] rounded-lg border text-[11px] font-bold cursor-pointer ${
+                            difficulty === lvl.level
+                              ? 'bg-sky-500 text-slate-950 border-sky-300'
+                              : 'bg-white/60 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          }`}
+                        >
+                          {lvl.level}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Màu quân của bạn
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(['black', 'white'] as GoSide[]).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => {
+                            setPlayerSide(s);
+                            startNewOfflineGame(boardSize);
+                          }}
+                          className={`min-h-[34px] rounded-lg border font-bold cursor-pointer ${
+                            playerSide === s
+                              ? 'bg-amber-500 text-slate-950 border-amber-300'
+                              : 'bg-white/60 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          }`}
+                        >
+                          {s === 'black' ? 'Đen (Đi Trước)' : 'Trắng (+6.5 Komi)'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  disabled={undoStack.length === 0}
+                  onClick={handleUndo}
+                  className="min-h-[36px] rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  Đi Lại
+                </button>
+                <button
+                  type="button"
+                  disabled={!canInteract}
+                  onClick={handleHint}
+                  className="min-h-[36px] rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  Gợi Ý
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startNewOfflineGame(boardSize)}
+                  className="min-h-[36px] rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Mới
+                </button>
+              </div>
+              {state.result.status === 'ongoing' && (
+                <button
+                  type="button"
+                  onClick={handleResignOffline}
+                  className="w-full min-h-[34px] rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  Xin Thua
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Theme Picker */}
+          <div className="space-y-1.5 text-xs">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <Palette className="w-3 h-3" />
+              Chủ đề bàn cờ
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {GO_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setThemeId(t.id)}
+                  className={`min-h-[32px] rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                    themeId === t.id
+                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Rules Summary */}
+          <div className="rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/5 p-2.5 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+            <p className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              Luật Cờ Vây nhanh
+            </p>
+            <p>• Quân Đen đi trước. Vây kín mọi khí (đường nối) để bắt quân địch.</p>
+            <p>• Cấm tự sát và cấm lặp thế cờ Ko ngay lập tức.</p>
+            <p>• Hai bên liên tiếp <strong>Bỏ Lượt</strong> để tính đất Trung Hoa (+6.5 Komi cho Trắng).</p>
+          </div>
+
+          {/* Online Sidebar Panel */}
+          {isOnline && online.roomSnapshot && (
+            <OnlineMatchSidebarPanel
+              gameType="go"
+              connectionStatus={online.connectionStatus}
+              roomSnapshot={online.roomSnapshot}
+              clockNowMs={online.clockNowMs}
+              errorMessage={online.errorMessage}
+              onClearError={online.clearError}
+              onResign={online.resign}
+              onOfferDraw={online.offerDraw}
+              onRespondDraw={online.respondDraw}
+              onRequestRematch={online.requestRematch}
+              onClaimDisconnectOutcome={online.claimDisconnectOutcome}
+              onSuspendMatch={online.suspendMatch}
+              onLeaveRoom={online.leaveRoom}
+              onSendChat={online.sendChat}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

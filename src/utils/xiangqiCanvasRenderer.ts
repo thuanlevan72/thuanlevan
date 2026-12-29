@@ -738,6 +738,7 @@ export function renderXiangqiBoardCanvas(params: {
   dragState: XiangqiDragRenderState;
   particles: XiangqiParticle[];
   shockwaves: XiangqiShockwave[];
+  pendingMove?: { from: BoardCoord; to: BoardCoord } | null;
   animTime: number;
   pixelFxEngine?: PixelFxCanvasEngine | null;
 }): void {
@@ -756,6 +757,7 @@ export function renderXiangqiBoardCanvas(params: {
     dragState,
     particles,
     shockwaves,
+    pendingMove = null,
     animTime,
     pixelFxEngine = null,
   } = params;
@@ -863,6 +865,23 @@ export function renderXiangqiBoardCanvas(params: {
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, Math.max(4, cellSize * 0.095), 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 5b. Pending Online Move dashed pulsing rings
+  if (pendingMove) {
+    const pulseAlpha = 0.55 + 0.35 * Math.sin(animTime * 8);
+    ctx.save();
+    ctx.globalAlpha = pulseAlpha;
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([6, 4]);
+    for (const sq of [pendingMove.from, pendingMove.to]) {
+      const pt = boardToCanvasPoint(sq);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pieceRadius + 5, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }

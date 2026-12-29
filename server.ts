@@ -16,6 +16,16 @@ import {
   type OnlineClientMessage,
   type OnlineServerMessage,
 } from './src/utils/onlineBoardProtocol.ts';
+import {
+  OnlineCardRoomManager,
+  type PersistedCardRoom,
+} from './src/utils/onlineCardRoomManager.ts';
+import {
+  CARD_WS_PATH,
+  type OnlineCardClientMessage,
+  type OnlineCardGameType,
+  type OnlineCardServerMessage,
+} from './src/utils/onlineCardProtocol.ts';
 import type { ChronosDatabase } from './src/utils/chronosTypes.ts';
 import { createInitialChronosDatabase } from './src/utils/chronosSeed.ts';
 import {
@@ -32,6 +42,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const USERS_DIR = path.join(DATA_DIR, 'users');
 const LEGACY_DB_FILE = path.join(DATA_DIR, 'chronosflow-db.json');
 const BOARD_ROOMS_FILE = path.join(DATA_DIR, 'board-online-rooms.json');
+const CARD_ROOMS_FILE = path.join(DATA_DIR, 'card-online-rooms.json');
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 
@@ -477,6 +488,7 @@ async function startServer() {
             seatPref: msg.seatPref,
             isPublic: msg.isPublic,
             timeControl: msg.timeControl,
+            boardSize: msg.boardSize,
           })
         );
         break;
@@ -510,6 +522,10 @@ async function startServer() {
         );
         break;
       }
+      case 'pass_turn': {
+        handleRoomResult(boardRooms.passTurn(token, msg.roomCode));
+        break;
+      }
       case 'resign': {
         handleRoomResult(boardRooms.resign(token, msg.roomCode));
         break;
@@ -530,14 +546,25 @@ async function startServer() {
         handleRoomResult(boardRooms.sendChat(token, msg.roomCode, msg.text));
         break;
       }
+      case 'claim_disconnect_win': {
+        handleRoomResult(
+          boardRooms.claimDisconnectOutcome(
+            token,
+            msg.roomCode,
+            msg.outcome === 'draw' ? 'draw' : 'win'
+          )
+        );
+        break;
+      }
     }
   };
 
+  const parseBoardGameFilter = (raw: unknown): OnlineBoardGameType | undefined =>
+    raw === 'chess' || raw === 'xiangqi' || raw === 'go' ? raw : undefined;
+
   app.get('/api/board-online/rooms', (req, res) => {
     applyNoCacheHeaders(res);
-    const rawGame = req.query.gameType;
-    const gameType: OnlineBoardGameType | undefined =
-      rawGame === 'chess' || rawGame === 'xiangqi' ? rawGame : undefined;
+    const gameType = parseBoardGameFilter(req.query.gameType);
     res.json({
       rooms: boardRooms.listPublicRooms(gameType),
       serverNow: Date.now(),
@@ -548,9 +575,7 @@ async function startServer() {
     applyNoCacheHeaders(res);
     const token = sanitizeClientToken(req.query.playerToken);
     const playerName = typeof req.query.playerName === 'string' ? req.query.playerName : 'Kỳ Thủ';
-    const rawGame = req.query.gameType;
-    const gameType: OnlineBoardGameType | undefined =
-      rawGame === 'chess' || rawGame === 'xiangqi' ? rawGame : undefined;
+    const gameType = parseBoardGameFilter(req.query.gameType);
 
     const isSuspended = boardRooms.isPlayerSuspended(token);
     if (!isSuspended) {
@@ -580,9 +605,7 @@ async function startServer() {
 
     const token = sanitizeClientToken(req.query.playerToken);
     const playerName = typeof req.query.playerName === 'string' ? req.query.playerName : 'Kỳ Thủ';
-    const rawGame = req.query.gameType;
-    const lobbyFilter: OnlineBoardGameType | undefined =
-      rawGame === 'chess' || rawGame === 'xiangqi' ? rawGame : undefined;
+    const lobbyFilter = parseBoardGameFilter(req.query.gameType);
 
     const client: SseClientMeta = { res, token, lobbyFilter };
     let set = tokenToSseClients.get(token);
@@ -660,8 +683,7 @@ async function startServer() {
     }
 
     const directMessages: OnlineServerMessage[] = [];
-    const lobbyFilter: OnlineBoardGameType | undefined =
-      body.gameType === 'chess' || body.gameType === 'xiangqi' ? body.gameType : undefined;
+    const lobbyFilter = parseBoardGameFilter(body.gameType);
 
     if (msg.type === 'ping') {
       directMessages.push({ type: 'pong', serverNow: Date.now() });
@@ -692,8 +714,7 @@ async function startServer() {
         }
       }
     } else if (msg.type === 'subscribe_lobby') {
-      const filter =
-        msg.gameType === 'chess' || msg.gameType === 'xiangqi' ? msg.gameType : undefined;
+      const filter = parseBoardGameFilter(msg.gameType);
       directMessages.push({
         type: 'lobby_rooms',
         rooms: boardRooms.listPublicRooms(filter),
@@ -723,6 +744,336 @@ async function startServer() {
       messages: directMessages,
       lobbyRooms: boardRooms.listPublicRooms(lobbyFilter),
       snapshot,
+    });
+  });
+
+  // =========================================================================
+  // Online Card Games (Tiến Lên Nam/Bắc & Phỏm — 2–4P hidden-hand rooms)
+  // =========================================================================
+  const cardRooms = new OnlineCardRoomManager();
+  const loadPersistedCardRooms = (): void => {
+    ensureDataDir();
+    if (!fs.existsSync(CARD_ROOMS_FILE)) return;
+    try {
+      const raw = fs.readFileSync(CARD_ROOMS_FILE, 'utf8');
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        cardRooms.importPersistedState(parsed as PersistedCardRoom[]);
+      }
+    } catch (err) {
+      console.error('[OnlineCard] Failed to restore persisted card rooms:', err);
+    }
+  };
+
+  let persistCardTimer: ReturnType<typeof setTimeout> | null = null;
+  const flushPersistCardRoomsSync = (): void => {
+    if (persistCardTimer) {
+      clearTimeout(persistCardTimer);
+      persistCardTimer = null;
+    }
+    try {
+      ensureDataDir();
+      const snapshotList = cardRooms.exportPersistedState();
+      const tmpFile = `${CARD_ROOMS_FILE}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(snapshotList), 'utf8');
+      fs.renameSync(tmpFile, CARD_ROOMS_FILE);
+    } catch (err) {
+      console.error('[OnlineCard] Failed to persist card rooms:', err);
+    }
+  };
+  const schedulePersistCardRooms = (): void => {
+    if (persistCardTimer) return;
+    persistCardTimer = setTimeout(() => {
+      persistCardTimer = null;
+      flushPersistCardRoomsSync();
+    }, 300);
+    persistCardTimer.unref();
+  };
+  loadPersistedCardRooms();
+
+  interface CardWsMeta {
+    token: string;
+    lobbyFilter?: OnlineCardGameType;
+    isAlive: boolean;
+  }
+  interface CardSseMeta {
+    res: express.Response;
+    token: string;
+    lobbyFilter?: OnlineCardGameType;
+  }
+  const cardSocketToMeta = new Map<WebSocket, CardWsMeta>();
+  const cardTokenToSockets = new Map<string, Set<WebSocket>>();
+  const cardTokenToSse = new Map<string, Set<CardSseMeta>>();
+  const cardBotTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const parseCardGameFilter = (raw: unknown): OnlineCardGameType | undefined =>
+    raw === 'tien_len' || raw === 'phom' ? raw : undefined;
+
+  const sendCardToken = (token: string, msg: OnlineCardServerMessage): void => {
+    const raw = JSON.stringify(msg);
+    const sockets = cardTokenToSockets.get(token);
+    if (sockets) {
+      for (const s of sockets) {
+        if (s.readyState === WebSocket.OPEN) s.send(raw);
+      }
+    }
+    const sses = cardTokenToSse.get(token);
+    if (sses) {
+      for (const c of sses) {
+        if (!c.res.writableEnded) c.res.write(`data: ${raw}\n\n`);
+      }
+    }
+  };
+
+  const broadcastCardRoom = (roomCode: string, tokens: string[]): void => {
+    for (const t of tokens) {
+      const snap = cardRooms.getSnapshotForToken(roomCode, t);
+      if (snap) sendCardToken(t, { type: 'room_state', snapshot: snap });
+    }
+  };
+
+  const broadcastCardLobby = (): void => {
+    for (const [sock, meta] of cardSocketToMeta.entries()) {
+      if (sock.readyState === WebSocket.OPEN) {
+        sock.send(
+          JSON.stringify({
+            type: 'lobby_rooms',
+            rooms: cardRooms.listPublicRooms(meta.lobbyFilter),
+          })
+        );
+      }
+    }
+    for (const set of cardTokenToSse.values()) {
+      for (const c of set) {
+        if (!c.res.writableEnded) {
+          c.res.write(
+            `data: ${JSON.stringify({
+              type: 'lobby_rooms',
+              rooms: cardRooms.listPublicRooms(c.lobbyFilter),
+            })}\n\n`
+          );
+        }
+      }
+    }
+  };
+
+  const scheduleCardBotStep = (roomCode: string): void => {
+    const existing = cardBotTimers.get(roomCode);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      cardBotTimers.delete(roomCode);
+      const stepped = cardRooms.stepBotIfNeeded(roomCode);
+      if (!stepped) return;
+      broadcastCardRoom(stepped.roomCode, stepped.affectedTokens);
+      if (stepped.broadcastLobby) broadcastCardLobby();
+      schedulePersistCardRooms();
+      if (stepped.needsBotStep) scheduleCardBotStep(roomCode);
+    }, 650);
+    timer.unref();
+    cardBotTimers.set(roomCode, timer);
+  };
+
+  const executeCardAction = (
+    token: string,
+    msg: OnlineCardClientMessage,
+    onDirect: (m: OnlineCardServerMessage) => void
+  ): void => {
+    const handle = (
+      res: ReturnType<OnlineCardRoomManager['createRoom']>,
+      notifyLeftCode?: string
+    ) => {
+      if (!res.ok) {
+        onDirect({
+          type: 'error',
+          code: res.code,
+          message: res.message,
+          ...(res.targetGameType ? { targetGameType: res.targetGameType } : {}),
+        });
+        return;
+      }
+      if (res.extraAffectedRooms) {
+        for (const extra of res.extraAffectedRooms) {
+          broadcastCardRoom(extra.roomCode, extra.affectedTokens);
+        }
+      }
+      if (notifyLeftCode) {
+        const leftMsg: OnlineCardServerMessage = { type: 'room_left', roomCode: notifyLeftCode };
+        sendCardToken(token, leftMsg);
+        onDirect(leftMsg);
+      }
+      broadcastCardRoom(res.roomCode, res.affectedTokens);
+      if (res.broadcastLobby) broadcastCardLobby();
+      if (res.needsBotStep) scheduleCardBotStep(res.roomCode);
+      schedulePersistCardRooms();
+    };
+
+    switch (msg.type) {
+      case 'create_room':
+        handle(
+          cardRooms.createRoom(token, msg.playerName, {
+            gameType: msg.gameType,
+            variant: msg.variant,
+            maxPlayers: msg.maxPlayers,
+            isPublic: msg.isPublic,
+          })
+        );
+        break;
+      case 'join_room':
+        handle(
+          cardRooms.joinRoom(token, msg.roomCode, msg.playerName, {
+            asSpectator: msg.asSpectator,
+            expectedGameType: msg.expectedGameType,
+          })
+        );
+        break;
+      case 'quick_match':
+        handle(cardRooms.quickMatch(token, msg.gameType, msg.playerName, msg.variant));
+        break;
+      case 'leave_room': {
+        const prev = msg.roomCode || cardRooms.getPlayerRoomCode(token) || '';
+        const res = cardRooms.leaveRoom(token, prev);
+        handle(res, res.ok ? res.roomCode : prev);
+        break;
+      }
+      case 'set_variant':
+        handle(cardRooms.setVariant(token, msg.roomCode, msg.variant));
+        break;
+      case 'add_bot':
+        handle(cardRooms.addBot(token, msg.roomCode));
+        break;
+      case 'remove_bot':
+        handle(cardRooms.removeBot(token, msg.roomCode, msg.seatIndex));
+        break;
+      case 'start_match':
+        handle(cardRooms.startMatch(token, msg.roomCode));
+        break;
+      case 'tien_len_play':
+        handle(cardRooms.tienLenPlay(token, msg.roomCode, msg.cardIds));
+        break;
+      case 'tien_len_pass':
+        handle(cardRooms.tienLenPass(token, msg.roomCode));
+        break;
+      case 'phom_draw':
+        handle(cardRooms.phomDraw(token, msg.roomCode));
+        break;
+      case 'phom_eat':
+        handle(cardRooms.phomEat(token, msg.roomCode));
+        break;
+      case 'phom_send':
+        handle(
+          cardRooms.phomSend(token, msg.roomCode, msg.cardId, msg.targetSeat, msg.targetMeldIndex)
+        );
+        break;
+      case 'phom_finish_send':
+        handle(cardRooms.phomFinishSend(token, msg.roomCode));
+        break;
+      case 'phom_discard':
+        handle(cardRooms.phomDiscard(token, msg.roomCode, msg.cardId));
+        break;
+      case 'request_rematch':
+        handle(cardRooms.requestRematch(token, msg.roomCode));
+        break;
+      case 'send_chat':
+        handle(cardRooms.sendChat(token, msg.roomCode, msg.text));
+        break;
+    }
+  };
+
+  app.get('/api/card-online/rooms', (req, res) => {
+    applyNoCacheHeaders(res);
+    res.json({
+      rooms: cardRooms.listPublicRooms(parseCardGameFilter(req.query.gameType)),
+      serverNow: Date.now(),
+    });
+  });
+
+  app.get('/api/card-online/state', (req, res) => {
+    applyNoCacheHeaders(res);
+    const token = sanitizeClientToken(req.query.token);
+    const gameType = parseCardGameFilter(req.query.gameType);
+    const active = cardRooms.getPlayerRoomCode(token);
+    const snapshot = active ? cardRooms.getSnapshotForToken(active, token) : null;
+    res.json({
+      playerToken: token,
+      lobbyRooms: cardRooms.listPublicRooms(gameType),
+      snapshot,
+      serverNow: Date.now(),
+    });
+  });
+
+  app.get('/api/card-online/events', (req, res) => {
+    applyNoCacheHeaders(res);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    const token = sanitizeClientToken(req.query.token);
+    const lobbyFilter = parseCardGameFilter(req.query.gameType);
+    const meta: CardSseMeta = { res, token, lobbyFilter };
+    let set = cardTokenToSse.get(token);
+    if (!set) {
+      set = new Set();
+      cardTokenToSse.set(token, set);
+    }
+    set.add(meta);
+    cardRooms.markConnected(token, true);
+    const ping = setInterval(() => {
+      if (!res.writableEnded) res.write(': ping\n\n');
+    }, 20_000);
+    ping.unref();
+    req.on('close', () => {
+      clearInterval(ping);
+      cardTokenToSse.get(token)?.delete(meta);
+      if ((cardTokenToSse.get(token)?.size ?? 0) === 0) cardTokenToSse.delete(token);
+      if (
+        (cardTokenToSockets.get(token)?.size ?? 0) === 0 &&
+        (cardTokenToSse.get(token)?.size ?? 0) === 0
+      ) {
+        const upd = cardRooms.markConnected(token, false);
+        if (upd) broadcastCardRoom(upd.roomCode, upd.affectedTokens);
+      }
+    });
+  });
+
+  app.post('/api/card-online/rpc', (req, res) => {
+    applyNoCacheHeaders(res);
+    const body = (req.body ?? {}) as {
+      playerToken?: unknown;
+      playerName?: unknown;
+      message?: OnlineCardClientMessage;
+    };
+    const token = sanitizeClientToken(body.playerToken);
+    const msg = body.message;
+    if (!msg || typeof msg.type !== 'string') {
+      res.status(400).json({ error: 'Thông điệp không hợp lệ.' });
+      return;
+    }
+    const messages: OnlineCardServerMessage[] = [];
+    if (msg.type === 'ping') {
+      messages.push({ type: 'pong', serverNow: Date.now() });
+    } else if (msg.type === 'hello') {
+      cardRooms.markConnected(token, true);
+      cardRooms.updatePlayerName(token, String(msg.playerName ?? ''));
+      messages.push({
+        type: 'welcome',
+        playerToken: token,
+        serverNow: Date.now(),
+        activeRoomCode: cardRooms.getPlayerRoomCode(token),
+      });
+    } else if (msg.type === 'subscribe_lobby') {
+      messages.push({
+        type: 'lobby_rooms',
+        rooms: cardRooms.listPublicRooms(parseCardGameFilter(msg.gameType)),
+      });
+    } else {
+      executeCardAction(token, msg, (m) => messages.push(m));
+    }
+    const active = cardRooms.getPlayerRoomCode(token);
+    res.json({
+      ok: true,
+      messages,
+      lobbyRooms: cardRooms.listPublicRooms(),
+      snapshot: active ? cardRooms.getSnapshotForToken(active, token) : null,
     });
   });
 
@@ -1011,9 +1362,35 @@ self.addEventListener('activate', (event) => {
 
   const httpServer = http.createServer(app);
   const wss = new WebSocketServer({
-    server: httpServer,
-    path: BOARD_WS_PATH,
+    noServer: true,
     maxPayload: 32 * 1024,
+  });
+  const cardWss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 32 * 1024,
+  });
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    let pathname = '';
+    try {
+      pathname = new URL(req.url ?? '', 'http://localhost').pathname;
+    } catch {
+      socket.destroy();
+      return;
+    }
+    if (pathname === BOARD_WS_PATH) {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req);
+      });
+      return;
+    }
+    if (pathname === CARD_WS_PATH) {
+      cardWss.handleUpgrade(req, socket, head, (ws) => {
+        cardWss.emit('connection', ws, req);
+      });
+      return;
+    }
+    socket.destroy();
   });
 
   const bindTokenToSocket = (ws: WebSocket, meta: WsClientMeta, newToken: string): void => {
@@ -1101,8 +1478,7 @@ self.addEventListener('activate', (event) => {
       }
 
       if (msg.type === 'subscribe_lobby') {
-        meta.lobbyFilter =
-          msg.gameType === 'chess' || msg.gameType === 'xiangqi' ? msg.gameType : undefined;
+        meta.lobbyFilter = parseBoardGameFilter(msg.gameType);
         sendWs(ws, {
           type: 'lobby_rooms',
           rooms: boardRooms.listPublicRooms(meta.lobbyFilter),
@@ -1164,21 +1540,143 @@ self.addEventListener('activate', (event) => {
       broadcastLobby();
       schedulePersistBoardRooms();
     }
+    if (cardRooms.pruneExpiredRooms()) {
+      broadcastCardLobby();
+      schedulePersistCardRooms();
+    }
   }, 60_000);
   cleanupTimer.unref();
 
+  cardWss.on('error', (err) => {
+    console.error('[OnlineCard WS] Server error:', err);
+  });
+
+  const bindCardToken = (ws: WebSocket, meta: CardWsMeta, nextToken: string): void => {
+    if (meta.token && meta.token !== nextToken) {
+      const prev = cardTokenToSockets.get(meta.token);
+      prev?.delete(ws);
+      if (prev && prev.size === 0) cardTokenToSockets.delete(meta.token);
+    }
+    meta.token = nextToken;
+    let set = cardTokenToSockets.get(nextToken);
+    if (!set) {
+      set = new Set();
+      cardTokenToSockets.set(nextToken, set);
+    }
+    set.add(ws);
+  };
+
+  cardWss.on('connection', (ws) => {
+    const initialToken = `cp-${crypto.randomBytes(8).toString('hex')}`;
+    const meta: CardWsMeta = { token: initialToken, isAlive: true };
+    cardSocketToMeta.set(ws, meta);
+    bindCardToken(ws, meta, initialToken);
+    ws.on('error', () => {});
+    ws.on('pong', () => {
+      meta.isAlive = true;
+    });
+    ws.on('message', (rawBuf) => {
+      let msg: OnlineCardClientMessage;
+      try {
+        msg = JSON.parse(rawBuf.toString('utf8')) as OnlineCardClientMessage;
+      } catch {
+        ws.send(JSON.stringify({ type: 'error', code: 'BAD_JSON', message: 'Dữ liệu không hợp lệ.' }));
+        return;
+      }
+      if (!msg || typeof msg.type !== 'string') return;
+      if (msg.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', serverNow: Date.now() }));
+        return;
+      }
+      if (msg.type === 'hello') {
+        const resolved = sanitizeClientToken(msg.playerToken);
+        bindCardToken(ws, meta, resolved);
+        const rec = cardRooms.markConnected(resolved, true);
+        if (rec) {
+          cardRooms.updatePlayerName(resolved, msg.playerName);
+          broadcastCardRoom(rec.roomCode, rec.affectedTokens);
+        }
+        const active = cardRooms.getPlayerRoomCode(resolved);
+        ws.send(
+          JSON.stringify({
+            type: 'welcome',
+            playerToken: resolved,
+            serverNow: Date.now(),
+            activeRoomCode: active,
+          })
+        );
+        ws.send(
+          JSON.stringify({
+            type: 'lobby_rooms',
+            rooms: cardRooms.listPublicRooms(meta.lobbyFilter),
+          })
+        );
+        if (active) {
+          const snap = cardRooms.getSnapshotForToken(active, resolved);
+          if (snap) ws.send(JSON.stringify({ type: 'room_state', snapshot: snap }));
+        }
+        return;
+      }
+      if (msg.type === 'subscribe_lobby') {
+        meta.lobbyFilter = parseCardGameFilter(msg.gameType);
+        ws.send(
+          JSON.stringify({
+            type: 'lobby_rooms',
+            rooms: cardRooms.listPublicRooms(meta.lobbyFilter),
+          })
+        );
+        return;
+      }
+      executeCardAction(meta.token, msg, (direct) => {
+        if (direct.type !== 'room_left' && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(direct));
+        }
+      });
+    });
+    ws.on('close', () => {
+      cardSocketToMeta.delete(ws);
+      const set = cardTokenToSockets.get(meta.token);
+      if (set) {
+        set.delete(ws);
+        if (set.size === 0) cardTokenToSockets.delete(meta.token);
+      }
+      if (
+        (cardTokenToSockets.get(meta.token)?.size ?? 0) === 0 &&
+        (cardTokenToSse.get(meta.token)?.size ?? 0) === 0
+      ) {
+        const upd = cardRooms.markConnected(meta.token, false);
+        if (upd) broadcastCardRoom(upd.roomCode, upd.affectedTokens);
+      }
+    });
+  });
+
+  const cardHeartbeatTimer = setInterval(() => {
+    for (const [sock, meta] of cardSocketToMeta.entries()) {
+      if (!meta.isAlive) {
+        sock.terminate();
+        continue;
+      }
+      meta.isAlive = false;
+      sock.ping();
+    }
+  }, 25_000);
+  cardHeartbeatTimer.unref();
+
   process.once('SIGINT', () => {
     flushPersistBoardRoomsSync();
+    flushPersistCardRoomsSync();
     process.exit(0);
   });
   process.once('SIGTERM', () => {
     flushPersistBoardRoomsSync();
+    flushPersistCardRoomsSync();
     process.exit(0);
   });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`[ChronosFlow] Server running on http://0.0.0.0:${PORT}`);
     console.log(`[ChronosFlow] Online Board Games WS active on ${BOARD_WS_PATH}`);
+    console.log(`[ChronosFlow] Online Card Games WS active on ${CARD_WS_PATH}`);
     console.log(`[ChronosFlow] Per-User JSON DB Dir: ${USERS_DIR}`);
   });
 }

@@ -72,7 +72,7 @@ export function HeroSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div
               {...liquidPointer}
-              className="lg:col-span-8 rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-4 soft-card ux-liquid-glass ux-liquid-interactive"
+              className="lg:col-span-8 rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-4 ux-liquid-glass ux-liquid-interactive"
             >
               <div className="space-y-3">
                 <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">

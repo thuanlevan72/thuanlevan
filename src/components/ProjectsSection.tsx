@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PORTFOLIO_PROJECTS } from '../data/portfolioData.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import {
   filterProjects,
@@ -15,6 +16,38 @@ interface ProjectsSectionProps {
 export function ProjectsSection({ template }: ProjectsSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<ProjectCategory>('all');
   const reveal = useScrollReveal<HTMLElement>();
+  const liquidPointer = useLiquidPointer();
+  const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const filterTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [filterThumb, setFilterThumb] = useState({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+  });
+
+  const measureFilterThumb = useCallback(() => {
+    const container = filterBarRef.current;
+    const activeBtn = filterTabRefs.current[selectedCategory];
+    if (!container || !activeBtn) return;
+    setFilterThumb({
+      x: activeBtn.offsetLeft,
+      y: activeBtn.offsetTop,
+      width: activeBtn.offsetWidth,
+      height: activeBtn.offsetHeight,
+      ready: true,
+    });
+  }, [selectedCategory]);
+
+  useLayoutEffect(() => {
+    measureFilterThumb();
+    const container = filterBarRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureFilterThumb);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measureFilterThumb]);
 
   const counts = useMemo(() => getProjectCategoryCounts(PORTFOLIO_PROJECTS), []);
   const visibleProjects = useMemo(
@@ -70,22 +103,36 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
 
         <div
           id="project-filters"
+          ref={filterBarRef}
           role="tablist"
           aria-label="Lọc dự án kỹ thuật theo lĩnh vực"
-          className="ux-liquid-pill flex items-center gap-1 p-1.5 rounded-2xl overflow-x-auto max-w-full shrink-0"
+          className="ux-liquid-pill relative flex items-center gap-1 p-1.5 rounded-2xl overflow-x-auto max-w-full shrink-0"
         >
+          <span
+            aria-hidden="true"
+            style={{
+              width: filterThumb.width,
+              height: filterThumb.height,
+              transform: `translate3d(${filterThumb.x}px, ${filterThumb.y}px, 0)`,
+              opacity: filterThumb.ready ? 1 : 0,
+            }}
+            className="ux-liquid-thumb rounded-xl"
+          />
           {filterTabs.map((tab) => {
             const isActive = selectedCategory === tab.id;
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  filterTabRefs.current[tab.id] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedCategory(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative z-10 px-3.5 py-2 rounded-xl text-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] font-semibold shadow-[0_0_0_1px_var(--ux-line-2),0_4px_12px_-4px_var(--ux-shadow)]'
+                    ? 'text-[var(--ux-ink)] font-semibold'
                     : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] font-medium'
                 }`}
               >
@@ -108,7 +155,8 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
               <article
                 key={project.id}
                 data-category={project.category}
-                className={`project-card soft-card p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-5 ${
+                {...liquidPointer}
+                className={`project-card soft-card ux-liquid-interactive p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-5 ${
                   isLead ? 'md:col-span-2 lg:col-span-3' : ''
                 }`}
               >

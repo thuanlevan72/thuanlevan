@@ -4,6 +4,7 @@ import {
   AI_AGENT_PRINCIPLES,
   SKILL_GROUPS,
 } from '../data/portfolioData.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import { ProfileTemplateId } from '../utils/portfolioLogic.ts';
 
@@ -14,6 +15,7 @@ interface SkillsSectionProps {
 export function SkillsSection({ template }: SkillsSectionProps) {
   const isQuiet = template === 'introvert';
   const reveal = useScrollReveal<HTMLElement>();
+  const liquidPointer = useLiquidPointer();
 
   return (
     <section
@@ -56,7 +58,8 @@ export function SkillsSection({ template }: SkillsSectionProps) {
               <div
                 key={group.id}
                 style={{ '--ux-stagger-i': idx } as CSSProperties}
-                className="soft-card ux-card-glow ux-stagger-item p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
+                {...liquidPointer}
+                className="soft-card ux-liquid-interactive ux-card-glow ux-stagger-item p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">

@@ -126,7 +126,7 @@ export const QuickCapturePalette: React.FC<QuickCapturePaletteProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/55 pt-16 px-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] shadow-2xl overflow-hidden"
+        className="ux-modal-pop ux-liquid-glass-strong w-full max-w-xl rounded-2xl overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-label="Thu thập nhanh công việc"

@@ -7,9 +7,10 @@ import {
   type RelayRoomStateRecord,
   resolveRelayYourSeat,
 } from './cloudBoardRelay.ts';
+import { hashRelayPublicId } from './onlineBoardProtocol.ts';
 import { OnlineBoardRoomManager } from './onlineBoardRoomManager.ts';
 
-test('OnlineBoardRoomManager exportRelayRoomState + resolveRelayYourSeat identify host, guest, and spectator', () => {
+test('OnlineBoardRoomManager exportRelayRoomState hashes public IDs (no secret token leak) and resolveRelayYourSeat identifies roles', () => {
   let now = 1_700_000_000_000;
   const mgr = new OnlineBoardRoomManager({
     now: () => now,
@@ -39,9 +40,14 @@ test('OnlineBoardRoomManager exportRelayRoomState + resolveRelayYourSeat identif
 
   const exported = mgr.exportRelayRoomState(created.roomCode) as RelayRoomStateRecord;
   assert.ok(exported);
-  assert.equal(exported.hostToken, 'pl-host');
-  assert.equal(exported.seatTokens.red, 'pl-host');
-  assert.equal(exported.seatTokens.black, 'pl-guest');
+  const serialized = JSON.stringify(exported);
+  assert.equal(serialized.includes('pl-host'), false, 'Raw host token must never leak to MQTT relay');
+  assert.equal(serialized.includes('pl-guest'), false, 'Raw guest token must never leak to MQTT relay');
+  assert.equal(serialized.includes('pl-viewer'), false, 'Raw spectator token must never leak to MQTT relay');
+
+  assert.equal(exported.hostPublicId, hashRelayPublicId('pl-host', created.roomCode));
+  assert.equal(exported.seatPublicIds.red, hashRelayPublicId('pl-host', created.roomCode));
+  assert.equal(exported.seatPublicIds.black, hashRelayPublicId('pl-guest', created.roomCode));
   assert.equal(resolveRelayYourSeat(exported, 'pl-host'), 'red');
   assert.equal(resolveRelayYourSeat(exported, 'pl-guest'), 'black');
   assert.equal(resolveRelayYourSeat(exported, 'pl-viewer'), 'spectator');
@@ -68,7 +74,7 @@ test('pickQuickMatchRelayRoom skips stale, self-hosted, and wrong-game rooms whi
       spectatorCount: 0,
       openSeat: 'black',
       createdAt: now - 200_000,
-      hostToken: 'pl-other1',
+      hostPublicId: hashRelayPublicId('pl-other1', 'lobby'),
       heartbeatAt: now - 150_000,
     },
     {
@@ -82,7 +88,7 @@ test('pickQuickMatchRelayRoom skips stale, self-hosted, and wrong-game rooms whi
       spectatorCount: 0,
       openSeat: 'black',
       createdAt: now - 10_000,
-      hostToken: 'pl-me',
+      hostPublicId: hashRelayPublicId('pl-me', 'lobby'),
       heartbeatAt: now - 2_000,
     },
     {
@@ -96,7 +102,7 @@ test('pickQuickMatchRelayRoom skips stale, self-hosted, and wrong-game rooms whi
       spectatorCount: 0,
       openSeat: 'black',
       createdAt: now - 8_000,
-      hostToken: 'pl-a',
+      hostPublicId: hashRelayPublicId('pl-a', 'lobby'),
       heartbeatAt: now - 2_000,
     },
     {
@@ -110,7 +116,7 @@ test('pickQuickMatchRelayRoom skips stale, self-hosted, and wrong-game rooms whi
       spectatorCount: 0,
       openSeat: 'white',
       createdAt: now - 5_000,
-      hostToken: 'pl-b',
+      hostPublicId: hashRelayPublicId('pl-b', 'lobby'),
       heartbeatAt: now - 1_000,
     },
   ];

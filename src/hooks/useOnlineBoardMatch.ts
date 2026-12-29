@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardCoord as ChessBoardCoord, ChessPromotionType } from '../utils/chessEngine.ts';
+import type { GoBoardSize, GoCoord } from '../utils/goEngine.ts';
 import type { BoardCoord as XiangqiBoardCoord } from '../utils/xiangqiEngine.ts';
 import { CloudBoardRelay } from '../utils/cloudBoardRelay.ts';
 import {
   BOARD_WS_PATH,
   extractRoomCodeFromInput,
+  getSeatsForGame,
   normalizeRoomCode,
   OnlineBoardGameType,
   OnlineBoardSeat,
@@ -141,12 +143,14 @@ export function readResumableOnlineMatch(gameType: OnlineBoardGameType): Resumab
 }
 
 export function readLatestResumableOnlineMatch(): ResumableOnlineMatch | null {
-  const chess = readResumableOnlineMatch('chess');
-  const xiangqi = readResumableOnlineMatch('xiangqi');
-  if (chess && xiangqi) {
-    return chess.savedAt >= xiangqi.savedAt ? chess : xiangqi;
-  }
-  return chess ?? xiangqi ?? null;
+  const list = [
+    readResumableOnlineMatch('chess'),
+    readResumableOnlineMatch('xiangqi'),
+    readResumableOnlineMatch('go'),
+  ].filter((x): x is ResumableOnlineMatch => x !== null);
+  if (list.length === 0) return null;
+  list.sort((a, b) => b.savedAt - a.savedAt);
+  return list[0];
 }
 
 export function saveResumableOnlineMatch(match: ResumableOnlineMatch): void {
@@ -205,6 +209,12 @@ export interface OnlineErrorMeta {
   attemptedRoomCode?: string;
 }
 
+export interface OnlinePendingMove {
+  from: ChessBoardCoord | XiangqiBoardCoord | GoCoord;
+  to: ChessBoardCoord | XiangqiBoardCoord | GoCoord;
+  sentAt: number;
+}
+
 export interface UseOnlineBoardMatchOptions {
   gameType: OnlineBoardGameType;
   enabled: boolean;
@@ -237,17 +247,14 @@ function buildResumableFromSnapshot(
   if (snap.status !== 'playing' || !snap.yourSeat || snap.yourSeat === 'spectator') {
     return null;
   }
-  const otherSeat =
-    snap.gameType === 'chess'
-      ? snap.yourSeat === 'white'
-        ? 'black'
-        : 'white'
-      : snap.yourSeat === 'red'
-      ? 'black'
-      : 'red';
+  const [firstSeat, secondSeat] = getSeatsForGame(snap.gameType);
+  const otherSeat = snap.yourSeat === firstSeat ? secondSeat : firstSeat;
   const opponentName = snap.players[otherSeat]?.name ?? null;
   const moveCount =
-    snap.chess?.moveHistory.length ?? snap.xiangqi?.moveHistory.length ?? 0;
+    snap.chess?.moveHistory.length ??
+    snap.xiangqi?.moveHistory.length ??
+    snap.go?.moveHistory.length ??
+    0;
 
   return {
     roomCode: snap.roomCode,
@@ -280,6 +287,16 @@ export function useOnlineBoardMatch({
   const [errorMeta, setErrorMeta] = useState<OnlineErrorMeta | null>(null);
   const [clockTickNow, setClockTickNow] = useState<number>(() => Date.now());
   const [connectEpoch, setConnectEpoch] = useState<number>(0);
+  const [pendingMove, setPendingMove] = useState<OnlinePendingMove | null>(null);
+  const pendingMoveTimerRef = useRef<number | null>(null);
+
+  const clearPendingMove = useCallback(() => {
+    if (pendingMoveTimerRef.current !== null) {
+      window.clearTimeout(pendingMoveTimerRef.current);
+      pendingMoveTimerRef.current = null;
+    }
+    setPendingMove(null);
+  }, []);
 
   const wsRef = useRef<WebSocket | null>(null);
   const sseRef = useRef<EventSource | null>(null);
@@ -328,9 +345,10 @@ export function useOnlineBoardMatch({
     };
   }, []);
 
-  // Sync resumableMatch state whenever roomSnapshot changes
+  // Sync resumableMatch state & clear pending move whenever roomSnapshot updates
   useEffect(() => {
     if (!roomSnapshot || roomSnapshot.gameType !== gameType) return;
+    clearPendingMove();
     if (roomSnapshot.status === 'playing') {
       const record = buildResumableFromSnapshot(
         roomSnapshot,
@@ -347,7 +365,7 @@ export function useOnlineBoardMatch({
         prev && prev.roomCode === roomSnapshot.roomCode ? null : prev
       );
     }
-  }, [gameType, roomSnapshot]);
+  }, [clearPendingMove, gameType, roomSnapshot]);
 
   // Refresh resumableMatch when switching gameType
   useEffect(() => {
@@ -446,6 +464,7 @@ export function useOnlineBoardMatch({
                 prev && prev.roomCode === item.roomCode ? null : prev
               );
             } else if (item.type === 'error') {
+              clearPendingMove();
               setErrorMessage(item.message);
               setErrorMeta({
                 code: item.code,
@@ -465,7 +484,7 @@ export function useOnlineBoardMatch({
         return false;
       }
     },
-    [gameType, persistToken]
+    [clearPendingMove, gameType, persistToken]
   );
 
   const sendMessage = useCallback(
@@ -589,6 +608,7 @@ export function useOnlineBoardMatch({
           break;
         }
         case 'error': {
+          clearPendingMove();
           setErrorMessage(parsed.message);
           setErrorMeta({
             code: parsed.code,
@@ -999,11 +1019,17 @@ export function useOnlineBoardMatch({
       }
       transportKindRef.current = null;
     };
-  }, [clearTimers, connectEpoch, enabled, gameType, initialRoomCode, persistToken, postHttpRpc]);
+  }, [clearPendingMove, clearTimers, connectEpoch, enabled, gameType, initialRoomCode, persistToken, postHttpRpc]);
 
-  // Smooth client-side clock countdown between authoritative server updates
+  // Smooth client-side clock countdown (also keeps opponent-disconnect grace timer ticking)
   useEffect(() => {
-    if (!enabled || !roomSnapshot || roomSnapshot.status !== 'playing' || !roomSnapshot.clocksMs) {
+    if (!enabled || !roomSnapshot || roomSnapshot.status !== 'playing') {
+      return;
+    }
+    const oppDisconnected = Object.values(roomSnapshot.players).some(
+      (p) => p && !p.connected && !p.left && p.disconnectedAt !== null
+    );
+    if (!roomSnapshot.clocksMs && !oppDisconnected) {
       return;
     }
     const id = window.setInterval(() => {
@@ -1022,6 +1048,8 @@ export function useOnlineBoardMatch({
     const activeSeat: OnlineBoardSeat =
       roomSnapshot.gameType === 'chess'
         ? roomSnapshot.chess?.position.sideToMove ?? 'white'
+        : roomSnapshot.gameType === 'go'
+        ? roomSnapshot.go?.sideToMove ?? 'black'
         : roomSnapshot.xiangqi?.sideToMove ?? 'red';
     return {
       ...roomSnapshot.clocksMs,
@@ -1034,6 +1062,7 @@ export function useOnlineBoardMatch({
       seatPref?: OnlineSeatPreference;
       isPublic?: boolean;
       timeControl?: OnlineTimeControlId;
+      boardSize?: GoBoardSize;
     }) => {
       userSuspendedRef.current = false;
       setErrorMessage(null);
@@ -1045,6 +1074,7 @@ export function useOnlineBoardMatch({
         seatPref: options?.seatPref ?? 'first',
         isPublic: options?.isPublic ?? true,
         timeControl: options?.timeControl ?? 'untimed',
+        ...(gameType === 'go' ? { boardSize: options?.boardSize ?? 9 } : {}),
       });
     },
     [gameType, sendMessage]
@@ -1093,6 +1123,7 @@ export function useOnlineBoardMatch({
     if (!snap) return;
     if (snap.status === 'playing') {
       userSuspendedRef.current = true;
+      clearPendingMove();
       const saved = buildResumableFromSnapshot(snap, playerTokenRef.current, false);
       if (saved) {
         saveResumableOnlineMatch(saved);
@@ -1108,6 +1139,7 @@ export function useOnlineBoardMatch({
       setErrorMeta(null);
       return;
     }
+    clearPendingMove();
     sendMessage({
       type: 'leave_room',
       roomCode: snap.roomCode,
@@ -1116,11 +1148,12 @@ export function useOnlineBoardMatch({
     setRoomSnapshot(null);
     setErrorMessage(null);
     setErrorMeta(null);
-  }, [sendMessage]);
+  }, [clearPendingMove, sendMessage]);
 
   const leaveRoom = useCallback(() => {
     const code = roomSnapshotRef.current?.roomCode;
     userSuspendedRef.current = false;
+    clearPendingMove();
     clearResumableOnlineMatch(gameType, code);
     setResumableMatch(null);
     sendMessage({
@@ -1131,7 +1164,7 @@ export function useOnlineBoardMatch({
     setRoomSnapshot(null);
     setErrorMessage(null);
     setErrorMeta(null);
-  }, [gameType, sendMessage]);
+  }, [clearPendingMove, gameType, sendMessage]);
 
   const resumeMatch = useCallback(
     (targetRoomCode?: string) => {
@@ -1201,17 +1234,43 @@ export function useOnlineBoardMatch({
 
   const submitMove = useCallback(
     (
-      from: ChessBoardCoord | XiangqiBoardCoord,
-      to: ChessBoardCoord | XiangqiBoardCoord,
+      from: ChessBoardCoord | XiangqiBoardCoord | GoCoord,
+      to: ChessBoardCoord | XiangqiBoardCoord | GoCoord,
       promotion?: ChessPromotionType
     ) => {
       if (!roomSnapshot) return;
+      clearPendingMove();
+      setPendingMove({ from, to, sentAt: Date.now() });
+      pendingMoveTimerRef.current = window.setTimeout(() => {
+        pendingMoveTimerRef.current = null;
+        setPendingMove(null);
+      }, 5000);
       sendMessage({
         type: 'make_move',
         roomCode: roomSnapshot.roomCode,
         from,
         to,
         promotion,
+      });
+    },
+    [clearPendingMove, roomSnapshot, sendMessage]
+  );
+
+  const passTurn = useCallback(() => {
+    if (!roomSnapshot || roomSnapshot.gameType !== 'go') return;
+    sendMessage({
+      type: 'pass_turn',
+      roomCode: roomSnapshot.roomCode,
+    });
+  }, [roomSnapshot, sendMessage]);
+
+  const claimDisconnectOutcome = useCallback(
+    (outcome: 'win' | 'draw') => {
+      if (!roomSnapshot) return;
+      sendMessage({
+        type: 'claim_disconnect_win',
+        roomCode: roomSnapshot.roomCode,
+        outcome,
       });
     },
     [roomSnapshot, sendMessage]
@@ -1265,6 +1324,8 @@ export function useOnlineBoardMatch({
     roomSnapshot,
     resumableMatch,
     displayClocksMs,
+    pendingMove,
+    clockNowMs: clockTickNow + serverOffsetMsRef.current,
     errorMessage,
     errorMeta,
     clearError,
@@ -1278,6 +1339,8 @@ export function useOnlineBoardMatch({
     resumeMatch,
     abandonResumableMatch,
     submitMove,
+    passTurn,
+    claimDisconnectOutcome,
     resign,
     offerDraw,
     respondDraw,

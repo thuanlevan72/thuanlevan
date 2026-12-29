@@ -12,20 +12,34 @@ import {
   getPositionRepetitionKey,
 } from './chessEngine.ts';
 import {
+  createInitialGoState,
+  executeGoMove,
+  executeGoPass,
+  getOppositeGoSide,
+  type GoBoardSize,
+  type GoCoord,
+  type GoGameState,
+  type GoSide,
+} from './goEngine.ts';
+import {
   type BoardCoord as XiangqiBoardCoord,
   createInitialBoard,
   evaluateGameResult as evaluateXiangqiResult,
   executeMove as executeXiangqiMove,
   getOppositeSide as getOppositeXiangqiSide,
+  getXiangqiPositionKey,
   type XiangqiBoard,
   type XiangqiGameResult,
   type XiangqiMove,
   type XiangqiSide,
 } from './xiangqiEngine.ts';
 import {
+  DISCONNECT_CLAIM_GRACE_MS,
   extractRoomCodeFromInput,
+  getGameLabel,
   getSeatsForGame,
   getTimeControlConfig,
+  hashRelayPublicId,
   normalizeRoomCode,
   type OnlineBoardGameType,
   type OnlineBoardSeat,
@@ -35,6 +49,7 @@ import {
   type OnlineRoomStatus,
   type OnlineRoomSummary,
   type OnlineSeatPreference,
+  type OnlineSeriesScore,
   type OnlineTimeControlId,
   sanitizeChatText,
   sanitizePlayerName,
@@ -43,6 +58,8 @@ import {
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_SPECTATORS_PER_ROOM = 12;
 const MAX_CHAT_HISTORY = 40;
+const CHAT_RATE_WINDOW_MS = 8_000;
+const CHAT_RATE_MAX_MSGS = 5;
 const WAITING_ROOM_TTL_MS = 20 * 60_000;
 const FINISHED_ROOM_TTL_MS = 15 * 60_000;
 const DISCONNECTED_PLAYING_TTL_MS = 24 * 60 * 60_000;
@@ -68,6 +85,7 @@ interface InternalRoom {
   status: OnlineRoomStatus;
   isPublic: boolean;
   timeControl: OnlineTimeControlId;
+  boardSize?: GoBoardSize;
   hostToken: string;
   hostName: string;
   seats: Record<string, InternalSeatSlot | null>;
@@ -78,6 +96,9 @@ interface InternalRoom {
   clocksMs: Record<string, number> | null;
   turnStartedAt: number | null;
   matchNumber: number;
+  scoresByToken: Record<string, number>;
+  drawsCount: number;
+  chatTimestampsByToken: Map<string, number[]>;
   createdAt: number;
   updatedAt: number;
   chess?: {
@@ -93,8 +114,10 @@ interface InternalRoom {
     moveHistory: XiangqiMove[];
     lastMove: XiangqiMove | null;
     pliesWithoutCapture: number;
+    positionKeys: string[];
     result: XiangqiGameResult;
   };
+  go?: GoGameState;
 }
 
 export interface RoomActionOk {
@@ -120,6 +143,7 @@ export interface PersistedOnlineRoom {
   status: OnlineRoomStatus;
   isPublic: boolean;
   timeControl: OnlineTimeControlId;
+  boardSize?: GoBoardSize;
   hostToken: string;
   hostName: string;
   seats: Record<string, InternalSeatSlot | null>;
@@ -129,10 +153,13 @@ export interface PersistedOnlineRoom {
   clocksMs: Record<string, number> | null;
   turnStartedAt: number | null;
   matchNumber: number;
+  scoresByToken?: Record<string, number>;
+  drawsCount?: number;
   createdAt: number;
   updatedAt: number;
   chess?: InternalRoom['chess'];
   xiangqi?: InternalRoom['xiangqi'];
+  go?: InternalRoom['go'];
 }
 
 export interface OnlineBoardRoomManagerOptions {
@@ -170,8 +197,9 @@ export class OnlineBoardRoomManager {
   }
 
   private createInitialGamePayload(
-    gameType: OnlineBoardGameType
-  ): Pick<InternalRoom, 'chess' | 'xiangqi'> {
+    gameType: OnlineBoardGameType,
+    boardSize: GoBoardSize = 9
+  ): Pick<InternalRoom, 'chess' | 'xiangqi' | 'go'> {
     if (gameType === 'chess') {
       const initPos = createInitialPosition();
       return {
@@ -184,13 +212,20 @@ export class OnlineBoardRoomManager {
         },
       };
     }
+    if (gameType === 'go') {
+      return {
+        go: createInitialGoState(boardSize, 6.5),
+      };
+    }
+    const initXqBoard = createInitialBoard();
     return {
       xiangqi: {
-        board: createInitialBoard(),
+        board: initXqBoard,
         sideToMove: 'red',
         moveHistory: [],
         lastMove: null,
         pliesWithoutCapture: 0,
+        positionKeys: [getXiangqiPositionKey(initXqBoard, 'red')],
         result: { status: 'ongoing', reason: null, winner: null },
       },
     };
@@ -232,6 +267,9 @@ export class OnlineBoardRoomManager {
   private resolveCurrentTurnSeat(room: InternalRoom): OnlineBoardSeat {
     if (room.gameType === 'chess' && room.chess) {
       return room.chess.position.sideToMove;
+    }
+    if (room.gameType === 'go' && room.go) {
+      return room.go.sideToMove;
     }
     return room.xiangqi?.sideToMove ?? 'red';
   }
@@ -286,6 +324,39 @@ export class OnlineBoardRoomManager {
     return this.collectRoomTokens(room);
   }
 
+  private recordMatchOutcome(room: InternalRoom, winnerSeat: OnlineBoardSeat | null): void {
+    if (winnerSeat === null) {
+      room.drawsCount += 1;
+      return;
+    }
+    const winnerToken = room.seats[winnerSeat]?.token;
+    if (winnerToken) {
+      room.scoresByToken[winnerToken] = (room.scoresByToken[winnerToken] ?? 0) + 1;
+    }
+  }
+
+  private buildSeriesScore(
+    room: InternalRoom,
+    yourSeat: OnlineBoardSeat | 'spectator' | null
+  ): OnlineSeriesScore {
+    const [firstSeat, secondSeat] = getSeatsForGame(room.gameType);
+    const firstTok = room.seats[firstSeat]?.token ?? null;
+    const secondTok = room.seats[secondSeat]?.token ?? null;
+    const firstSeatWins = firstTok ? room.scoresByToken[firstTok] ?? 0 : 0;
+    const secondSeatWins = secondTok ? room.scoresByToken[secondTok] ?? 0 : 0;
+    const yourWins =
+      yourSeat === firstSeat ? firstSeatWins : yourSeat === secondSeat ? secondSeatWins : 0;
+    const opponentWins =
+      yourSeat === firstSeat ? secondSeatWins : yourSeat === secondSeat ? firstSeatWins : 0;
+    return {
+      firstSeatWins,
+      secondSeatWins,
+      draws: room.drawsCount,
+      yourWins,
+      opponentWins,
+    };
+  }
+
   getSnapshotForToken(roomCode: string, token: string): OnlineRoomSnapshot | null {
     const room = this.rooms.get(normalizeRoomCode(roomCode));
     if (!room) return null;
@@ -304,6 +375,7 @@ export class OnlineBoardRoomManager {
       status: room.status,
       isPublic: room.isPublic,
       timeControl: room.timeControl,
+      ...(room.gameType === 'go' ? { boardSize: room.boardSize ?? room.go?.boardSize ?? 9 } : {}),
       yourSeat,
       players: {
         [firstSeat]: this.buildPublicPlayer(firstSeat, room.seats[firstSeat]),
@@ -316,6 +388,7 @@ export class OnlineBoardRoomManager {
       clocksMs: this.getSnapshotClocks(room, now),
       turnStartedAt: room.turnStartedAt,
       matchNumber: room.matchNumber,
+      seriesScore: this.buildSeriesScore(room, yourSeat),
       serverNow: now,
       chess: room.chess
         ? {
@@ -333,7 +406,23 @@ export class OnlineBoardRoomManager {
             moveHistory: [...room.xiangqi.moveHistory],
             lastMove: room.xiangqi.lastMove,
             pliesWithoutCapture: room.xiangqi.pliesWithoutCapture,
+            positionKeys: [...room.xiangqi.positionKeys],
             result: { ...room.xiangqi.result },
+          }
+        : undefined,
+      go: room.go
+        ? {
+            boardSize: room.go.boardSize,
+            board: room.go.board,
+            sideToMove: room.go.sideToMove,
+            komi: room.go.komi,
+            capturesByBlack: room.go.capturesByBlack,
+            capturesByWhite: room.go.capturesByWhite,
+            consecutivePasses: room.go.consecutivePasses,
+            previousPositionKey: room.go.previousPositionKey,
+            lastMove: room.go.lastMove,
+            moveHistory: [...room.go.moveHistory],
+            result: { ...room.go.result },
           }
         : undefined,
     };
@@ -341,24 +430,34 @@ export class OnlineBoardRoomManager {
 
   exportRelayRoomState(roomCode: string): {
     roomCode: string;
-    hostToken: string;
-    seatTokens: Record<string, string | null>;
-    spectatorTokens: string[];
+    hostPublicId: string;
+    lobbyHostPublicId: string;
+    seatPublicIds: Record<string, string | null>;
+    spectatorPublicIds: string[];
     snapshot: OnlineRoomSnapshot;
     lobbySummary: OnlineRoomSummary | null;
     heartbeatAt: number;
   } | null {
     const room = this.rooms.get(normalizeRoomCode(roomCode));
     if (!room) return null;
-    const snapshot = this.getSnapshotForToken(room.roomCode, room.hostToken);
-    if (!snapshot) return null;
+    const rawSnapshot = this.getSnapshotForToken(room.roomCode, room.hostToken);
+    if (!rawSnapshot) return null;
+    const snapshot: OnlineRoomSnapshot = {
+      ...rawSnapshot,
+      yourSeat: null,
+      seriesScore: {
+        ...rawSnapshot.seriesScore,
+        yourWins: 0,
+        opponentWins: 0,
+      },
+    };
 
     const [firstSeat, secondSeat] = getSeatsForGame(room.gameType);
     const p1 = room.seats[firstSeat];
     const p2 = room.seats[secondSeat];
-    const seatTokens: Record<string, string | null> = {
-      [firstSeat]: p1?.token ?? null,
-      [secondSeat]: p2?.token ?? null,
+    const seatPublicIds: Record<string, string | null> = {
+      [firstSeat]: p1?.token ? hashRelayPublicId(p1.token, room.roomCode) : null,
+      [secondSeat]: p2?.token ? hashRelayPublicId(p2.token, room.roomCode) : null,
     };
 
     const playerCount = (p1 && !p1.left ? 1 : 0) + (p2 && !p2.left ? 1 : 0);
@@ -372,6 +471,7 @@ export class OnlineBoardRoomManager {
             status: room.status,
             isPublic: room.isPublic,
             timeControl: room.timeControl,
+            ...(room.gameType === 'go' ? { boardSize: room.boardSize ?? room.go?.boardSize ?? 9 } : {}),
             playerCount,
             spectatorCount: room.spectators.size,
             openSeat,
@@ -381,9 +481,12 @@ export class OnlineBoardRoomManager {
 
     return {
       roomCode: room.roomCode,
-      hostToken: room.hostToken,
-      seatTokens,
-      spectatorTokens: Array.from(room.spectators.keys()),
+      hostPublicId: hashRelayPublicId(room.hostToken, room.roomCode),
+      lobbyHostPublicId: hashRelayPublicId(room.hostToken, 'lobby'),
+      seatPublicIds,
+      spectatorPublicIds: Array.from(room.spectators.keys()).map((t) =>
+        hashRelayPublicId(t, room.roomCode)
+      ),
       snapshot,
       lobbySummary,
       heartbeatAt: this.nowFn(),
@@ -412,6 +515,7 @@ export class OnlineBoardRoomManager {
         status: room.status,
         isPublic: room.isPublic,
         timeControl: room.timeControl,
+        ...(room.gameType === 'go' ? { boardSize: room.boardSize ?? room.go?.boardSize ?? 9 } : {}),
         playerCount,
         spectatorCount: room.spectators.size,
         openSeat,
@@ -453,12 +557,15 @@ export class OnlineBoardRoomManager {
       seatPref?: OnlineSeatPreference;
       isPublic?: boolean;
       timeControl?: OnlineTimeControlId;
+      boardSize?: GoBoardSize;
     }
   ): RoomActionResult {
     const prevLeave = this.leaveCurrentIfAny(token);
     const now = this.nowFn();
     const playerName = sanitizePlayerName(rawPlayerName);
     const gameType = options.gameType;
+    const validBoardSize: GoBoardSize =
+      options.boardSize === 13 || options.boardSize === 19 ? options.boardSize : 9;
     const [firstSeat, secondSeat] = getSeatsForGame(gameType);
     const pref = options.seatPref ?? 'first';
     const chosenSeat: OnlineBoardSeat =
@@ -472,7 +579,7 @@ export class OnlineBoardRoomManager {
 
     const timeControl = getTimeControlConfig(options.timeControl).id;
     const roomCode = this.generateUniqueRoomCode();
-    const payload = this.createInitialGamePayload(gameType);
+    const payload = this.createInitialGamePayload(gameType, validBoardSize);
 
     const room: InternalRoom = {
       roomCode,
@@ -480,6 +587,7 @@ export class OnlineBoardRoomManager {
       status: 'waiting',
       isPublic: options.isPublic ?? true,
       timeControl,
+      ...(gameType === 'go' ? { boardSize: validBoardSize } : {}),
       hostToken: token,
       hostName: playerName,
       seats: {
@@ -493,6 +601,9 @@ export class OnlineBoardRoomManager {
       clocksMs: this.createInitialClocks(gameType, timeControl),
       turnStartedAt: null,
       matchNumber: 1,
+      scoresByToken: {},
+      drawsCount: 0,
+      chatTimestampsByToken: new Map(),
       createdAt: now,
       updatedAt: now,
       ...payload,
@@ -533,7 +644,7 @@ export class OnlineBoardRoomManager {
       return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng #${roomCode}.` };
     }
     if (options.expectedGameType && room.gameType !== options.expectedGameType) {
-      const targetLabel = room.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng';
+      const targetLabel = getGameLabel(room.gameType);
       return {
         ok: false,
         code: 'GAME_MISMATCH',
@@ -841,6 +952,7 @@ export class OnlineBoardRoomManager {
         reason,
         winner,
       };
+      this.recordMatchOutcome(room, winner);
     } else if (room.gameType === 'xiangqi' && room.xiangqi) {
       const winner = getOppositeXiangqiSide(loserSeat as XiangqiSide);
       room.xiangqi.result = {
@@ -848,14 +960,23 @@ export class OnlineBoardRoomManager {
         reason,
         winner,
       };
+      this.recordMatchOutcome(room, winner);
+    } else if (room.gameType === 'go' && room.go) {
+      const winner = getOppositeGoSide(loserSeat as GoSide);
+      room.go.result = {
+        status: winner === 'black' ? 'black_win' : 'white_win',
+        reason,
+        winner,
+      };
+      this.recordMatchOutcome(room, winner);
     }
   }
 
   submitMove(
     token: string,
     rawRoomCode: string,
-    from: ChessBoardCoord | XiangqiBoardCoord,
-    to: ChessBoardCoord | XiangqiBoardCoord,
+    from: ChessBoardCoord | XiangqiBoardCoord | GoCoord,
+    to: ChessBoardCoord | XiangqiBoardCoord | GoCoord,
     promotion?: ChessPromotionType
   ): RoomActionResult {
     const roomCode = normalizeRoomCode(rawRoomCode);
@@ -926,6 +1047,7 @@ export class OnlineBoardRoomManager {
       if (room.chess.result.status !== 'ongoing') {
         room.status = 'finished';
         room.turnStartedAt = null;
+        this.recordMatchOutcome(room, room.chess.result.winner);
       } else {
         room.turnStartedAt = room.clocksMs ? now : null;
       }
@@ -946,13 +1068,16 @@ export class OnlineBoardRoomManager {
 
       const nextPlies = executed.move.captured ? 0 : room.xiangqi.pliesWithoutCapture + 1;
       const nextSide = getOppositeXiangqiSide(executed.move.piece.side);
-      const nextResult = evaluateXiangqiResult(executed.nextBoard, nextSide, nextPlies);
+      const nextKey = getXiangqiPositionKey(executed.nextBoard, nextSide);
+      const nextKeys = [...room.xiangqi.positionKeys, nextKey];
+      const nextResult = evaluateXiangqiResult(executed.nextBoard, nextSide, nextPlies, nextKeys);
 
       room.xiangqi.board = executed.nextBoard;
       room.xiangqi.sideToMove = nextSide;
       room.xiangqi.lastMove = executed.move;
       room.xiangqi.moveHistory.push(executed.move);
       room.xiangqi.pliesWithoutCapture = nextPlies;
+      room.xiangqi.positionKeys = nextKeys;
       room.xiangqi.result = nextResult;
 
       if (room.clocksMs) {
@@ -965,6 +1090,7 @@ export class OnlineBoardRoomManager {
       if (nextResult.status !== 'ongoing') {
         room.status = 'finished';
         room.turnStartedAt = null;
+        this.recordMatchOutcome(room, nextResult.winner);
       } else {
         room.turnStartedAt = room.clocksMs ? now : null;
       }
@@ -977,7 +1103,92 @@ export class OnlineBoardRoomManager {
       };
     }
 
+    if (room.gameType === 'go' && room.go) {
+      const executed = executeGoMove(room.go, to.row, to.col);
+      if (!executed) {
+        return { ok: false, code: 'ILLEGAL_MOVE', message: 'Nước đặt quân Cờ Vây không hợp lệ (tự sát hoặc luật Ko).' };
+      }
+
+      room.go = executed.nextState;
+      if (room.clocksMs) {
+        room.clocksMs[activeSeat] = (room.clocksMs[activeSeat] ?? 0) + tcCfg.incrementMs;
+      }
+      room.drawOfferBy = null;
+      room.updatedAt = now;
+      room.turnStartedAt = room.clocksMs ? now : null;
+
+      return {
+        ok: true,
+        roomCode,
+        affectedTokens: this.collectRoomTokens(room),
+        broadcastLobby: false,
+      };
+    }
+
     return { ok: false, code: 'INVALID_ROOM', message: 'Trạng thái phòng không hợp lệ.' };
+  }
+
+  passTurn(token: string, rawRoomCode: string): RoomActionResult {
+    const roomCode = normalizeRoomCode(rawRoomCode);
+    const room = this.rooms.get(roomCode);
+    if (!room) {
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Phòng không còn tồn tại.' };
+    }
+    if (room.gameType !== 'go' || !room.go) {
+      return { ok: false, code: 'UNSUPPORTED_ACTION', message: 'Chỉ bàn Cờ Vây mới hỗ trợ Bỏ lượt.' };
+    }
+    if (room.status !== 'playing') {
+      return { ok: false, code: 'MATCH_NOT_ACTIVE', message: 'Ván đấu chưa bắt đầu hoặc đã kết thúc.' };
+    }
+    const playerSeat = this.getPlayerSeat(room, token);
+    if (!playerSeat) {
+      return { ok: false, code: 'NOT_A_PLAYER', message: 'Khán giả không thể bỏ lượt.' };
+    }
+    const activeSeat = this.resolveCurrentTurnSeat(room);
+    if (playerSeat !== activeSeat) {
+      return { ok: false, code: 'NOT_YOUR_TURN', message: 'Chưa đến lượt đi của bạn.' };
+    }
+
+    const now = this.nowFn();
+    const tcCfg = getTimeControlConfig(room.timeControl);
+    if (room.clocksMs && room.turnStartedAt !== null) {
+      const elapsed = Math.max(0, now - room.turnStartedAt);
+      const remaining = (room.clocksMs[activeSeat] ?? 0) - elapsed;
+      if (remaining <= 0) {
+        room.clocksMs[activeSeat] = 0;
+        this.applyForfeitWin(room, activeSeat, 'timeout', now);
+        return {
+          ok: true,
+          roomCode,
+          affectedTokens: this.collectRoomTokens(room),
+          broadcastLobby: true,
+        };
+      }
+      room.clocksMs[activeSeat] = remaining;
+    }
+
+    const passed = executeGoPass(room.go);
+    room.go = passed.nextState;
+    if (room.clocksMs) {
+      room.clocksMs[activeSeat] = (room.clocksMs[activeSeat] ?? 0) + tcCfg.incrementMs;
+    }
+    room.drawOfferBy = null;
+    room.updatedAt = now;
+
+    if (room.go.result.status !== 'ongoing') {
+      room.status = 'finished';
+      room.turnStartedAt = null;
+      this.recordMatchOutcome(room, room.go.result.winner);
+    } else {
+      room.turnStartedAt = room.clocksMs ? now : null;
+    }
+
+    return {
+      ok: true,
+      roomCode,
+      affectedTokens: this.collectRoomTokens(room),
+      broadcastLobby: room.status === 'finished',
+    };
   }
 
   resign(token: string, rawRoomCode: string): RoomActionResult {
@@ -1056,7 +1267,10 @@ export class OnlineBoardRoomManager {
         room.chess.result = { status: 'draw', reason: 'agreement', winner: null };
       } else if (room.gameType === 'xiangqi' && room.xiangqi) {
         room.xiangqi.result = { status: 'draw', reason: 'agreement', winner: null };
+      } else if (room.gameType === 'go' && room.go) {
+        room.go.result = { status: 'draw', reason: 'agreement', winner: null };
       }
+      this.recordMatchOutcome(room, null);
     }
 
     return {
@@ -1108,9 +1322,10 @@ export class OnlineBoardRoomManager {
       room.clocksMs = this.createInitialClocks(room.gameType, room.timeControl);
       room.turnStartedAt = room.clocksMs ? now : null;
 
-      const fresh = this.createInitialGamePayload(room.gameType);
+      const fresh = this.createInitialGamePayload(room.gameType, room.boardSize ?? 9);
       room.chess = fresh.chess;
       room.xiangqi = fresh.xiangqi;
+      room.go = fresh.go;
     }
 
     return {
@@ -1146,6 +1361,19 @@ export class OnlineBoardRoomManager {
     }
 
     const now = this.nowFn();
+    const recentTimestamps = (room.chatTimestampsByToken.get(token) ?? []).filter(
+      (ts) => now - ts < CHAT_RATE_WINDOW_MS
+    );
+    if (recentTimestamps.length >= CHAT_RATE_MAX_MSGS) {
+      return {
+        ok: false,
+        code: 'RATE_LIMITED',
+        message: 'Bạn nhắn quá nhanh, vui lòng chờ vài giây.',
+      };
+    }
+    recentTimestamps.push(now);
+    room.chatTimestampsByToken.set(token, recentTimestamps);
+
     this.chatSeq += 1;
     room.chat.push({
       id: `msg-${now}-${this.chatSeq}`,
@@ -1164,6 +1392,90 @@ export class OnlineBoardRoomManager {
       roomCode,
       affectedTokens: this.collectRoomTokens(room),
       broadcastLobby: false,
+    };
+  }
+
+  claimDisconnectOutcome(
+    token: string,
+    rawRoomCode: string,
+    outcome: 'win' | 'draw'
+  ): RoomActionResult {
+    const roomCode = normalizeRoomCode(rawRoomCode);
+    const room = this.rooms.get(roomCode);
+    if (!room) {
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: 'Phòng không còn tồn tại.' };
+    }
+    if (room.status !== 'playing') {
+      return { ok: false, code: 'MATCH_NOT_ACTIVE', message: 'Ván đấu chưa bắt đầu hoặc đã kết thúc.' };
+    }
+    const callerSeat = this.getPlayerSeat(room, token);
+    if (!callerSeat) {
+      return { ok: false, code: 'NOT_A_PLAYER', message: 'Chỉ kỳ thủ mới có thể yêu cầu xử kết quả.' };
+    }
+    const [firstSeat, secondSeat] = getSeatsForGame(room.gameType);
+    const oppSeat: OnlineBoardSeat = callerSeat === firstSeat ? secondSeat : firstSeat;
+    const oppSlot = room.seats[oppSeat];
+    if (!oppSlot || oppSlot.connected || oppSlot.disconnectedAt === null) {
+      return {
+        ok: false,
+        code: 'OPPONENT_CONNECTED',
+        message: 'Đối thủ vẫn đang kết nối trực tuyến.',
+      };
+    }
+
+    const now = this.nowFn();
+    const elapsed = Math.max(0, now - oppSlot.disconnectedAt);
+    if (elapsed < DISCONNECT_CLAIM_GRACE_MS) {
+      const waitSec = Math.ceil((DISCONNECT_CLAIM_GRACE_MS - elapsed) / 1000);
+      return {
+        ok: false,
+        code: 'DISCONNECT_GRACE_ACTIVE',
+        message: `Vui lòng chờ thêm ${waitSec} giây để đối thủ có cơ hội kết nối lại.`,
+      };
+    }
+
+    room.status = 'finished';
+    room.drawOfferBy = null;
+    room.turnStartedAt = null;
+    room.updatedAt = now;
+
+    if (outcome === 'draw') {
+      if (room.gameType === 'chess' && room.chess) {
+        room.chess.result = { status: 'draw', reason: 'abandon', winner: null };
+      } else if (room.gameType === 'xiangqi' && room.xiangqi) {
+        room.xiangqi.result = { status: 'draw', reason: 'abandon', winner: null };
+      } else if (room.gameType === 'go' && room.go) {
+        room.go.result = { status: 'draw', reason: 'abandon', winner: null };
+      }
+      this.recordMatchOutcome(room, null);
+    } else {
+      if (room.gameType === 'chess' && room.chess) {
+        room.chess.result = {
+          status: callerSeat === 'white' ? 'white_win' : 'black_win',
+          reason: 'abandon',
+          winner: callerSeat as ChessSide,
+        };
+      } else if (room.gameType === 'xiangqi' && room.xiangqi) {
+        room.xiangqi.result = {
+          status: callerSeat === 'red' ? 'red_win' : 'black_win',
+          reason: 'abandon',
+          winner: callerSeat as XiangqiSide,
+        };
+      } else if (room.gameType === 'go' && room.go) {
+        room.go.result = {
+          status: callerSeat === 'black' ? 'black_win' : 'white_win',
+          reason: 'abandon',
+          winner: callerSeat as GoSide,
+        };
+      }
+      this.recordMatchOutcome(room, callerSeat);
+    }
+
+    return {
+      ok: true,
+      roomCode,
+      affectedTokens: this.collectRoomTokens(room),
+      broadcastLobby: true,
     };
   }
 
@@ -1237,6 +1549,7 @@ export class OnlineBoardRoomManager {
       status: room.status,
       isPublic: room.isPublic,
       timeControl: room.timeControl,
+      ...(room.gameType === 'go' ? { boardSize: room.boardSize ?? room.go?.boardSize ?? 9 } : {}),
       hostToken: room.hostToken,
       hostName: room.hostName,
       seats: clonedSeats,
@@ -1246,10 +1559,13 @@ export class OnlineBoardRoomManager {
       clocksMs: room.clocksMs ? { ...room.clocksMs } : null,
       turnStartedAt: room.turnStartedAt,
       matchNumber: room.matchNumber,
+      scoresByToken: { ...room.scoresByToken },
+      drawsCount: room.drawsCount,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,
       chess: room.chess ? structuredClone(room.chess) : undefined,
       xiangqi: room.xiangqi ? structuredClone(room.xiangqi) : undefined,
+      go: room.go ? structuredClone(room.go) : undefined,
     };
   }
 
@@ -1282,7 +1598,7 @@ export class OnlineBoardRoomManager {
       if (
         !item ||
         typeof item.roomCode !== 'string' ||
-        (item.gameType !== 'chess' && item.gameType !== 'xiangqi')
+        (item.gameType !== 'chess' && item.gameType !== 'xiangqi' && item.gameType !== 'go')
       ) {
         continue;
       }
@@ -1314,6 +1630,9 @@ export class OnlineBoardRoomManager {
         status: item.status === 'playing' || item.status === 'finished' ? item.status : 'waiting',
         isPublic: Boolean(item.isPublic),
         timeControl: getTimeControlConfig(item.timeControl).id,
+        ...(item.gameType === 'go'
+          ? { boardSize: item.boardSize === 13 || item.boardSize === 19 ? item.boardSize : 9 }
+          : {}),
         hostToken: typeof item.hostToken === 'string' ? item.hostToken : '',
         hostName: sanitizePlayerName(item.hostName),
         seats,
@@ -1324,11 +1643,25 @@ export class OnlineBoardRoomManager {
         clocksMs: item.clocksMs ? { ...item.clocksMs } : null,
         turnStartedAt: item.clocksMs && item.status === 'playing' ? now : null,
         matchNumber: typeof item.matchNumber === 'number' && item.matchNumber >= 1 ? item.matchNumber : 1,
+        scoresByToken:
+          item.scoresByToken && typeof item.scoresByToken === 'object'
+            ? { ...item.scoresByToken }
+            : {},
+        drawsCount: typeof item.drawsCount === 'number' && item.drawsCount >= 0 ? item.drawsCount : 0,
+        chatTimestampsByToken: new Map(),
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : now,
         updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : now,
         chess: item.gameType === 'chess' && item.chess ? structuredClone(item.chess) : undefined,
         xiangqi:
-          item.gameType === 'xiangqi' && item.xiangqi ? structuredClone(item.xiangqi) : undefined,
+          item.gameType === 'xiangqi' && item.xiangqi
+            ? {
+                ...structuredClone(item.xiangqi),
+                positionKeys: Array.isArray(item.xiangqi.positionKeys)
+                  ? [...item.xiangqi.positionKeys]
+                  : [getXiangqiPositionKey(item.xiangqi.board, item.xiangqi.sideToMove)],
+              }
+            : undefined,
+        go: item.gameType === 'go' && item.go ? structuredClone(item.go) : undefined,
       };
 
       if (this.isRoomEmptyOfActiveTokens(restoredRoom)) continue;

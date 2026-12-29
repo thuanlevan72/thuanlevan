@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { GALLERY_ARTWORKS } from '../data/portfolioData.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import {
   ArtworkItem,
   GALLERY_TEMPLATE_OPTIONS,
@@ -53,6 +54,7 @@ export function GallerySection({
   });
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [inlinePlayingVideoId, setInlinePlayingVideoId] = useState<string | null>(null);
+  const liquidPointer = useLiquidPointer();
 
   const handleTemplateChange = (nextTemplate: GalleryTemplateId) => {
     setGalleryTemplate(nextTemplate);
@@ -108,7 +110,7 @@ export function GallerySection({
     <section id="gallery" className="pt-8 sm:pt-12 pb-8 space-y-10">
       {/* Exhibition Header & Controls with Subtle Sakura Backdrop */}
       <div className="space-y-6 border-b border-[var(--ux-line)] pb-8">
-        <div className="relative rounded-3xl overflow-hidden bg-[var(--ux-surface)] p-6 sm:p-8 lg:p-10 space-y-6 soft-card">
+        <div className="relative rounded-3xl overflow-hidden p-6 sm:p-8 lg:p-10 space-y-6 soft-card">
           {/* Atmospheric Background Artwork (strictly backdrop, never foreground focus) */}
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
             <img
@@ -439,7 +441,8 @@ export function GallerySection({
                 <figure
                   key={artwork.id}
                   data-gallery-card="true"
-                  className={`${spanClass} cv-gallery-card soft-card group rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-12`}
+                  {...liquidPointer}
+                  className={`${spanClass} cv-gallery-card soft-card ux-liquid-interactive group rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-12`}
                 >
                   <button
                     type="button"

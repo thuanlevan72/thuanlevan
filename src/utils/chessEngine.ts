@@ -230,6 +230,7 @@ export interface ChessGameResult {
     | 'resign'
     | 'agreement'
     | 'timeout'
+    | 'abandon'
     | null;
   winner: ChessSide | null;
 }

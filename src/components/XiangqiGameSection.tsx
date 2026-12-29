@@ -47,7 +47,7 @@ import {
   XiangqiSide,
 } from '../utils/xiangqiEngine.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
-import { formatClockMs } from '../utils/onlineBoardProtocol.ts';
+import { formatClockMs, type OnlineBoardGameType } from '../utils/onlineBoardProtocol.ts';
 import {
   markResumableAutoResume,
   readResumableOnlineMatch,
@@ -81,7 +81,7 @@ interface XiangqiGameSectionProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   initialOnlineRoomCode?: string | null;
-  onSwitchGameWithRoom?: (targetGame: 'chess' | 'xiangqi', roomCode: string) => void;
+  onSwitchGameWithRoom?: (targetGame: OnlineBoardGameType, roomCode: string) => void;
 }
 
 interface SnapshotHistoryItem {
@@ -94,7 +94,7 @@ interface SnapshotHistoryItem {
 const PARTICLE_POOL_SIZE = 32;
 
 function playXiangqiSound(
-  type: 'move' | 'capture' | 'check' | 'win' | 'lose',
+  type: 'move' | 'capture' | 'check' | 'win' | 'lose' | 'tick',
   enabled: boolean,
   audioCtxRef: { current: AudioContext | null }
 ) {
@@ -151,6 +151,8 @@ function playXiangqiSound(
     } else if (type === 'lose') {
       playTone(392, 349.23, 0.18, 0.15, 'triangle', 0);
       playTone(293.66, 220, 0.3, 0.16, 'triangle', 0.15);
+    } else if (type === 'tick') {
+      playTone(880, 620, 0.04, 0.09, 'sine');
     }
   } catch {
     // Ignore audio context blocks
@@ -206,6 +208,13 @@ export function XiangqiGameSection({
   });
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [confirmMobileResign, setConfirmMobileResign] = useState(false);
+
+  useEffect(() => {
+    if (!confirmMobileResign) return;
+    const t = window.setTimeout(() => setConfirmMobileResign(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmMobileResign]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +268,23 @@ export function XiangqiGameSection({
   const fxModeRef = useRef<BoardFxMode>(fxMode);
   fxModeRef.current = fxMode;
   const fxSeqRef = useRef<number>(1);
+  const inCheckActiveRef = useRef<boolean>(false);
+  const pendingMoveRef = useRef<{ from: BoardCoord; to: BoardCoord } | null>(null);
+  const lastOnlineDragMoveRef = useRef<{ from: BoardCoord; to: BoardCoord } | null>(null);
+  const lastTickSecRef = useRef<number>(-1);
+  const pendingFxQueueRef = useRef<
+    Array<{
+      coord: BoardCoord;
+      kind: BoardFxEventKind;
+      spanMult: number;
+      alpha: number;
+      playbackRate: number;
+    }>
+  >([]);
+  const scheduleAnimationLoopRef = useRef<() => void>(() => {});
+  const spawnBoardPixelFxRef = useRef<
+    (coord: BoardCoord, kind: BoardFxEventKind, spanMult?: number, alpha?: number, playbackRate?: number) => void
+  >(() => {});
 
   const ensurePixelFxEngine = useCallback(() => {
     if (pixelFxEngineRef.current || fxModeRef.current === 'off') return;
@@ -268,6 +294,19 @@ export function XiangqiGameSection({
           pixelFxEngineRef.current = new mod.PixelFxCanvasEngine({ maxConcurrent: 10 });
         }
         getPixelFxMetaRef.current = mod.getPixelFxMeta;
+        if (pendingFxQueueRef.current.length > 0 && fxModeRef.current !== 'off') {
+          const queued = pendingFxQueueRef.current.splice(0);
+          for (const item of queued) {
+            spawnBoardPixelFxRef.current(
+              item.coord,
+              item.kind,
+              item.spanMult,
+              item.alpha,
+              item.playbackRate
+            );
+          }
+          scheduleAnimationLoopRef.current();
+        }
       })
       .catch(() => {
         // Ignore transient chunk load failures for optional decorative FX
@@ -322,14 +361,21 @@ export function XiangqiGameSection({
     effectiveGameState === 'playing' &&
     activeGameResult.status === 'ongoing' &&
     (isOnlineMode
-      ? isOnlinePlayer && activeSideToMove === onlineSeat
+      ? isOnlinePlayer && activeSideToMove === onlineSeat && !online.pendingMove
       : gameMode === 'pvp' || (activeSideToMove === playerSide && !isAiThinking));
+
+  pendingMoveRef.current = isOnlineMode && online.pendingMove ? online.pendingMove : null;
 
   const inCheckSide: XiangqiSide | null = useMemo(() => {
     if (isSideInCheck(activeBoard, 'red')) return 'red';
     if (isSideInCheck(activeBoard, 'black')) return 'black';
     return null;
   }, [activeBoard]);
+
+  inCheckActiveRef.current =
+    inCheckSide !== null &&
+    effectiveGameState === 'playing' &&
+    !(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const capturedStats = useMemo(() => {
     const redCaptured: XiangqiPiece[] = [];
@@ -485,11 +531,13 @@ export function XiangqiGameSection({
       const mode = fxModeRef.current;
       const engine = pixelFxEngineRef.current;
       if (mode === 'off') return;
-      if (!engine) {
-        ensurePixelFxEngine();
+      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
       }
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!engine) {
+        if (pendingFxQueueRef.current.length >= 6) pendingFxQueueRef.current.shift();
+        pendingFxQueueRef.current.push({ coord, kind, spanMult, alpha, playbackRate });
+        ensurePixelFxEngine();
         return;
       }
       fxSeqRef.current += 1;
@@ -513,6 +561,7 @@ export function XiangqiGameSection({
     },
     [boardToCanvasPoint, ensurePixelFxEngine]
   );
+  spawnBoardPixelFxRef.current = spawnBoardPixelFx;
 
   const spawnXiangqiMoveEffects = useCallback(
     (move: XiangqiMove, boardAfter: XiangqiBoard, resultStatus: XiangqiGameResult) => {
@@ -566,6 +615,7 @@ export function XiangqiGameSection({
       dragState: dragStateRef.current,
       particles: particlesRef.current,
       shockwaves: shockwavesRef.current,
+      pendingMove: pendingMoveRef.current,
       animTime: animTimeRef.current,
       pixelFxEngine: pixelFxEngineRef.current,
     });
@@ -644,6 +694,13 @@ export function XiangqiGameSection({
         keepRunning = true;
       }
 
+      if (
+        (inCheckActiveRef.current || pendingMoveRef.current !== null) &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
+        keepRunning = true;
+      }
+
       renderCanvasRef.current();
 
       if (keepRunning) {
@@ -655,6 +712,33 @@ export function XiangqiGameSection({
 
     rafRef.current = requestAnimationFrame(tick);
   }, []);
+  scheduleAnimationLoopRef.current = scheduleAnimationLoop;
+
+  // Keep check pulse & pending-move outline smoothly animated
+  useEffect(() => {
+    if ((inCheckSide !== null || online.pendingMove !== null) && effectiveGameState === 'playing') {
+      scheduleAnimationLoop();
+    }
+  }, [effectiveGameState, inCheckSide, online.pendingMove, scheduleAnimationLoop]);
+
+  // Low-time (<30s) tick warning sound for active online clock
+  useEffect(() => {
+    if (!isOnlineMode || effectiveGameState !== 'playing' || !online.displayClocksMs) {
+      lastTickSecRef.current = -1;
+      return;
+    }
+    const activeMs = online.displayClocksMs[activeSideToMove] ?? 0;
+    const secsLeft = Math.ceil(activeMs / 1000);
+    if (secsLeft > 0 && secsLeft <= 30) {
+      const shouldTick = secsLeft <= 10 || secsLeft === 20 || secsLeft === 30;
+      if (shouldTick && lastTickSecRef.current !== secsLeft) {
+        lastTickSecRef.current = secsLeft;
+        playXiangqiSound('tick', soundEnabled, audioCtxRef);
+      }
+    } else {
+      lastTickSecRef.current = -1;
+    }
+  }, [activeSideToMove, effectiveGameState, isOnlineMode, online.displayClocksMs, soundEnabled]);
 
   // ResizeObserver for crisp multi-device Canvas scaling
   useEffect(() => {
@@ -854,7 +938,16 @@ export function XiangqiGameSection({
       setLegalTargets([]);
       setHintMove(null);
 
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const recentDrag = lastOnlineDragMoveRef.current;
+      const matchesRecentDrag =
+        recentDrag !== null &&
+        recentDrag.from.row === m.from.row &&
+        recentDrag.from.col === m.from.col &&
+        recentDrag.to.row === m.to.row &&
+        recentDrag.to.col === m.to.col;
+      lastOnlineDragMoveRef.current = null;
+
+      if (!matchesRecentDrag && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         slideAnimRef.current = {
           piece: m.piece,
           from: m.from,
@@ -897,6 +990,12 @@ export function XiangqiGameSection({
     } else if (prev.status === 'playing' && onlineSnap.status === 'finished') {
       setSelectedSquare(null);
       setLegalTargets([]);
+      if (onlineXq.result.winner) {
+        spawnBoardPixelFx({ row: 4, col: 4 }, 'victory', 2.8, 1, 1.2);
+        spawnBoardPixelFx({ row: 5, col: 4 }, 'victory', 2.6, 0.95, 1.15);
+      } else {
+        spawnBoardPixelFx({ row: 4, col: 4 }, 'draw', 2.4, 0.92, 1.2);
+      }
       const soundType = onlineXq.result.winner
         ? isOnlinePlayer
           ? onlineXq.result.winner === onlineSeat
@@ -905,6 +1004,7 @@ export function XiangqiGameSection({
           : 'win'
         : 'check';
       playXiangqiSound(soundType, soundEnabled, audioCtxRef);
+      scheduleAnimationLoop();
     }
 
     prevOnlineSyncRef.current = {
@@ -1160,6 +1260,7 @@ export function XiangqiGameSection({
         setSelectedSquare(null);
         setLegalTargets([]);
         setHintMove(null);
+        lastOnlineDragMoveRef.current = animateSlide ? null : { from, to };
         online.submitMove(from, to);
         return;
       }
@@ -1342,6 +1443,12 @@ export function XiangqiGameSection({
       ? 'Hai kỳ thủ đã đồng ý thỏa thuận hòa.'
       : activeGameResult.reason === 'timeout'
       ? `${activeGameResult.winner === 'red' ? 'Quân Đen' : 'Quân Đỏ'} đã hết thời gian suy nghĩ.`
+      : activeGameResult.reason === 'abandon'
+      ? activeGameResult.winner === null
+        ? 'Ván đấu xử hòa do đối thủ mất kết nối quá 60 giây.'
+        : 'Đối thủ mất kết nối quá 60 giây — xử thắng theo luật phòng.'
+      : activeGameResult.reason === 'threefold_repetition'
+      ? 'Thế cờ lặp lại 3 lần — xử hòa theo luật phòng.'
       : activeGameResult.reason === 'stalemate'
       ? 'Một bên đã hết toàn bộ nước đi hợp lệ (Luật Khốn Bí Cờ Tướng).'
       : activeGameResult.reason === 'fifty_move_rule'
@@ -1484,7 +1591,9 @@ export function XiangqiGameSection({
                   {getPlayerLabel(topSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
-                  {gameMode === 'ai' && isAiThinking && activeSideToMove === topSide
+                  {isOnlineMode && onlineSnap && onlineSnap.players[topSide] && !onlineSnap.players[topSide]!.connected && !onlineSnap.players[topSide]!.left
+                    ? 'Đang mất kết nối — chờ quay lại...'
+                    : gameMode === 'ai' && isAiThinking && activeSideToMove === topSide
                     ? `Đang tính nước đi (${activeLevelInfo.badge})...`
                     : activeSideToMove === topSide && effectiveGameState === 'playing'
                     ? 'Đang đến lượt đi'
@@ -1496,6 +1605,15 @@ export function XiangqiGameSection({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {isOnlineMode &&
+                onlineSnap &&
+                onlineSnap.players[topSide] &&
+                !onlineSnap.players[topSide]!.connected &&
+                !onlineSnap.players[topSide]!.left && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold">
+                    Mất kết nối
+                  </span>
+                )}
               {inCheckSide === topSide && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-bold">
                   <ShieldAlert className="w-3.5 h-3.5" />
@@ -1505,7 +1623,9 @@ export function XiangqiGameSection({
               <span
                 className={`font-mono text-xs sm:text-sm font-semibold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                   isOnlineMode && online.displayClocksMs && activeSideToMove === topSide && effectiveGameState === 'playing'
-                    ? 'bg-emerald-600 text-white'
+                    ? (online.displayClocksMs[topSide] ?? 0) <= 30_000
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-emerald-600 text-white'
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                 }`}
               >
@@ -1796,10 +1916,10 @@ export function XiangqiGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Trò chơi đang tạm dừng"
-                className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+                className="ux-modal-backdrop absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.82)' }}
               >
-                <div className="w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-slate-700 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                <div className="ux-modal-pop w-full max-w-xs my-auto rounded-2xl bg-[#111827] border border-slate-700 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
                   <p className="text-[11px] font-mono uppercase tracking-widest text-amber-400">
                     Tạm Dừng Ván Cờ
                   </p>
@@ -1854,10 +1974,10 @@ export function XiangqiGameSection({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Kết quả ván Cờ Tướng"
-                className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+                className="ux-modal-backdrop absolute inset-0 flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
                 style={{ backgroundColor: 'rgba(10, 15, 28, 0.85)' }}
               >
-                <div className="w-full max-w-sm my-auto rounded-2xl bg-[#111827] border border-amber-500/40 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
+                <div className="ux-modal-pop w-full max-w-sm my-auto rounded-2xl bg-[#111827] border border-amber-500/40 p-4 sm:p-6 mobile-ls:p-3 text-center space-y-3 sm:space-y-4 mobile-ls:space-y-2 text-white shadow-2xl">
                   <div className="mx-auto w-10 h-10 sm:w-12 sm:h-12 mobile-ls:hidden rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
                     <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
@@ -1955,7 +2075,9 @@ export function XiangqiGameSection({
                   {getPlayerLabel(bottomSide)}
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mobile-ls:hidden">
-                  {effectiveGameState === 'playing' && activeSideToMove === bottomSide
+                  {isOnlineMode && online.pendingMove
+                    ? 'Đang gửi nước đi...'
+                    : effectiveGameState === 'playing' && activeSideToMove === bottomSide
                     ? 'Đến lượt đi'
                     : `Đã ăn ${capturedStats.bottomCaptured.length} quân${
                         capturedStats.bottomDelta !== 0
@@ -1977,7 +2099,9 @@ export function XiangqiGameSection({
                 <span
                   className={`font-mono text-xs sm:text-sm font-bold tabular-nums px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg ${
                     activeSideToMove === bottomSide && effectiveGameState === 'playing'
-                      ? 'bg-emerald-600 text-white'
+                      ? (online.displayClocksMs[bottomSide] ?? 0) <= 30_000
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : 'bg-emerald-600 text-white'
                       : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                   }`}
                 >
@@ -2160,11 +2284,22 @@ export function XiangqiGameSection({
                       <button
                         type="button"
                         disabled={!isOnlinePlayer || onlineSnap.status !== 'playing'}
-                        onClick={online.resign}
-                        className="min-h-[44px] px-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 disabled:opacity-45 text-xs font-semibold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                        onClick={() => {
+                          if (!confirmMobileResign) {
+                            setConfirmMobileResign(true);
+                            return;
+                          }
+                          setConfirmMobileResign(false);
+                          online.resign();
+                        }}
+                        className={`min-h-[44px] px-2 rounded-xl border disabled:opacity-45 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation transition-colors ${
+                          confirmMobileResign
+                            ? 'border-rose-500 bg-rose-600 text-white font-bold animate-pulse'
+                            : 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                        }`}
                       >
                         <Flag className="w-4 h-4 shrink-0" />
-                        Xin Thua
+                        {confirmMobileResign ? 'Chắc chắn?' : 'Xin Thua'}
                       </button>
                     </>
                   )}
@@ -2353,12 +2488,14 @@ export function XiangqiGameSection({
                   gameType="xiangqi"
                   connectionStatus={online.connectionStatus}
                   roomSnapshot={onlineSnap}
+                  clockNowMs={online.clockNowMs}
                   errorMessage={online.errorMessage}
                   onClearError={online.clearError}
                   onResign={online.resign}
                   onOfferDraw={online.offerDraw}
                   onRespondDraw={online.respondDraw}
                   onRequestRematch={online.requestRematch}
+                  onClaimDisconnectOutcome={online.claimDisconnectOutcome}
                   onSuspendMatch={online.suspendMatch}
                   onLeaveRoom={online.leaveRoom}
                   onSendChat={online.sendChat}

@@ -5,6 +5,7 @@
 import { ArrowUp, Mail, Moon, Phone, RefreshCw, Sun } from 'lucide-react';
 import { type MouseEvent, useState } from 'react';
 import { FAQ_ITEMS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import { AppRoute, ThemeMode } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
@@ -16,6 +17,7 @@ export function FaqAndCta() {
     y: '25%',
   });
   const faqReveal = useScrollReveal<HTMLElement>();
+  const liquidPointer = useLiquidPointer();
 
   const handleCtaPointerMove = (e: MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -41,7 +43,10 @@ export function FaqAndCta() {
           </h2>
         </div>
 
-        <div className="ux-liquid-glass rounded-3xl divide-y divide-[var(--ux-line)] overflow-hidden">
+        <div
+          {...liquidPointer}
+          className="ux-liquid-glass ux-liquid-interactive rounded-3xl divide-y divide-[var(--ux-line)] overflow-hidden"
+        >
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openFaqIndex === idx;
             return (

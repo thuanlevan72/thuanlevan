@@ -13,6 +13,7 @@ export type KanbanColumnId = 'todo' | 'in_progress' | 'done';
 export type CognitiveLoad = 'high' | 'medium' | 'low';
 export type EisenhowerQuadrant = 'q1_do' | 'q2_plan' | 'q3_delegate' | 'q4_eliminate';
 export type BlockFlexType = 'soft' | 'hard' | 'meeting' | 'external';
+export type BlockRecurrence = 'none' | 'daily' | 'weekdays' | 'weekly';
 export type FocusPresetId = 'pomodoro' | 'deep50' | 'ultradian90';
 export type SoundscapeId = 'none' | 'white' | 'brown' | 'rain' | 'binaural40';
 export type CalendarProvider = 'google' | 'apple' | 'outlook' | 'chronos';
@@ -75,6 +76,9 @@ export interface TimeBlock {
   projectId?: string;
   hardDeadlineMin?: number; // Optional hard cutoff minute on that day
   completed?: boolean;
+  recurrence?: BlockRecurrence;
+  recurrenceSeriesId?: string;
+  notes?: string;
 }
 
 export interface ExternalCalendarAccount {
@@ -95,6 +99,10 @@ export interface EnergyProfile {
   workdayStartMin: number; // 480 (08:00)
   workdayEndMin: number;   // 1080 (18:00)
   shutdownMin: number;     // 1080 (18:00)
+  lunchStartMin?: number;  // 720 (12:00)
+  lunchEndMin?: number;    // 780 (13:00)
+  protectLunch?: boolean;
+  bufferMinutes?: number;
 }
 
 export interface TeamMember {
@@ -227,4 +235,28 @@ export interface SmartMeetingSuggestion {
   inSharedTroughCount: number;
   totalAttendees: number;
   reason: string;
+}
+
+export interface PositionedTimeBlock {
+  block: TimeBlock;
+  columnIndex: number;
+  totalColumns: number;
+}
+
+export interface DailyCapacityStats {
+  totalMinutes: number;
+  deepMinutes: number;
+  meetingMinutes: number;
+  shallowMinutes: number;
+  capacityMinutes: number;
+  loadPct: number;
+  isOverloaded: boolean;
+}
+
+export interface MonthGridCell {
+  dayOffset: number;
+  dateISO: string;
+  dayOfMonth: number;
+  inCurrentMonth: boolean;
+  isToday: boolean;
 }

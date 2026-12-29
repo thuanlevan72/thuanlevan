@@ -214,9 +214,11 @@ export interface XiangqiGameResult {
     | 'stalemate'
     | 'insufficient_material'
     | 'fifty_move_rule'
+    | 'threefold_repetition'
     | 'resign'
     | 'agreement'
     | 'timeout'
+    | 'abandon'
     | null;
   winner: XiangqiSide | null;
 }
@@ -754,13 +756,52 @@ export function hasInsufficientMaterial(board: XiangqiBoard): boolean {
   return true;
 }
 
+/**
+ * Produces a deterministic compact key representing the Xiangqi board + side to move
+ * for threefold repetition detection.
+ */
+export function getXiangqiPositionKey(board: XiangqiBoard, sideToMove: XiangqiSide): string {
+  let out = '';
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    let emptyRun = 0;
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const p = board[r][c];
+      if (!p) {
+        emptyRun += 1;
+      } else {
+        if (emptyRun > 0) {
+          out += String(emptyRun);
+          emptyRun = 0;
+        }
+        out += p.side === 'red' ? p.type : p.type.toLowerCase();
+      }
+    }
+    if (emptyRun > 0) out += String(emptyRun);
+    if (r < BOARD_ROWS - 1) out += '/';
+  }
+  return `${out}:${sideToMove}`;
+}
+
 export function evaluateGameResult(
   board: XiangqiBoard,
   sideToMove: XiangqiSide,
-  pliesWithoutCapture = 0
+  pliesWithoutCapture = 0,
+  positionKeys?: string[]
 ): XiangqiGameResult {
   if (pliesWithoutCapture >= 100) {
     return { status: 'draw', reason: 'fifty_move_rule', winner: null };
+  }
+  if (positionKeys && positionKeys.length >= 3) {
+    const currentKey = getXiangqiPositionKey(board, sideToMove);
+    let occurrences = 0;
+    for (let i = 0; i < positionKeys.length; i++) {
+      if (positionKeys[i] === currentKey) {
+        occurrences += 1;
+        if (occurrences >= 3) {
+          return { status: 'draw', reason: 'threefold_repetition', winner: null };
+        }
+      }
+    }
   }
   if (hasInsufficientMaterial(board)) {
     return { status: 'draw', reason: 'insufficient_material', winner: null };
