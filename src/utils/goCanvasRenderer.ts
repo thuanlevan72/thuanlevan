@@ -135,6 +135,8 @@ export function renderGoBoard(
     hint: GoCoord | null;
     canInteract: boolean;
     score?: GoScoreSummary | null;
+    deadStoneKeys?: ReadonlySet<string>;
+    atariKeys?: ReadonlySet<string>;
     particles?: GoRenderParticle[];
     shockwaves?: GoShockwave[];
     timeSec: number;
@@ -279,6 +281,10 @@ export function renderGoBoard(
       const py = originY + r * step;
 
       // Ground drop shadow
+      const isDead = params.deadStoneKeys?.has(`${r},${c}`) ?? false;
+      ctx.save();
+      if (isDead) ctx.globalAlpha = 0.42;
+
       ctx.beginPath();
       ctx.arc(px + stoneRadius * 0.08, py + stoneRadius * 0.14, stoneRadius * 0.99, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
@@ -311,12 +317,38 @@ export function renderGoBoard(
       ctx.stroke();
 
       // Last move marker
-      if (params.lastMove && params.lastMove.row === r && params.lastMove.col === c) {
+      if (!isDead && params.lastMove && params.lastMove.row === r && params.lastMove.col === c) {
         ctx.beginPath();
         ctx.arc(px, py, stoneRadius * 0.34, 0, Math.PI * 2);
         ctx.strokeStyle = stone === 'black' ? theme.lastMoveBlack : theme.lastMoveWhite;
         ctx.lineWidth = Math.max(1.8, stoneRadius * 0.16);
         ctx.stroke();
+      }
+      ctx.restore();
+
+      // Dead-stone X mark during scoring phase
+      if (isDead) {
+        ctx.save();
+        ctx.strokeStyle = '#F43F5E';
+        ctx.lineWidth = Math.max(2, stoneRadius * 0.22);
+        const d = stoneRadius * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(px - d, py - d);
+        ctx.lineTo(px + d, py + d);
+        ctx.moveTo(px + d, py - d);
+        ctx.lineTo(px - d, py + d);
+        ctx.stroke();
+        ctx.restore();
+      } else if (params.atariKeys?.has(`${r},${c}`)) {
+        // Pulsing Atari warning ring for 1-liberty stones
+        const pulse = 0.55 + 0.45 * Math.sin(params.timeSec * 7.5);
+        ctx.save();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${pulse})`;
+        ctx.lineWidth = Math.max(1.8, stoneRadius * 0.15);
+        ctx.beginPath();
+        ctx.arc(px, py, stoneRadius * 0.92, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
     }
   }

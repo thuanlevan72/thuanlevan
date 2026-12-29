@@ -274,7 +274,7 @@ export const LEGACY_MOVEMENT_SPEEDS = {
   exhausted: 88,
 } as const;
 
-export const SPEED_SCALE_FACTOR = 0.65; // -35% speed on walk, run, breath-hold & fatigued walk
+export const SPEED_SCALE_FACTOR = 0.95; // Balanced snappy walk/sprint while keeping stealth tense
 
 export const MOVEMENT_SPEEDS = {
   walk: LEGACY_MOVEMENT_SPEEDS.walk * SPEED_SCALE_FACTOR, // 100.1 px/s
@@ -2469,9 +2469,7 @@ export function tickThanhMinhSimulation(
   if (prev.activeModal !== 'none') {
     const canIntrudeModal =
       prev.scene !== 'final_interrogation' &&
-      (prev.activeModal === 'journal' ||
-        prev.activeModal === 'memory_echo' ||
-        prev.activeModal === 'radio_tuner');
+      prev.activeModal === 'radio_tuner';
     let modalReadTimer = canIntrudeModal ? (prev.modalReadTimer ?? 0) + dt : 0;
     let uiIntrusionTimer = Math.max(0, (prev.uiIntrusionTimer ?? 0) - dt);
     let modalSanity = prev.sanity;

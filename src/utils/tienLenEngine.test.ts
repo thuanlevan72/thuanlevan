@@ -6,6 +6,7 @@ import {
   chooseTienLenAiMove,
   classifyTienLenCombo,
   createInitialTienLenState,
+  findLegalTienLenPlays,
   passTienLenTurn,
   type PlayingCard,
   playTienLenCards,
@@ -109,4 +110,45 @@ test('Full 4-player Tien Len AI simulation completes cleanly with conserved zero
   assert.ok(state.result, 'Simulated Tien Len game must finish');
   const sumScore = state.players.reduce((s, p) => s + p.score, 0);
   assert.equal(sumScore, 0);
+});
+
+test('findLegalTienLenPlays finds 7+ card straights and TLMN highest-suit straight beaters', () => {
+  const hand = [
+    card(3, 0), card(4, 1), card(5, 2), card(6, 0),
+    card(7, 1), card(8, 2), card(9, 3), card(9, 0),
+  ];
+  const plays = findLegalTienLenPlays(hand, null, 'nam');
+  assert.ok(plays.some((c) => c.type === 'straight' && c.length === 7));
+
+  const tableStr = classifyTienLenCombo(
+    [card(3, 1), card(4, 1), card(5, 1), card(6, 1), card(7, 1), card(8, 1), card(9, 1)],
+    'nam'
+  )!;
+  const beating = findLegalTienLenPlays(hand, tableStr, 'nam');
+  assert.ok(
+    beating.some((c) => c.type === 'straight' && c.length === 7 && c.topCard.suit === 3),
+    'Must discover the 9♥ top-suit straight variant beating 9♣'
+  );
+});
+
+test('Tien Len AI Lv2+ blocks a 1-card-left opponent with its highest legal single', () => {
+  const state = createInitialTienLenState({
+    variant: 'nam',
+    players: [
+      { name: 'AI', isBot: true },
+      { name: 'Danger', isBot: false },
+    ],
+  });
+  state.players[0].hand = [card(6, 0), card(10, 1), card(14, 3)];
+  state.players[1].hand = [card(12, 2)]; // 1 card left!
+  state.tableCombo = classifyTienLenCombo([card(5, 0)], 'nam');
+  state.lastPlayedBy = 1;
+  state.activeSeat = 0;
+  state.firstTurnRequiresLowestCard = false;
+
+  const move = chooseTienLenAiMove(state, 0, 2);
+  assert.equal(move.type, 'play');
+  if (move.type === 'play') {
+    assert.deepEqual(move.cardIds, ['14-3']);
+  }
 });

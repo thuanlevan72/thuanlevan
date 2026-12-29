@@ -3304,7 +3304,39 @@ export function executeHackerCommand(
     }
   }
 
-  const tokens = trimmed.split(/\s+/);
+function tokenizeShellArgs(input: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = '';
+      }
+      continue;
+    }
+    current += ch;
+  }
+  if (current.length > 0) tokens.push(current);
+  return tokens;
+}
+
+  const tokens = tokenizeShellArgs(trimmed);
+  if (tokens.length === 0) return { fx: 'tick', missionCleared: false, nextState: state };
   const cmdRaw = tokens[0].toLowerCase();
   const cmd = cmdRaw === 'sudo' && tokens.length > 1 ? tokens[1].toLowerCase() : cmdRaw;
   const args = cmdRaw === 'sudo' && tokens.length > 1 ? tokens.slice(2) : tokens.slice(1);
@@ -3781,9 +3813,37 @@ export function executeHackerCommand(
   }
 
   if (cmd === 'find') {
-    const patternRaw = args.find((a) => a.includes('*') || a.includes('.')) ?? '*';
+    const nameFlagIdx = args.findIndex((a) => a === '-name' || a === '-iname');
+    const typeFlagIdx = args.findIndex((a) => a === '-type');
+    const dirArg = args.find(
+      (a, idx) =>
+        !a.startsWith('-') &&
+        !a.includes('*') &&
+        idx !== nameFlagIdx + 1 &&
+        idx !== typeFlagIdx + 1
+    );
+    const typeFilter = typeFlagIdx >= 0 ? args[typeFlagIdx + 1]?.toLowerCase() : null;
+    if (typeFilter === 'd') {
+      const dirs = Array.from(new Set(state.files.filter((f) => !f.deleted).map((f) => f.dir)));
+      return appendCmdLog(
+        [{ kind: 'success', text: dirs.join('\n') || state.cwd }],
+        { score: state.score + 30 },
+        'hit',
+        true,
+        'find'
+      );
+    }
+    const patternRaw =
+      (nameFlagIdx >= 0 ? args[nameFlagIdx + 1] : undefined) ??
+      args.find((a) => a.includes('*') || a.includes('.')) ??
+      '*';
     const cleanPat = patternRaw.replace(/^["']|["']$/g, '').replace(/\*/g, '');
-    const hits = state.files.filter((f) => !f.deleted && (!cleanPat || f.path.toLowerCase().includes(cleanPat.toLowerCase())));
+    const scopedDir = dirArg ? normalizeVfsPath(state.cwd, dirArg) : null;
+    const hits = state.files.filter((f) => {
+      if (f.deleted) return false;
+      if (scopedDir && scopedDir !== '/' && !f.path.startsWith(scopedDir)) return false;
+      return !cleanPat || f.path.toLowerCase().includes(cleanPat.toLowerCase());
+    });
     return appendCmdLog(
       [{ kind: hits.length > 0 ? 'success' : 'warn', text: hits.length > 0 ? hits.map((h) => h.path).join('\n') : 'Không tìm thấy.' }],
       { score: state.score + 40 },
@@ -4304,6 +4364,21 @@ export function executeHackerCommand(
     return appendCmdLog([{ kind: fileEditsBroken ? 'warn' : 'success', text: out }], { score: state.score + 45 }, 'hit', true, 'curl');
   }
   if (cmd === 'git') {
+    const sub = (args[0] ?? '').toLowerCase();
+    if (!['pull', 'status', 'log', 'checkout', 'fetch'].includes(sub)) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `git: '${sub || '(empty)'}' không hợp lệ. Dùng: git status | git pull | git log | git checkout` }],
+        {},
+        'error',
+        false
+      );
+    }
+    if (sub === 'status') {
+      return appendCmdLog([{ kind: 'info', text: 'On branch main\nYour branch is behind origin/main by 1 commit.' }], { score: state.score + 20 }, 'hit', true, 'curl');
+    }
+    if (sub === 'log') {
+      return appendCmdLog([{ kind: 'info', text: 'commit 99d04e (origin/main) fix: hotfix release.env\ncommit a1f82c (HEAD) chore: bump config' }], { score: state.score + 20 }, 'hit', true, 'curl');
+    }
     return appendCmdLog(
       [{ kind: 'success', text: 'remote: Enumerating objects: 14, done.\nUpdating a1f82c..99d04e\nFast-forward -> hotfix release.env applied!' }],
       { score: state.score + 55 },
@@ -4396,9 +4471,21 @@ export function executeHackerCommand(
       return appendCmdLog([{ kind: 'success', text: pod ? pod.logs : 'No logs found.' }], { score: state.score + 60 }, 'hit', true, 'kubectl');
     }
     if (sub === 'scale') {
-      const nextPods = state.k8sPods.map((p) => ({ ...p, ready: '3/3', status: 'Running' as const }));
+      const targetArg = args.slice(1).join(' ').trim();
+      const repMatch = targetArg.match(/--replicas=(\d+)/);
+      const hasValidTarget = targetArg.includes('deploy') || targetArg.includes('edge') || targetArg.includes('api');
+      if (!hasValidTarget && !repMatch) {
+        return appendCmdLog(
+          [{ kind: 'error', text: 'Cú pháp: kubectl scale deployment/<tên> --replicas=<số>' }],
+          {},
+          'error',
+          false
+        );
+      }
+      const replicas = repMatch ? Math.max(1, Number(repMatch[1])) : 3;
+      const nextPods = state.k8sPods.map((p) => ({ ...p, ready: `${replicas}/${replicas}`, status: 'Running' as const }));
       return appendCmdLog(
-        [{ kind: 'success', text: 'deployment.apps/edge-api scaled to 3 replicas · All Pods Running (3/3)!' }],
+        [{ kind: 'success', text: `deployment.apps/edge-api scaled to ${replicas} replicas · All Pods Running (${replicas}/${replicas})!` }],
         { k8sPods: nextPods, k8sScaled: true, score: state.score + 90 },
         'link',
         true,
@@ -4408,6 +4495,21 @@ export function executeHackerCommand(
   }
 
   if (cmd === 'terraform') {
+    const sub = (args[0] ?? '').toLowerCase();
+    if (!['init', 'plan', 'apply', 'validate'].includes(sub)) {
+      return appendCmdLog(
+        [{ kind: 'error', text: `terraform: '${sub || '(empty)'}' không hợp lệ. Dùng: terraform init | plan | apply` }],
+        {},
+        'error',
+        false
+      );
+    }
+    if (sub === 'init') {
+      return appendCmdLog([{ kind: 'info', text: 'Terraform has been successfully initialized!' }], { score: state.score + 25 }, 'hit', true, 'terraform');
+    }
+    if (sub === 'plan') {
+      return appendCmdLog([{ kind: 'info', text: 'Plan: 4 to add, 0 to change, 0 to destroy.' }], { score: state.score + 30 }, 'hit', true, 'terraform');
+    }
     return appendCmdLog(
       [{ kind: 'success', text: 'Apply complete! Resources: 4 added, 0 changed, 0 destroyed.\nOutputs: cloud_cluster_ready = true' }],
       { terraformApplied: true, score: state.score + 95 },

@@ -1106,6 +1106,31 @@ export class CloudValleyCanvasController {
       ctx.drawImage(sprite, x, y, w, h);
     }
 
+    // Live floating workshop crafting progress badge above the Farmhouse
+    if (state.artisanQueue.length > 0) {
+      const job = state.artisanQueue[0];
+      const totalDur = Math.max(1, job.totalSeconds || job.remainingSeconds || 1);
+      const pct = Math.max(0, Math.min(100, Math.round((1 - (job.remainingSeconds ?? 0) / totalDur) * 100)));
+      const bx = c.x;
+      const by = y - 14;
+      const label = `⚙ Xưởng: ${state.artisanQueue.length} đơn · ${pct}%`;
+      ctx.save();
+      ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(label).width + 16;
+      ctx.fillStyle = 'rgba(41, 21, 6, 0.88)';
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - tw / 2, by - 11, tw, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FEF3C7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx, by);
+      ctx.restore();
+    }
+
     // Spinning wooden windmill sails on right mill tower
     const hubX = x + w * (222 / 268);
     const hubY = y + h * (72 / 224);

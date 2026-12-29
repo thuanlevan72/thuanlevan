@@ -411,6 +411,7 @@ export function CatFinderGameSection({
     [activeStage, coverTapCounts]
   );
 
+  const [lockQueueOrder, setLockQueueOrder] = useState<boolean>(false);
   const activeQueue = useMemo(
     () => getActiveCatTargetQueue(activeStage, stageSave.foundItemIds, diffConfig.activeQueueLimit),
     [activeStage, stageSave.foundItemIds, diffConfig.activeQueueLimit]
@@ -782,7 +783,7 @@ export function CatFinderGameSection({
       if (foundSet.has(item.id)) return;
       if (!isCatItemAccessible(item, openedCoverIds)) return;
 
-      if (!isItemAllowedByQueue(item, activeQueue)) {
+      if (lockQueueOrder && !isItemAllowedByQueue(item, activeQueue)) {
         catFinderAudio.unlock();
         catFinderAudio.playUnlockLatchSound(muted);
         pushFloatingNotice(
@@ -1819,21 +1820,24 @@ export function CatFinderGameSection({
             }`}
           >
             {diffConfig.activeQueueLimit !== null && (
-              <div
-                className={`shrink-0 snap-start px-2.5 py-1.5 mobile-ls:w-full mobile-ls:px-1 mobile-ls:py-1 mobile-ls:text-center rounded-xl text-[11px] mobile-ls:text-[10px] font-mono font-bold leading-tight ${
-                  isGodRayMode
+              <button
+                type="button"
+                data-testid="cat-queue-lock-toggle"
+                onClick={() => setLockQueueOrder((v) => !v)}
+                className={`shrink-0 snap-start px-2.5 py-1.5 mobile-ls:w-full mobile-ls:px-1 mobile-ls:py-1 mobile-ls:text-center rounded-xl text-[11px] mobile-ls:text-[10px] font-mono font-bold leading-tight cursor-pointer ${
+                  lockQueueOrder
                     ? 'bg-gradient-to-br from-[#7F1D1D] to-[#5A3E44] text-amber-100 border border-amber-400/50'
-                    : 'bg-[#5A3E44] text-[#FFF8FA]'
+                    : 'bg-[#5A3E44] text-[#FFF8FA] border border-white/15'
                 }`}
               >
-                <div>{isGodRayMode ? 'Ánh Xạ' : 'Đang tìm'}</div>
+                <div>{lockQueueOrder ? 'Khóa thứ tự (+25%)' : 'Tìm tự do'}</div>
                 <div className="text-amber-300">
                   {activeQueue.length} · +{Math.max(0, regularItems.length - regularFoundCount - activeQueue.length)} chờ
                 </div>
-              </div>
+              </button>
             )}
 
-            {(diffConfig.activeQueueLimit === null ? regularItems : activeQueue).map((item) => {
+            {((diffConfig.activeQueueLimit === null || !lockQueueOrder) ? regularItems : activeQueue).map((item) => {
               const found = foundSet.has(item.id);
               const isHinted = activeHint?.item.id === item.id;
               return (

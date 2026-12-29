@@ -307,54 +307,61 @@ export function buildForensicDossier(
   const hasAlarm = caseItem.expectedVerdict === 'alarm';
   const hasReject = caseItem.expectedVerdict === 'reject';
 
+  const suspectLabels = [...caseItem.documentFields, ...caseItem.databaseFields]
+    .filter((f) => Boolean(f.suspectId && caseItem.validClueIds.includes(f.suspectId)))
+    .map((f) => f.label);
+  const uniqueSuspectLabels = Array.from(new Set(suspectLabels));
+
   const biometricSummary = hasAlarm
-    ? 'Nhiễu sóng sinh học biên độ cao · Phát hiện bất thường nghiêm trọng ở chữ ký thực thể.'
+    ? 'Nhiễu sóng sinh học ở biên độ không ổn định · Cần đối chiếu chữ ký & dấu ấn thực tế.'
     : hasReject
-      ? 'Sinh trắc ổn định mức người bình thường, nhưng hồ sơ hành chính có điểm không khớp.'
-      : 'Chỉ số sinh trắc & phản xạ đồng tử hoàn toàn khớp hồ sơ lưu trữ.';
+      ? 'Chỉ số sinh trắc bình thường · Kiểm tra kỹ điều khoản hành chính & thời hạn.'
+      : 'Chỉ số sinh trắc & phản xạ đồng tử khớp hồ sơ gốc.';
 
-  const inkAndSealAudit = hasAlarm
-    ? `Mã ấn "${caseItem.sealNumber}" có dấu hiệu sao chép / phản xạ mực đen bất thường dưới phổ UV.`
-    : `Mực con dấu "${caseItem.sealNumber}" đúng chuẩn phôi hành chính Sở Kiểm Duyệt.`;
+  const inkAndSealAudit =
+    uniqueSuspectLabels.length > 0
+      ? `Phổ mực mã ấn "${caseItem.sealNumber}" ghi nhận độ tán xạ nhẹ ở vùng: ${uniqueSuspectLabels.slice(0, 2).join(', ')}.`
+      : `Mực con dấu "${caseItem.sealNumber}" đồng nhất trên toàn phôi giấy.`;
 
+  // Non-spoiling UV scan: points to physical fields showing ink/watermark variance without revealing expected verdict
   const uvScanFinding =
-    caseItem.validClueIds.length > 0
-      ? `Quét UV xác định ${caseItem.validClueIds.length} điểm mâu thuẫn cốt lõi cần đối chiếu kỹ với Sổ Quy Tắc (${hasAlarm ? 'NGUY CƠ AN NINH CAO' : 'SAI LỆCH THỦ TỤC'}).`
-      : 'Quét UV toàn trang: Không phát hiện mực tẩy xóa, không thấy dấu vết dị thường.';
+    uniqueSuspectLabels.length > 0
+      ? `Đèn UV làm sáng dấu mực chìm / tẩy xóa vi mô tại mục [${uniqueSuspectLabels.join(' · ')}]. Hãy tự đối chiếu với Sổ Quy Tắc để kết luận.`
+      : 'Quét UV toàn trang: Không phát hiện mực tẩy xóa hay hình chìm sửa đổi trên các trường chính.';
 
-  const suspectCount = caseItem.validClueIds.length;
-  const firstDocVal = caseItem.documentFields[0]?.value ?? 'thông tin khai báo';
-  const firstDbVal = caseItem.databaseFields[0]?.value ?? 'CSDL lưu trữ';
+  const firstDocField = caseItem.documentFields[0];
+  const firstDbField = caseItem.databaseFields[0];
+  const focusDocField =
+    caseItem.documentFields.find((f) => Boolean(f.suspectId)) ?? firstDocField;
+  const focusDbField =
+    caseItem.databaseFields.find((f) => Boolean(f.suspectId)) ?? firstDbField;
 
   const interrogationTurns: InterrogationTurn[] = [
     {
       id: 'q-verify-record',
-      question: 'Hỏi gắt: Tại sao thông tin đệ trình lại có điểm khác biệt hoặc cần kiểm tra chéo với CSDL gốc?',
+      question: `Đối chất mục [${focusDocField?.label ?? 'Thông tin'}]: Giá trị "${focusDocField?.value ?? ''}" so với dữ liệu gốc ra sao?`,
       answer: hasAlarm
-        ? `"Tôi... hệ thống của các anh bị lỗi rồi! Đừng nhìn vào mục ${firstDbVal}, cứ đóng dấu cho tôi qua ngay lập tức!" (Giọng nói bị méo tần số)`
+        ? `"Mục ${focusDocField?.label ?? 'đó'} là do máy quét sai... đừng đối chiếu với [${focusDbField?.label ?? 'CSDL'}], tôi cần vào ngay!" (Nhịp thở gấp)`
         : hasReject
-          ? `"Thành thật xin lỗi, hồ sơ ghi '${firstDocVal}' là do khâu nhập liệu trước đó chưa kịp cập nhật lại..."`
-          : `"Mọi mục trên giấy (${firstDocVal}) đều khớp 100% với bản gốc trên CSDL (${firstDbVal}), cán bộ cứ kiểm tra thoải mái."`,
-      suspicionCue: hasAlarm
-        ? 'Lộ thái độ né tránh kiểm tra CSDL & méo tần số âm thanh'
-        : hasReject
-          ? 'Thừa nhận có sai sót/quá hạn giấy tờ hành chính'
-          : 'Khớp logic, không có dấu hiệu quanh co',
+          ? `"Thành thật xin lỗi, mục [${focusDocField?.label ?? 'hồ sơ'}] ghi '${focusDocField?.value ?? ''}' vì chưa cập nhật lại theo mẫu mới..."`
+          : `"Mục [${focusDocField?.label ?? 'hồ sơ'}] (${focusDocField?.value ?? ''}) hoàn toàn trùng khớp với CSDL (${focusDbField?.value ?? ''}), cán bộ cứ kiểm tra."`,
+      suspicionCue:
+        hasAlarm || hasReject
+          ? `Ghi nhận phản ứng lúng túng quanh mục [${focusDocField?.label ?? 'khai báo'}]`
+          : 'Phản hồi mạch lạc, khớp dữ liệu lưu trữ',
       exposesDeception: hasAlarm || hasReject,
     },
     {
       id: 'q-forensic-alibi',
-      question: 'Đối chất hiện trường: Xác nhận lại hành trình di chuyển & nguồn gốc mã ấn trước khi tới bàn trực?',
+      question: `Xác nhận mã ấn ${caseItem.sealNumber} và thời điểm trình diện (${caseItem.submittedAt})?`,
       answer: hasAlarm
-        ? `"Mã ấn ${caseItem.sealNumber} do... người quen ở tầng ngầm đưa lúc nửa đêm. Không cần quét UV thêm nữa đâu!"`
+        ? `"Mã ấn ${caseItem.sealNumber} được cấp lúc nửa đêm ở lối phụ... tôi không rõ tên người ký."`
         : hasReject
-          ? `"Tôi tới đúng quầy bằng giấy cũ mang theo (${caseItem.sealNumber}), không mang vật cấm hay giả danh ai cả."`
-          : `"Tôi xuất phát đúng tuyến lúc ${caseItem.submittedAt}, mang mã ấn ${caseItem.sealNumber} hợp lệ từ cổng chính."`,
+          ? `"Tôi mang đúng giấy tờ cũ mã ${caseItem.sealNumber} đến từ lúc ${caseItem.submittedAt}, mong được xem xét."`
+          : `"Tôi xuất phát đúng tuyến lúc ${caseItem.submittedAt}, mang mã ấn ${caseItem.sealNumber} từ quầy chính."`,
       suspicionCue:
-        suspectCount > 0
-          ? hasAlarm
-            ? 'Nguồn gốc mã ấn bất minh · Cảnh báo thực thể xâm nhập'
-            : 'Lỗi thủ tục hành chính đơn thuần, không có yếu tố dị biệt'
+        uniqueSuspectLabels.length > 0
+          ? 'Cần tự đối chiếu mức độ vi phạm theo từng điều trong Sổ Quy Tắc'
           : 'Lịch trình nhất quán với thời gian trình diện',
       exposesDeception: hasAlarm,
     },
@@ -382,12 +389,17 @@ export function evaluateCrossCheckPair(
 ): CrossCheckResult {
   const docSuspect = Boolean(docField.suspectId && caseItem.validClueIds.includes(docField.suspectId));
   const dbSuspect = Boolean(dbField.suspectId && caseItem.validClueIds.includes(dbField.suspectId));
+  const sameSuspectId =
+    Boolean(docField.suspectId && dbField.suspectId && docField.suspectId === dbField.suspectId);
+  const labelOverlap =
+    docField.label.toLowerCase().split(/\s+/).some((w) => w.length >= 3 && dbField.label.toLowerCase().includes(w));
 
-  if (docSuspect || dbSuspect) {
+  // Only flag contradiction when BOTH fields are tied to the suspect clue, or share the same semantic field
+  if (sameSuspectId || (docSuspect && dbSuspect) || (labelOverlap && (docSuspect || dbSuspect))) {
     return {
       hasMismatch: true,
       title: 'PHÁT HIỆN MÂU THUẪN LOGIC!',
-      detail: `Cặp [${docField.label}: "${docField.value}"] ↔ [${dbField.label}: "${dbField.value}"] chứa dấu hiệu bất thường cần đánh dấu NGHI VẤN và đối chiếu Sổ Quy Tắc.`,
+      detail: `Cặp [${docField.label}: "${docField.value}"] ↔ [${dbField.label}: "${dbField.value}"] đối chiếu trực tiếp ra điểm bất thường — hãy đánh dấu NGHI VẤN và kiểm tra Sổ Quy Tắc.`,
     };
   }
 

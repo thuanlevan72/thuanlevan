@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { recordAsmrLevelStars } from '../utils/gameHubProfile.ts';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -741,7 +742,65 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [moves, setMoves] = useState<number>(0);
   const [muted, setMuted] = useState<boolean>(false);
+  const [ambienceOn, setAmbienceOn] = useState<boolean>(false);
+  const [hideSlotGuides, setHideSlotGuides] = useState<boolean>(false);
   const [showRuleClue, setShowRuleClue] = useState<boolean>(false);
+  const ambienceNodeRef = useRef<{ source: AudioBufferSourceNode; gain: GainNode } | null>(null);
+
+  // Soft procedural ASMR rain/room tone toggle
+  useEffect(() => {
+    if (!ambienceOn || muted) {
+      if (ambienceNodeRef.current) {
+        try {
+          ambienceNodeRef.current.source.stop();
+          ambienceNodeRef.current.gain.disconnect();
+        } catch {
+          // ignore
+        }
+        ambienceNodeRef.current = null;
+      }
+      return;
+    }
+    try {
+      const ctx = audioCtxRef.current ?? createAudioContext();
+      if (!ctx) return;
+      audioCtxRef.current = ctx;
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      const bufSize = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.95 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2) * 0.45;
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buf;
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 680;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.09;
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start();
+      ambienceNodeRef.current = { source, gain };
+      return () => {
+        try {
+          source.stop();
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+        ambienceNodeRef.current = null;
+      };
+    } catch {
+      // Audio blocked
+    }
+  }, [ambienceOn, muted]);
   const [activeHint, setActiveHint] = useState<OrganizerHint | null>(null);
   const [snapFeedback, setSnapFeedback] = useState<{
     text: string;
@@ -808,6 +867,10 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
   const markLevelClearedIfNeeded = useCallback(
     (nextItems: OrganizerItemState[]) => {
       const evalRes = evaluateBoardProgress(currentLevel, nextItems);
+      if (evalRes.isComplete) {
+        const stars = hideSlotGuides ? 3 : showRuleClue ? 1 : 2;
+        recordAsmrLevelStars(currentLevel.id, stars);
+      }
       if (evalRes.isComplete) {
         playAsmrSound(ensureAudio(), 'clear', muted);
         setCompletedLevelIds((prev) => {
@@ -976,20 +1039,25 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
       setDraggingId(null);
       setHoveredSlotId(null);
 
-      // Pure click without drag => select + rotate 90 deg smoothly if already snapped or tapped
+      // Pure click without drag => select + rotate 90 deg smoothly!
       if (!drag.moved) {
-        // Restore snap if it was tapped inside a slot, then rotate!
         const pt = clientToBoard(clientX, clientY);
         setItems((prev) => {
           const target = prev.find((i) => i.id === drag.itemId);
           if (!target) return prev;
+          const rotatedDeg = nextRotation(target.rotation);
           const res = resolveItemDrop(
             currentLevel,
             drag.itemId,
             pt.x + drag.offsetX,
             pt.y + drag.offsetY,
-            target.rotation,
+            rotatedDeg,
             prev
+          );
+          playAsmrSound(
+            audioCtxRef.current,
+            res.snapKind === 'perfect-ocd' ? 'perfect-snap' : 'rotate',
+            muted
           );
           return prev.map((it) =>
             it.id === drag.itemId
@@ -997,6 +1065,7 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
                   ...it,
                   x: res.x,
                   y: res.y,
+                  rotation: rotatedDeg,
                   snappedSlotId: res.snappedSlotId,
                   isCorrectlyPlaced: res.isCorrect,
                 }
@@ -1287,6 +1356,32 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
 
           <button
             type="button"
+            data-testid="asmr-hide-guides-btn"
+            onClick={() => setHideSlotGuides((v) => !v)}
+            className={`min-h-[40px] mobile-ls:min-h-[34px] inline-flex items-center gap-1.5 px-3 mobile-ls:px-2 py-1.5 mobile-ls:py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              hideSlotGuides
+                ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
+                : `${subSurfaceClass} hover:border-amber-400`
+            }`}
+          >
+            <span>{hideSlotGuides ? 'Ẩn khung (★3)' : 'Hiện khung'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="asmr-ambience-btn"
+            onClick={() => setAmbienceOn((v) => !v)}
+            className={`min-h-[40px] mobile-ls:min-h-[34px] inline-flex items-center gap-1.5 px-3 mobile-ls:px-2 py-1.5 mobile-ls:py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              ambienceOn
+                ? 'bg-sky-500/20 text-sky-700 dark:text-sky-200 border-sky-400/60 font-bold'
+                : `${subSurfaceClass} hover:border-sky-400`
+            }`}
+          >
+            <span>{ambienceOn ? 'Mưa ASMR: Bật' : 'Mưa ASMR'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowRuleClue((v) => !v)}
             className={`min-h-[40px] mobile-ls:min-h-[34px] inline-flex items-center gap-1.5 px-3 mobile-ls:px-2 py-1.5 mobile-ls:py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               showRuleClue
@@ -1439,9 +1534,11 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
                       ? '#6B8E78'
                       : isHovered || isHintTarget
                         ? '#C59B6D'
-                        : isDark
-                          ? '#4D443D'
-                          : '#CFC2B2'
+                        : hideSlotGuides
+                          ? 'transparent'
+                          : isDark
+                            ? '#4D443D'
+                            : '#CFC2B2'
                   }
                   strokeWidth={isHovered || isHintTarget || isPerfectOccupied ? 1.8 : 1.1}
                   strokeDasharray={isPerfectOccupied ? undefined : '4 4'}

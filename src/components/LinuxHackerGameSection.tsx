@@ -394,7 +394,8 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
     return 'title';
   });
 
-  const [hackerMode, setHackerMode] = useState<HackerMode>('practice');
+  const [hackerMode, setHackerMode] = useState<HackerMode>('speed');
+  const [showMentorHintCmd, setShowMentorHintCmd] = useState<boolean>(false);
   const [selectedStartMission, setSelectedStartMission] = useState<number>(0);
   const [activeDomainFilter, setActiveDomainFilter] = useState<KnowledgeDomainId | 0>(0);
   const [highestReachedMission, setHighestReachedMission] = useState<number>(() =>
@@ -1552,9 +1553,15 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
               </span>
               <span className="text-sky-200 line-clamp-2 sm:truncate">
                 {hackerMode === 'practice' ? (
-                  <>
-                    Thử gõ <strong className="text-amber-300">{smartNextHint.command}</strong> — {smartNextHint.reason}
-                  </>
+                  showMentorHintCmd ? (
+                    <>
+                      Gợi ý cú pháp: <strong className="text-amber-300">{smartNextHint.command}</strong> — {smartNextHint.reason}
+                    </>
+                  ) : (
+                    <>
+                      Gợi ý: {smartNextHint.reason.replace(currentMission.targetToken, '<MÃ_TỪ_LOG>')} (tự gõ trước hoặc bấm &quot;Hiện lệnh&quot;)
+                    </>
+                  )
                 ) : revealedHintOnMission ? (
                   <>
                     Hướng dẫn: {smartNextHint.reason.replace(currentMission.targetToken, '<MÃ_TỪ_LOG>')} (bắt đầu bằng{' '}
@@ -1574,25 +1581,24 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
                   <button
                     type="button"
                     tabIndex={-1}
-                    onClick={() => {
-                      setCommandInput(smartNextHint.command);
-                      inputRef.current?.focus();
-                    }}
-                    className="min-h-[34px] px-2.5 py-1 rounded border border-cyan-500/60 bg-cyan-950/50 hover:bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer"
+                    onClick={() => setShowMentorHintCmd((v) => !v)}
+                    className="min-h-[34px] px-2.5 py-1 rounded border border-amber-500/60 bg-amber-950/40 hover:bg-amber-500/20 text-amber-200 font-bold cursor-pointer"
                   >
-                    Điền lệnh
+                    {showMentorHintCmd ? 'Ẩn lệnh' : 'Hiện lệnh'}
                   </button>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => {
-                      runCommandString(smartNextHint.command);
-                      inputRef.current?.focus();
-                    }}
-                    className="min-h-[34px] px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-[#03120B] font-bold cursor-pointer"
-                  >
-                    Chạy mẫu →
-                  </button>
+                  {showMentorHintCmd && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        setCommandInput(smartNextHint.command);
+                        inputRef.current?.focus();
+                      }}
+                      className="min-h-[34px] px-2.5 py-1 rounded border border-cyan-500/60 bg-cyan-950/50 hover:bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer"
+                    >
+                      Điền vào terminal
+                    </button>
+                  )}
                 </>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { findBestChessMove, type ChessDifficulty, type ChessPosition } from './chessEngine.ts';
+import { findBestGoMove, type GoDifficulty, type GoGameState } from './goEngine.ts';
 import { findBestXiangqiMove, type XiangqiBoard, type XiangqiDifficulty, type XiangqiSide } from './xiangqiEngine.ts';
 
 type AiWorkerRequest =
@@ -14,6 +15,12 @@ type AiWorkerRequest =
       kind: 'chess';
       position: ChessPosition;
       difficulty: ChessDifficulty;
+    }
+  | {
+      id: number;
+      kind: 'go';
+      state: GoGameState;
+      difficulty: GoDifficulty;
     };
 
 self.onmessage = (event: MessageEvent<AiWorkerRequest>) => {
@@ -24,6 +31,9 @@ self.onmessage = (event: MessageEvent<AiWorkerRequest>) => {
       self.postMessage({ id: req.id, move });
     } else if (req.kind === 'chess') {
       const move = findBestChessMove(req.position, req.difficulty);
+      self.postMessage({ id: req.id, move });
+    } else if (req.kind === 'go') {
+      const move = findBestGoMove(req.state, req.difficulty);
       self.postMessage({ id: req.id, move });
     }
   } catch {

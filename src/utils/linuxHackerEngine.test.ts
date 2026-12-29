@@ -436,5 +436,23 @@ test('Missions 17-20 cover apt/tar, chown/usermod, interactive nano/nginx -t, an
   assert.equal(m20Clear.missionCleared, true);
 });
 
+test('Quote-aware shell parser supports quoted grep, find -type/-name, and validates git/terraform/kubectl args', () => {
+  const m1 = createInitialMissionState(0);
+  const firstFile = m1.files.find((f) => !f.deleted && f.dir === m1.cwd)?.name ?? '';
+  const grepQuoted = executeHackerCommand(m1, `grep "not found phrase" ${firstFile}`);
+  assert.equal(grepQuoted.fx, 'hit');
+
+  const findDir = executeHackerCommand(m1, 'find / -type d');
+  assert.equal(findDir.fx, 'hit');
+  const findName = executeHackerCommand(m1, 'find /var -type f -name "*.log"');
+  assert.equal(findName.fx, 'hit');
+
+  assert.equal(executeHackerCommand(m1, 'git foo').fx, 'error');
+  assert.equal(executeHackerCommand(m1, 'git status').fx, 'hit');
+  assert.equal(executeHackerCommand(m1, 'terraform foo').fx, 'error');
+  assert.equal(executeHackerCommand(m1, 'terraform plan').fx, 'hit');
+  assert.equal(executeHackerCommand(m1, 'kubectl scale').fx, 'error');
+});
+
 
 

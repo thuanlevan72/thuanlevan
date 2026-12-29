@@ -18,6 +18,8 @@ interface PlayingCardViewProps {
   disabled?: boolean;
   badge?: string;
   onClick?: () => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerEnter?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   className?: string;
 }
 
@@ -38,9 +40,11 @@ export function PlayingCardView({
   disabled = false,
   badge,
   onClick,
+  onPointerDown,
+  onPointerEnter,
   className = '',
 }: PlayingCardViewProps) {
-  const interactive = Boolean(onClick) && !disabled;
+  const interactive = (Boolean(onClick) || Boolean(onPointerDown)) && !disabled;
 
   if (faceDown || !card) {
     return (
@@ -61,8 +65,10 @@ export function PlayingCardView({
   return (
     <button
       type="button"
-      disabled={disabled || !onClick}
+      disabled={disabled || (!onClick && !onPointerDown)}
       onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerEnter={onPointerEnter}
       aria-label={`${rankLabel} ${SUIT_NAMES_VI[card.suit]}${selected ? ' (đang chọn)' : ''}${locked ? ' (khóa trong phỏm)' : ''}`}
       data-card-id={card.id}
       className={`${SIZE_CLASSES[size]} shrink-0 relative select-none border bg-gradient-to-br from-white via-[#FDFDFB] to-[#EDF1F7] shadow-md transition-all duration-150 ${

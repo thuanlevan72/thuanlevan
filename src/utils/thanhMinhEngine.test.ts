@@ -120,7 +120,11 @@ test('thanhMinh: sprinting consumes runStamina, locks running on exhaustion (for
   assert.equal(fatigueWalkState.exhausted, true);
   assert.equal(fatigueWalkState.isRunning, false);
   const dxFatigue = fatigueWalkState.playerX - xBeforeFatigueWalk;
-  assert.ok(dxFatigue > 12 && dxFatigue < 17, `Expected ~14.3px fatigued walk, got ${dxFatigue}`);
+  const expectedFatigue = MOVEMENT_SPEEDS.exhausted * 0.25;
+  assert.ok(
+    Math.abs(dxFatigue - expectedFatigue) < 1.5,
+    `Expected ~${expectedFatigue.toFixed(1)}px fatigued walk, got ${dxFatigue}`
+  );
 
   // 3. Standing still recovers runStamina; remains exhausted until >= 35%
   let recState: ThanhMinhState = fatigueWalkState;
@@ -381,12 +385,12 @@ test('thanhMinh: peripheral horror phantom spawns behind player and triggers sti
   assert.equal(turnRes.next.activePhantomX, null);
 });
 
-test('thanhMinh: movement speeds are reduced by exact 35% and all 15 scenes are widened', () => {
-  assert.equal(SPEED_SCALE_FACTOR, 0.65);
-  assert.ok(Math.abs(MOVEMENT_SPEEDS.walk - LEGACY_MOVEMENT_SPEEDS.walk * 0.65) < 1e-6);
-  assert.ok(Math.abs(MOVEMENT_SPEEDS.run - LEGACY_MOVEMENT_SPEEDS.run * 0.65) < 1e-6);
-  assert.ok(Math.abs(MOVEMENT_SPEEDS.holdBreath - LEGACY_MOVEMENT_SPEEDS.holdBreath * 0.65) < 1e-6);
-  assert.ok(Math.abs(MOVEMENT_SPEEDS.exhausted - LEGACY_MOVEMENT_SPEEDS.exhausted * 0.65) < 1e-6);
+test('thanhMinh: movement speeds are scaled to 0.95 and all 15 scenes are widened', () => {
+  assert.equal(SPEED_SCALE_FACTOR, 0.95);
+  assert.ok(Math.abs(MOVEMENT_SPEEDS.walk - LEGACY_MOVEMENT_SPEEDS.walk * 0.95) < 1e-6);
+  assert.ok(Math.abs(MOVEMENT_SPEEDS.run - LEGACY_MOVEMENT_SPEEDS.run * 0.95) < 1e-6);
+  assert.ok(Math.abs(MOVEMENT_SPEEDS.holdBreath - LEGACY_MOVEMENT_SPEEDS.holdBreath * 0.95) < 1e-6);
+  assert.ok(Math.abs(MOVEMENT_SPEEDS.exhausted - LEGACY_MOVEMENT_SPEEDS.exhausted * 0.95) < 1e-6);
 
   const sceneKeys = Object.keys(SCENE_META) as SceneId[];
   assert.equal(sceneKeys.length, 15);
@@ -568,7 +572,7 @@ test('thanhMinh: fake-out distraction arms delayed ambush & reading journal trig
   let modalState: ThanhMinhState = {
     ...createInitialThanhMinhState(),
     scene: 'corridor_act1',
-    activeModal: 'journal',
+    activeModal: 'radio_tuner',
     sanity: 80,
     modalReadTimer: 4.75,
   };
@@ -617,7 +621,7 @@ test('thanhMinh: save/load preserves progress across rooms, keepsakes & puzzles 
     bookshelfOrder: [0, 1, 2],
     bookshelfSolved: true,
     radioTunedAct2: true,
-    activeModal: 'journal',
+    activeModal: 'radio_tuner',
     audioVacuumTimer: 1.2,
     panicTimer: 3.1,
     doorJamTimer: 2.5,

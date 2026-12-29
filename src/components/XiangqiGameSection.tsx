@@ -34,6 +34,7 @@ import {
   getLegalMovesForPiece,
   getOppositeSide,
   getXiangqiLevelConfig,
+  getXiangqiPositionKey,
   isSideInCheck,
   PIECE_DISPLAY_INFO,
   PIECE_MATERIAL_VALUE,
@@ -54,6 +55,9 @@ import {
   useOnlineBoardMatch,
 } from '../hooks/useOnlineBoardMatch.ts';
 import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
+import { BoardPuzzleModal } from './BoardPuzzleModal.tsx';
+import { XIANGQI_PUZZLES } from '../utils/boardPuzzles.ts';
+import { loadGameHubProfile, recordBoardMatchResult } from '../utils/gameHubProfile.ts';
 import {
   renderXiangqiBoardCanvas,
   XIANGQI_BOARD_THEMES,
@@ -89,7 +93,16 @@ interface SnapshotHistoryItem {
   sideToMove: XiangqiSide;
   move: XiangqiMove | null;
   pliesWithoutCapture: number;
+  positionKey: string;
 }
+
+const OFFLINE_TIME_CONTROLS = [
+  { id: 'unlimited', label: 'Không giới hạn', baseMs: 0, incMs: 0 },
+  { id: '3+2', label: '3+2', baseMs: 180_000, incMs: 2_000 },
+  { id: '5+3', label: '5+3', baseMs: 300_000, incMs: 3_000 },
+  { id: '10+0', label: '10+0', baseMs: 600_000, incMs: 0 },
+] as const;
+type OfflineTimeControlId = (typeof OFFLINE_TIME_CONTROLS)[number]['id'];
 
 const PARTICLE_POOL_SIZE = 32;
 
@@ -197,9 +210,32 @@ export function XiangqiGameSection({
   const [lastMove, setLastMove] = useState<XiangqiMove | null>(null);
   const [hintMove, setHintMove] = useState<XiangqiMove | null>(null);
   const [moveHistory, setMoveHistory] = useState<XiangqiMove[]>([]);
-  const [snapshots, setSnapshots] = useState<SnapshotHistoryItem[]>(() => [
-    { board: createInitialBoard(), sideToMove: 'red', move: null, pliesWithoutCapture: 0 },
-  ]);
+  const [snapshots, setSnapshots] = useState<SnapshotHistoryItem[]>(() => {
+    const init = createInitialBoard();
+    return [
+      {
+        board: init,
+        sideToMove: 'red',
+        move: null,
+        pliesWithoutCapture: 0,
+        positionKey: getXiangqiPositionKey(init, 'red'),
+      },
+    ];
+  });
+  const [reviewPlyIndex, setReviewPlyIndex] = useState<number | null>(null);
+  const [hintThinking, setHintThinking] = useState<boolean>(false);
+  const [timeControlId, setTimeControlId] = useState<OfflineTimeControlId>('unlimited');
+  const [offlineClocksMs, setOfflineClocksMs] = useState<{ red: number; black: number }>({
+    red: 0,
+    black: 0,
+  });
+  const [xqProfile, setXqProfile] = useState(() => loadGameHubProfile().boards.xiangqi);
+  const [lastEloDelta, setLastEloDelta] = useState<number | null>(null);
+  const [showPuzzleModal, setShowPuzzleModal] = useState<boolean>(false);
+  const [activePuzzleIdx, setActivePuzzleIdx] = useState<number | null>(null);
+  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
+  const [puzzleMessage, setPuzzleMessage] = useState<string | null>(null);
+  const recordedResultRef = useRef<object | null>(null);
   const [pliesWithoutCapture, setPliesWithoutCapture] = useState(0);
   const [gameResult, setGameResult] = useState<XiangqiGameResult>({
     status: 'ongoing',
@@ -334,10 +370,20 @@ export function XiangqiGameSection({
   const onlineSeat = onlineSnap?.yourSeat ?? null;
   const isOnlinePlayer = onlineSeat === 'red' || onlineSeat === 'black';
 
-  const activeBoard = isOnlineMode && onlineXq ? onlineXq.board : board;
+  const activeBoard =
+    isOnlineMode && onlineXq
+      ? onlineXq.board
+      : reviewPlyIndex !== null && snapshots[reviewPlyIndex]
+      ? snapshots[reviewPlyIndex].board
+      : board;
   const activeSideToMove = isOnlineMode && onlineXq ? onlineXq.sideToMove : sideToMove;
   const activeMoveHistory = isOnlineMode && onlineXq ? onlineXq.moveHistory : moveHistory;
-  const activeLastMove = isOnlineMode && onlineXq ? onlineXq.lastMove : lastMove;
+  const activeLastMove =
+    isOnlineMode && onlineXq
+      ? onlineXq.lastMove
+      : reviewPlyIndex !== null && snapshots[reviewPlyIndex]
+      ? snapshots[reviewPlyIndex].move
+      : lastMove;
   const activeGameResult = isOnlineMode && onlineXq ? onlineXq.result : gameResult;
 
   const effectiveGameState: GameState = isOnlineMode
@@ -362,7 +408,7 @@ export function XiangqiGameSection({
     activeGameResult.status === 'ongoing' &&
     (isOnlineMode
       ? isOnlinePlayer && activeSideToMove === onlineSeat && !online.pendingMove
-      : gameMode === 'pvp' || (activeSideToMove === playerSide && !isAiThinking));
+      : reviewPlyIndex === null && (gameMode === 'pvp' || (activeSideToMove === playerSide && !isAiThinking)));
 
   pendingMoveRef.current = isOnlineMode && online.pendingMove ? online.pendingMove : null;
 
@@ -813,10 +859,46 @@ export function XiangqiGameSection({
       const executed = executeMove(currentBoard, from, to);
       if (!executed) return false;
 
-      const { nextBoard, move } = executed;
+      const nextBoard = executed.nextBoard;
+      const { move } = executed;
       const nextPlies = move.captured ? 0 : currentPliesWithoutCap + 1;
       const nextSide = getOppositeSide(move.piece.side);
-      const nextResult = evaluateGameResult(nextBoard, nextSide, nextPlies);
+      const nextPositionKey = getXiangqiPositionKey(nextBoard, nextSide);
+      const nextSnapshots: SnapshotHistoryItem[] = [
+        ...currentSnapshots,
+        {
+          board: nextBoard,
+          sideToMove: nextSide,
+          move,
+          pliesWithoutCapture: nextPlies,
+          positionKey: nextPositionKey,
+        },
+      ];
+      const nextResult = evaluateGameResult(
+        nextBoard,
+        nextSide,
+        nextPlies,
+        nextSnapshots.map((s) => s.positionKey)
+      );
+
+      // Puzzle mode validation (1-move Sát Cuộc)
+      if (activePuzzleIdx !== null) {
+        const pz = XIANGQI_PUZZLES[activePuzzleIdx];
+        if (pz) {
+          const isMatch =
+            (from.row === pz.solutionFrom.row &&
+              from.col === pz.solutionFrom.col &&
+              to.row === pz.solutionTo.row &&
+              to.col === pz.solutionTo.col) ||
+            nextResult.reason === 'checkmate';
+          if (isMatch) {
+            setSolvedPuzzleIds((prev) => (prev.includes(pz.id) ? prev : [...prev, pz.id]));
+            setPuzzleMessage(`✅ Chính xác! Bạn đã hóa giải thế "${pz.title}"!`);
+          } else {
+            setPuzzleMessage(`Chưa phải nước chiếu bí tối ưu. Bấm "Gợi ý" hoặc thử lại!`);
+          }
+        }
+      }
 
       if (animateSlide && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         slideAnimRef.current = {
@@ -869,16 +951,18 @@ export function XiangqiGameSection({
       setLegalTargets([]);
       setPliesWithoutCapture(nextPlies);
       setMoveHistory((prev) => [...prev, move]);
-      setSnapshots([
-        ...currentSnapshots,
-        {
-          board: nextBoard,
-          sideToMove: nextSide,
-          move,
-          pliesWithoutCapture: nextPlies,
-        },
-      ]);
+      setSnapshots(nextSnapshots);
+      setReviewPlyIndex(null);
       setGameResult(nextResult);
+
+      // Offline clock increment
+      const tc = OFFLINE_TIME_CONTROLS.find((t) => t.id === timeControlId);
+      if (!isOnlineMode && activePuzzleIdx === null && tc && tc.incMs > 0) {
+        setOfflineClocksMs((prev) => ({
+          ...prev,
+          [move.piece.side]: prev[move.piece.side] + tc.incMs,
+        }));
+      }
 
       if (nextResult.status !== 'ongoing') {
         setGameState('gameover');
@@ -888,13 +972,16 @@ export function XiangqiGameSection({
       return true;
     },
     [
+      activePuzzleIdx,
       gameMode,
+      isOnlineMode,
       playerSide,
       scheduleAnimationLoop,
       soundEnabled,
       spawnBurstParticles,
       spawnShockwave,
       spawnXiangqiMoveEffects,
+      timeControlId,
     ]
   );
 
@@ -1043,8 +1130,20 @@ export function XiangqiGameSection({
       setHintMove(null);
       setMoveHistory([]);
       setSnapshots([
-        { board: freshBoard, sideToMove: 'red', move: null, pliesWithoutCapture: 0 },
+        {
+          board: freshBoard,
+          sideToMove: 'red',
+          move: null,
+          pliesWithoutCapture: 0,
+          positionKey: getXiangqiPositionKey(freshBoard, 'red'),
+        },
       ]);
+      setReviewPlyIndex(null);
+      setActivePuzzleIdx(null);
+      setPuzzleMessage(null);
+      setLastEloDelta(null);
+      const tc = OFFLINE_TIME_CONTROLS.find((t) => t.id === timeControlId);
+      setOfflineClocksMs({ red: tc?.baseMs ?? 0, black: tc?.baseMs ?? 0 });
       setPliesWithoutCapture(0);
       setGameResult({ status: 'ongoing', reason: null, winner: null });
       setElapsedSeconds(0);
@@ -1056,8 +1155,91 @@ export function XiangqiGameSection({
         document.activeElement.blur();
       }
     },
-    [clearAiTimer, gameMode, playerSide]
+    [clearAiTimer, gameMode, playerSide, timeControlId]
   );
+
+  // Offline clock countdown (Blitz / Rapid)
+  useEffect(() => {
+    if (
+      isOnlineMode ||
+      activePuzzleIdx !== null ||
+      gameState !== 'playing' ||
+      gameResult.status !== 'ongoing' ||
+      timeControlId === 'unlimited'
+    ) {
+      return;
+    }
+    const tick = window.setInterval(() => {
+      setOfflineClocksMs((prev) => {
+        const nextVal = Math.max(0, prev[sideToMove] - 250);
+        if (nextVal <= 0 && prev[sideToMove] > 0) {
+          const winner = getOppositeSide(sideToMove);
+          setGameResult({
+            status: winner === 'red' ? 'red_win' : 'black_win',
+            reason: 'timeout',
+            winner,
+          });
+          setGameState('gameover');
+        }
+        return { ...prev, [sideToMove]: nextVal };
+      });
+    }, 250);
+    return () => window.clearInterval(tick);
+  }, [activePuzzleIdx, gameResult.status, gameState, isOnlineMode, sideToMove, timeControlId]);
+
+  // Record ELO when offline AI match concludes (non-puzzle)
+  useEffect(() => {
+    if (
+      isOnlineMode ||
+      activePuzzleIdx !== null ||
+      gameMode !== 'ai' ||
+      gameResult.status === 'ongoing'
+    ) {
+      return;
+    }
+    if (recordedResultRef.current === gameResult) return;
+    recordedResultRef.current = gameResult;
+    const outcome =
+      gameResult.winner === null
+        ? 'draw'
+        : gameResult.winner === playerSide
+        ? 'win'
+        : 'loss';
+    const { profile, eloDelta } = recordBoardMatchResult('xiangqi', outcome, difficulty);
+    setXqProfile(profile.boards.xiangqi);
+    setLastEloDelta(eloDelta);
+  }, [activePuzzleIdx, difficulty, gameMode, gameResult, isOnlineMode, playerSide]);
+
+  const startXiangqiPuzzle = useCallback((idx: number) => {
+    const pz = XIANGQI_PUZZLES[idx];
+    if (!pz) return;
+    clearAiTimer();
+    matchTokenRef.current += 1;
+    const cloned: XiangqiBoard = pz.board.map((row) => row.map((c) => (c ? { ...c } : null)));
+    setGameMode('pvp');
+    setBoard(cloned);
+    setSideToMove(pz.sideToMove);
+    setSelectedSquare(null);
+    setLegalTargets([]);
+    setLastMove(null);
+    setHintMove(null);
+    setMoveHistory([]);
+    setSnapshots([
+      {
+        board: cloned,
+        sideToMove: pz.sideToMove,
+        move: null,
+        pliesWithoutCapture: 0,
+        positionKey: getXiangqiPositionKey(cloned, pz.sideToMove),
+      },
+    ]);
+    setReviewPlyIndex(null);
+    setActivePuzzleIdx(idx);
+    setPuzzleMessage(`Thế #${idx + 1}: ${pz.title} — ${pz.sideToMove === 'red' ? 'Đỏ' : 'Đen'} đi trước!`);
+    setShowPuzzleModal(false);
+    setGameResult({ status: 'ongoing', reason: null, winner: null });
+    setGameState('playing');
+  }, [clearAiTimer]);
 
   // Trigger AI move automatically whenever it's AI's turn in 'playing' state
   useEffect(() => {
@@ -1182,14 +1364,55 @@ export function XiangqiGameSection({
   }, [clearAiTimer, gameMode, gameState, isOnlineMode, moveHistory, playerSide, snapshots]);
 
   const handleShowHint = useCallback(() => {
-    if (isOnlineMode || !isHumanTurn) return;
-    const best = findBestXiangqiMove(board, sideToMove, 8);
-    if (best) {
-      setHintMove(best);
-      setSelectedSquare(best.from);
-      setLegalTargets(getLegalMovesForPiece(board, best.from.row, best.from.col));
+    if (isOnlineMode || !isHumanTurn || hintThinking) return;
+    if (activePuzzleIdx !== null) {
+      const pz = XIANGQI_PUZZLES[activePuzzleIdx];
+      if (pz) {
+        setPuzzleMessage(`Gợi ý: ${pz.hint}`);
+        setSelectedSquare(pz.solutionFrom);
+        setLegalTargets(getLegalMovesForPiece(board, pz.solutionFrom.row, pz.solutionFrom.col));
+      }
+      return;
     }
-  }, [board, isHumanTurn, isOnlineMode, sideToMove]);
+    const applyHint = (best: XiangqiMove | null) => {
+      setHintThinking(false);
+      if (best) {
+        setHintMove(best);
+        setSelectedSquare(best.from);
+        setLegalTargets(getLegalMovesForPiece(board, best.from.row, best.from.col));
+      }
+    };
+    if (typeof Worker === 'undefined') {
+      applyHint(findBestXiangqiMove(board, sideToMove, 6));
+      return;
+    }
+    try {
+      if (!aiWorkerRef.current) {
+        aiWorkerRef.current = new Worker(new URL('../utils/boardAiWorker.ts', import.meta.url), {
+          type: 'module',
+        });
+      }
+      const worker = aiWorkerRef.current;
+      const reqId = ++aiReqIdRef.current;
+      setHintThinking(true);
+      const onMessage = (ev: MessageEvent<{ id: number; move: XiangqiMove | null }>) => {
+        if (ev.data?.id !== reqId) return;
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyHint(ev.data.move ?? null);
+      };
+      const onError = () => {
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyHint(findBestXiangqiMove(board, sideToMove, 6));
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', onError);
+      worker.postMessage({ id: reqId, kind: 'xiangqi', board, side: sideToMove, difficulty: 8 });
+    } catch {
+      applyHint(findBestXiangqiMove(board, sideToMove, 6));
+    }
+  }, [activePuzzleIdx, board, hintThinking, isHumanTurn, isOnlineMode, sideToMove]);
 
   const handleResign = useCallback(() => {
     if (isOnlineMode) {
@@ -2604,14 +2827,81 @@ export function XiangqiGameSection({
                           className={`min-h-[40px] mobile-ls:min-h-[34px] py-1.5 mobile-ls:py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
                             difficulty === cfg.level
                               ? 'bg-[#169C68] text-white shadow-sm'
+                              : xqProfile.clearedAiLevels.includes(cfg.level)
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
                               : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
                           }`}
                         >
-                          {cfg.level}
+                          {cfg.level}{xqProfile.clearedAiLevels.includes(cfg.level) ? '✓' : ''}
                         </button>
                       ))}
                     </div>
                   )}
+
+                  {/* Offline Time Control & ELO & Puzzles */}
+                  <div className="pt-2 border-t border-[#DCE6D8] dark:border-[#1E3B2E] space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 font-mono">
+                      <span className="font-bold text-[#169C68] dark:text-[#5CE2AE]" data-testid="xiangqi-elo-badge">
+                        ELO {xqProfile.elo}
+                        {lastEloDelta !== null ? ` (${lastEloDelta >= 0 ? `+${lastEloDelta}` : lastEloDelta})` : ''}
+                      </span>
+                      <span className="text-[#64748B] dark:text-[#94A3B8]">
+                        Chuỗi {xqProfile.streak} · Hạ {xqProfile.clearedAiLevels.length}/10 AI
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {OFFLINE_TIME_CONTROLS.map((tc) => (
+                        <button
+                          key={tc.id}
+                          type="button"
+                          onClick={() => {
+                            setTimeControlId(tc.id);
+                            setOfflineClocksMs({ red: tc.baseMs, black: tc.baseMs });
+                          }}
+                          className={`min-h-[28px] px-2 rounded-md font-mono font-bold border cursor-pointer ${
+                            timeControlId === tc.id
+                              ? 'bg-amber-500 text-slate-950 border-amber-300'
+                              : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] border-transparent'
+                          }`}
+                        >
+                          {tc.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        data-testid="xiangqi-puzzles-btn"
+                        onClick={() => setShowPuzzleModal(true)}
+                        className="ml-auto min-h-[28px] px-2.5 rounded-md bg-rose-500/15 border border-rose-400/40 text-rose-700 dark:text-rose-300 font-bold cursor-pointer"
+                      >
+                        Cờ Thế ({solvedPuzzleIds.length}/{XIANGQI_PUZZLES.length})
+                      </button>
+                    </div>
+                    {timeControlId !== 'unlimited' && activePuzzleIdx === null && (
+                      <div className="flex items-center justify-between gap-2 font-mono font-bold px-2 py-1 rounded-lg bg-[#F1F5F9] dark:bg-[#13203A]">
+                        <span className="text-red-600 dark:text-rose-400">Đỏ: {formatClockMs(offlineClocksMs.red)}</span>
+                        <span className="text-slate-700 dark:text-slate-200">Đen: {formatClockMs(offlineClocksMs.black)}</span>
+                      </div>
+                    )}
+                    {puzzleMessage && (
+                      <div className="rounded-lg bg-amber-500/15 border border-amber-400/35 px-2.5 py-1.5 text-amber-800 dark:text-amber-200 font-medium flex items-center justify-between gap-2">
+                        <span>{puzzleMessage}</span>
+                        {activePuzzleIdx !== null && (
+                          <button
+                            type="button"
+                            onClick={() => startXiangqiPuzzle((activePuzzleIdx + 1) % XIANGQI_PUZZLES.length)}
+                            className="underline font-bold shrink-0 cursor-pointer"
+                          >
+                            Thế kế →
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {hintThinking && (
+                      <p className="text-[11px] font-mono text-sky-600 dark:text-sky-300">
+                        Đang tính gợi ý...
+                      </p>
+                    )}
+                  </div>
                 </div>
               </>
             )}
@@ -2689,7 +2979,39 @@ export function XiangqiGameSection({
               </div>
             )}
 
-            {/* Move List */}
+            {/* Move List (click any move in offline mode to scrub board history) */}
+            {!isOnlineMode && reviewPlyIndex !== null && (
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-400/40 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                <span>Đang xem nước #{reviewPlyIndex}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setReviewPlyIndex((i) => Math.max(0, (i ?? 0) - 1))}
+                    className="px-1.5 py-0.5 rounded bg-white/60 dark:bg-slate-800 cursor-pointer"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReviewPlyIndex((i) =>
+                        i === null || i >= snapshots.length - 1 ? null : i + 1
+                      )
+                    }
+                    className="px-1.5 py-0.5 rounded bg-white/60 dark:bg-slate-800 cursor-pointer"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewPlyIndex(null)}
+                    className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold cursor-pointer"
+                  >
+                    Hiện tại
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="max-h-56 mobile-ls:max-h-28 overflow-y-auto pr-1 space-y-1 text-xs">
               {activeMoveHistory.length === 0 ? (
                 <p className="py-6 text-center text-[#64748B] dark:text-[#94A3B8]">
@@ -2698,12 +3020,20 @@ export function XiangqiGameSection({
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {activeMoveHistory.map((m, idx) => (
-                    <div
+                    <button
+                      type="button"
                       key={`${idx}-${m.notation}`}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
-                        idx === activeMoveHistory.length - 1
+                      onClick={() => {
+                        if (!isOnlineMode && snapshots[idx + 1]) {
+                          setReviewPlyIndex(idx + 1 === snapshots.length - 1 ? null : idx + 1);
+                        }
+                      }}
+                      className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg border cursor-pointer ${
+                        reviewPlyIndex === idx + 1
+                          ? 'border-amber-400 bg-amber-500/20'
+                          : idx === activeMoveHistory.length - 1 && reviewPlyIndex === null
                           ? 'border-[#169C68] dark:border-[#5CE2AE] bg-[#ECFDF5] dark:bg-[#102920]'
-                          : 'border-transparent bg-[#F8FAFC] dark:bg-[#111C33]'
+                          : 'border-transparent bg-[#F8FAFC] dark:bg-[#111C33] hover:border-slate-300 dark:hover:border-slate-700'
                       }`}
                     >
                       <span className="font-mono text-[#64748B] dark:text-[#94A3B8] tabular-nums mr-1.5">
@@ -2724,7 +3054,7 @@ export function XiangqiGameSection({
                           Chiếu!
                         </span>
                       )}
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -2746,6 +3076,16 @@ export function XiangqiGameSection({
           </div>
         </aside>
       </div>
+      {showPuzzleModal && (
+        <BoardPuzzleModal
+          title="Cờ Thế · Sát Cuộc Cờ Tướng"
+          subtitle="Chọn thế cờ để luyện đòn chiếu bí nhanh 1 nước."
+          puzzles={XIANGQI_PUZZLES}
+          solvedIds={solvedPuzzleIds}
+          onStartPuzzle={startXiangqiPuzzle}
+          onClose={() => setShowPuzzleModal(false)}
+        />
+      )}
     </section>
   );
 }

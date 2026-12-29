@@ -299,9 +299,29 @@ export function scoreGoBoard(
   board: GoBoard,
   komi = 6.5,
   capturesByBlack = 0,
-  capturesByWhite = 0
+  capturesByWhite = 0,
+  deadStoneKeys?: ReadonlySet<string>
 ): GoScoreSummary {
   const size = board.length;
+  const effectiveBoard: GoBoard = deadStoneKeys && deadStoneKeys.size > 0
+    ? board.map((row, r) =>
+        row.map((cell, c) => (deadStoneKeys.has(`${r},${c}`) ? null : cell))
+      )
+    : board;
+
+  let deadWhiteCount = 0;
+  let deadBlackCount = 0;
+  if (deadStoneKeys && deadStoneKeys.size > 0) {
+    for (const key of deadStoneKeys) {
+      const [rs, cs] = key.split(',');
+      const r = Number(rs);
+      const c = Number(cs);
+      const cell = board[r]?.[c];
+      if (cell === 'white') deadWhiteCount += 1;
+      else if (cell === 'black') deadBlackCount += 1;
+    }
+  }
+
   let blackStones = 0;
   let whiteStones = 0;
   let blackTerritory = 0;
@@ -313,7 +333,7 @@ export function scoreGoBoard(
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      const cell = board[r][c];
+      const cell = effectiveBoard[r][c];
       if (cell === 'black') {
         blackStones += 1;
         continue;
@@ -337,7 +357,7 @@ export function scoreGoBoard(
           const nr = cur.row + dr;
           const nc = cur.col + dc;
           if (!isInsideGoBoard(size, nr, nc)) continue;
-          const nCell = board[nr][nc];
+          const nCell = effectiveBoard[nr][nc];
           if (nCell === 'black') {
             touchesBlack = true;
           } else if (nCell === 'white') {
@@ -359,7 +379,7 @@ export function scoreGoBoard(
     }
   }
 
-  // Chinese area scoring: stones on board + surrounded territory (+ komi for White)
+  // Chinese area scoring: live stones on board + surrounded territory (+ komi for White)
   const blackTotal = blackStones + blackTerritory;
   const whiteTotal = whiteStones + whiteTerritory + komi;
   const margin = Number(Math.abs(blackTotal - whiteTotal).toFixed(1));
@@ -371,14 +391,55 @@ export function scoreGoBoard(
     whiteStones,
     blackTerritory,
     whiteTerritory,
-    blackCaptures: capturesByBlack,
-    whiteCaptures: capturesByWhite,
+    blackCaptures: capturesByBlack + deadWhiteCount,
+    whiteCaptures: capturesByWhite + deadBlackCount,
     komi,
     blackTotal,
     whiteTotal,
     margin,
     winner,
     territoryMap,
+  };
+}
+
+/**
+ * Returns all coordinates of stone groups that currently have exactly 1 liberty (Atari).
+ */
+export function findAtariGroups(board: GoBoard): GoCoord[] {
+  const size = board.length;
+  const visited = new Uint8Array(size * size);
+  const atariCoords: GoCoord[] = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!board[r][c] || visited[r * size + c]) continue;
+      const { group, liberties } = getGroupAndLiberties(board, r, c);
+      for (const pt of group) {
+        visited[pt.row * size + pt.col] = 1;
+      }
+      if (liberties.length === 1) {
+        atariCoords.push(...group);
+      }
+    }
+  }
+  return atariCoords;
+}
+
+/**
+ * Live territory estimator during active play.
+ */
+export function estimateLiveTerritory(
+  board: GoBoard,
+  komi = 6.5,
+  capturesByBlack = 0,
+  capturesByWhite = 0
+): { blackEst: number; whiteEst: number; leader: GoSide | 'tie'; diff: number } {
+  const summary = scoreGoBoard(board, komi, capturesByBlack, capturesByWhite);
+  const diff = Number((summary.blackTotal - summary.whiteTotal).toFixed(1));
+  return {
+    blackEst: summary.blackTotal,
+    whiteEst: summary.whiteTotal,
+    leader: diff > 0 ? 'black' : diff < 0 ? 'white' : 'tie',
+    diff: Math.abs(diff),
   };
 }
 
@@ -458,54 +519,75 @@ function isSimpleOwnEye(board: GoBoard, row: number, col: number, side: GoSide):
   return diagTotal < 4 ? diagEnemy === 0 : diagEnemy <= 1;
 }
 
-/**
- * Heuristic Go AI returning a legal coordinate or null (pass).
- */
-export function findBestGoMove(
+function evaluateGoBoardPosition(
+  board: GoBoard,
+  perspective: GoSide,
+  komi: number,
+  capturesByBlack: number,
+  capturesByWhite: number
+): number {
+  const score = scoreGoBoard(board, komi, capturesByBlack, capturesByWhite);
+  const areaDiff =
+    perspective === 'black'
+      ? score.blackTotal - score.whiteTotal
+      : score.whiteTotal - score.blackTotal;
+  const size = board.length;
+  const visited = new Uint8Array(size * size);
+  let libBonus = 0;
+  let atariPenalty = 0;
+  const opp = getOppositeGoSide(perspective);
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cell = board[r][c];
+      if (!cell || visited[r * size + c]) continue;
+      const { group, liberties } = getGroupAndLiberties(board, r, c);
+      for (const pt of group) visited[pt.row * size + pt.col] = 1;
+      const sign = cell === perspective ? 1 : -1;
+      if (liberties.length === 1) {
+        atariPenalty -= sign * group.length * 14;
+      } else if (liberties.length === 2) {
+        libBonus += sign * group.length * 1.2;
+      } else {
+        libBonus += sign * Math.min(liberties.length, 6) * 0.8;
+      }
+      void opp;
+    }
+  }
+  return areaDiff * 18 + libBonus + atariPenalty;
+}
+
+function generateGoCandidates(
   state: GoGameState,
-  difficulty: GoDifficulty = 3,
-  rng: () => number = Math.random
-): GoCoord | null {
-  if (state.result.status !== 'ongoing') return null;
+  difficulty: GoDifficulty,
+  rng: () => number,
+  includeNoise: boolean
+): Array<{ coord: GoCoord; score: number; nextBoard: GoBoard; captures: GoCoord[] }> {
   const size = state.boardSize;
   const side = state.sideToMove;
   const opponent = getOppositeGoSide(side);
-  const hoshi = getHoshiPoints(size);
-  const hoshiSet = new Set(hoshi.map((p) => `${p.row},${p.col}`));
+  const hoshiSet = new Set(getHoshiPoints(size).map((p) => `${p.row},${p.col}`));
   const moveCount = state.moveHistory.length;
-
-  // If opponent just passed in late game, evaluate whether passing secures the win
-  const maxSuggestedMoves = size === 9 ? 54 : size === 13 ? 110 : 210;
-  if (state.consecutivePasses >= 1 && moveCount >= Math.floor(maxSuggestedMoves * 0.45)) {
-    const score = scoreGoBoard(
-      state.board,
-      state.komi,
-      state.capturesByBlack,
-      state.capturesByWhite
-    );
-    if (score.winner === side) return null;
-  }
-
-  const candidates: Array<{ coord: GoCoord; score: number }> = [];
+  const candidates: Array<{ coord: GoCoord; score: number; nextBoard: GoBoard; captures: GoCoord[] }> = [];
 
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const check = isLegalGoMove(state, r, c);
       if (!check.legal) continue;
-
       if (check.captures.length === 0 && isSimpleOwnEye(state.board, r, c, side)) {
-        continue; // Never fill own true eye
+        continue;
       }
 
-      const { liberties: selfLibs } = getGroupAndLiberties(check.nextBoard, r, c);
+      const { liberties: selfLibs, group: selfGroup } = getGroupAndLiberties(check.nextBoard, r, c);
       let s = 0;
 
-      // Huge reward for capturing opponent stones
-      s += check.captures.length * 140;
+      // Capture value
+      s += check.captures.length * 150;
 
-      // Evaluate neighbors: saving own groups in atari, putting opponent in atari
+      // Neighbor tactical features (save atari, put enemy in atari, connect/cut)
       let friendlyAdj = 0;
       let enemyAdj = 0;
+      let diagFriendly = 0;
       for (const [dr, dc] of DIRS) {
         const nr = r + dr;
         const nc = c + dc;
@@ -515,40 +597,48 @@ export function findBestGoMove(
           friendlyAdj += 1;
           const prevLibs = getGroupAndLiberties(state.board, nr, nc);
           if (prevLibs.liberties.length === 1 && selfLibs.length >= 2) {
-            s += prevLibs.group.length * 75;
+            s += prevLibs.group.length * 82;
           } else if (prevLibs.liberties.length === 2 && selfLibs.length >= 3) {
-            s += 10;
+            s += 12;
           }
         } else if (cell === opponent) {
           enemyAdj += 1;
           const nextEnemy = getGroupAndLiberties(check.nextBoard, nr, nc);
           if (nextEnemy.liberties.length === 1) {
-            s += nextEnemy.group.length * 52; // Atari!
+            s += nextEnemy.group.length * 56;
           } else if (nextEnemy.liberties.length === 2) {
-            s += 14;
+            s += 16;
           }
         }
       }
-
-      // Strongly avoid self-atari unless capturing >= 2
-      if (selfLibs.length === 1 && check.captures.length === 0) {
-        s -= 95;
+      for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (isInsideGoBoard(size, nr, nc) && state.board[nr][nc] === side) {
+          diagFriendly += 1;
+        }
       }
 
-      // Opening star points & center influence
-      if (moveCount < size * 1.4 && hoshiSet.has(`${r},${c}`)) {
-        s += 28;
+      // Strongly penalize self-atari (especially on large groups) unless capturing
+      if (selfLibs.length === 1 && check.captures.length === 0) {
+        s -= 110 + selfGroup.length * 20;
+      } else if (selfLibs.length === 2 && enemyAdj >= 1 && check.captures.length === 0) {
+        s -= 8;
+      }
+
+      // Opening star points & balanced 3rd/4th line shapes
+      if (moveCount < size * 1.6 && hoshiSet.has(`${r},${c}`)) {
+        s += 32;
       }
       const distEdge = Math.min(r, c, size - 1 - r, size - 1 - c);
-      if (moveCount < size * 2) {
-        if (distEdge === 0) s -= 24;
-        else if (distEdge === 2 || distEdge === 3) s += 14;
-        else if (distEdge === 1) s += 2;
+      if (moveCount < size * 2.2) {
+        if (distEdge === 0) s -= 26;
+        else if (distEdge === 2 || distEdge === 3) s += 16;
+        else if (distEdge === 1) s += 1;
       } else {
         s += Math.min(3, distEdge) * 2;
       }
 
-      // Slight proximity preference to last move for natural local fighting
       if (state.lastMove?.coord) {
         const dist =
           Math.abs(r - state.lastMove.coord.row) + Math.abs(c - state.lastMove.coord.col);
@@ -556,29 +646,199 @@ export function findBestGoMove(
         else if (dist <= 4) s += 8;
       }
 
-      // Mild connection preference
-      if (friendlyAdj >= 1 && enemyAdj >= 1) s += 12;
-      if (friendlyAdj >= 3 && enemyAdj === 0) s -= 10; // Avoid clumping
+      // Tiger's mouth / diagonal connection bonus
+      if (friendlyAdj >= 1 && enemyAdj >= 1) s += 14;
+      if (diagFriendly >= 2 && friendlyAdj === 0) s += 8;
+      if (friendlyAdj >= 3 && enemyAdj === 0) s -= 16;
 
-      const noiseRange = Math.max(2, (6 - difficulty) * 14);
-      s += (rng() - 0.5) * noiseRange;
+      if (includeNoise) {
+        const noiseRange = Math.max(1.5, (6 - difficulty) * (difficulty <= 2 ? 18 : 6));
+        s += (rng() - 0.5) * noiseRange;
+      }
 
-      candidates.push({ coord: { row: r, col: c }, score: s });
+      candidates.push({
+        coord: { row: r, col: c },
+        score: s,
+        nextBoard: check.nextBoard,
+        captures: check.captures,
+      });
     }
   }
 
-  if (candidates.length === 0) return null;
   candidates.sort((a, b) => b.score - a.score);
+  return candidates;
+}
 
-  if (candidates[0].score < -20 && moveCount >= size * 2) {
-    return null; // Pass when no positive moves remain
+function goAlphaBeta(
+  state: GoGameState,
+  depth: number,
+  alpha: number,
+  beta: number,
+  perspective: GoSide,
+  maxBranch: number,
+  deadlineMs: number,
+  difficulty: GoDifficulty,
+  rng: () => number
+): number {
+  if (depth <= 0 || Date.now() >= deadlineMs) {
+    return evaluateGoBoardPosition(
+      state.board,
+      perspective,
+      state.komi,
+      state.capturesByBlack,
+      state.capturesByWhite
+    );
   }
 
-  if (difficulty === 1 && candidates.length >= 4) {
-    return candidates[Math.floor(rng() * Math.min(5, candidates.length))].coord;
+  const cands = generateGoCandidates(state, difficulty, rng, false).slice(0, maxBranch);
+  if (cands.length === 0) {
+    return evaluateGoBoardPosition(
+      state.board,
+      perspective,
+      state.komi,
+      state.capturesByBlack,
+      state.capturesByWhite
+    );
   }
-  if (difficulty === 2 && candidates.length >= 2) {
+
+  const maximizing = state.sideToMove === perspective;
+  let best = maximizing ? -Infinity : Infinity;
+
+  for (const cand of cands) {
+    const nextState: GoGameState = {
+      boardSize: state.boardSize,
+      board: cand.nextBoard,
+      sideToMove: getOppositeGoSide(state.sideToMove),
+      komi: state.komi,
+      capturesByBlack: state.capturesByBlack + (state.sideToMove === 'black' ? cand.captures.length : 0),
+      capturesByWhite: state.capturesByWhite + (state.sideToMove === 'white' ? cand.captures.length : 0),
+      consecutivePasses: 0,
+      previousPositionKey: getGoPositionKey(state.board),
+      lastMove: {
+        side: state.sideToMove,
+        coord: cand.coord,
+        captures: cand.captures,
+        notation: '',
+        moveNumber: state.moveHistory.length + 1,
+      },
+      moveHistory: state.moveHistory,
+      result: { status: 'ongoing', reason: null, winner: null },
+    };
+    const val = goAlphaBeta(
+      nextState,
+      depth - 1,
+      alpha,
+      beta,
+      perspective,
+      Math.max(4, maxBranch - 3),
+      deadlineMs,
+      difficulty,
+      rng
+    );
+    if (maximizing) {
+      if (val > best) best = val;
+      if (val > alpha) alpha = val;
+    } else {
+      if (val < best) best = val;
+      if (val < beta) beta = val;
+    }
+    if (beta <= alpha || Date.now() >= deadlineMs) break;
+  }
+  return best;
+}
+
+/**
+ * Multi-ply candidate-pruned Go AI returning a legal coordinate or null (pass).
+ */
+export function findBestGoMove(
+  state: GoGameState,
+  difficulty: GoDifficulty = 3,
+  rng: () => number = Math.random
+): GoCoord | null {
+  if (state.result.status !== 'ongoing') return null;
+  const size = state.boardSize;
+  const side = state.sideToMove;
+  const moveCount = state.moveHistory.length;
+  const maxSuggestedMoves = size === 9 ? 52 : size === 13 ? 105 : 200;
+
+  // Generate tactical candidates
+  const candidates = generateGoCandidates(state, difficulty, rng, difficulty <= 2);
+  if (candidates.length === 0) return null;
+
+  // Clean late-game pass logic (even when losing if no tactical/positive move remains)
+  if (
+    state.consecutivePasses >= 1 &&
+    moveCount >= Math.floor(maxSuggestedMoves * 0.42) &&
+    candidates[0].score < 32
+  ) {
+    return null;
+  }
+  if (candidates[0].score < -18 && moveCount >= size * 1.8) {
+    return null;
+  }
+  if (moveCount >= maxSuggestedMoves && candidates[0].score < 24) {
+    return null;
+  }
+
+  // Difficulty 1: casual heuristic (top 6)
+  if (difficulty === 1) {
+    return candidates[Math.floor(rng() * Math.min(6, candidates.length))].coord;
+  }
+
+  // Difficulty 2: 1-ply tactical heuristic (top 3)
+  if (difficulty === 2) {
     return candidates[Math.floor(rng() * Math.min(3, candidates.length))].coord;
   }
-  return candidates[0].coord;
+
+  // Difficulty 3-5: Multi-ply alpha-beta tactical search (avoids snapbacks / self-capture traps)
+  const depth = difficulty === 3 ? 1 : difficulty === 4 ? 1 : 2;
+  const rootWidth = difficulty === 3 ? 8 : difficulty === 4 ? 12 : 10;
+  const childWidth = difficulty === 3 ? 6 : difficulty === 4 ? 8 : 6;
+  const budgetMs = difficulty === 3 ? 180 : difficulty === 4 ? 320 : 520;
+  const deadline = Date.now() + budgetMs;
+
+  const pool = candidates.slice(0, Math.min(rootWidth, candidates.length));
+  let bestCoord = pool[0].coord;
+  let bestEval = -Infinity;
+
+  for (const cand of pool) {
+    const nextState: GoGameState = {
+      boardSize: state.boardSize,
+      board: cand.nextBoard,
+      sideToMove: getOppositeGoSide(side),
+      komi: state.komi,
+      capturesByBlack: state.capturesByBlack + (side === 'black' ? cand.captures.length : 0),
+      capturesByWhite: state.capturesByWhite + (side === 'white' ? cand.captures.length : 0),
+      consecutivePasses: 0,
+      previousPositionKey: getGoPositionKey(state.board),
+      lastMove: {
+        side,
+        coord: cand.coord,
+        captures: cand.captures,
+        notation: '',
+        moveNumber: state.moveHistory.length + 1,
+      },
+      moveHistory: state.moveHistory,
+      result: { status: 'ongoing', reason: null, winner: null },
+    };
+    const searchVal = goAlphaBeta(
+      nextState,
+      depth,
+      -Infinity,
+      Infinity,
+      side,
+      childWidth,
+      deadline,
+      difficulty,
+      rng
+    );
+    const total = searchVal + cand.score * 0.45 + (rng() - 0.5) * (difficulty === 3 ? 3 : 0.6);
+    if (total > bestEval) {
+      bestEval = total;
+      bestCoord = cand.coord;
+    }
+    if (Date.now() >= deadline) break;
+  }
+
+  return bestCoord;
 }

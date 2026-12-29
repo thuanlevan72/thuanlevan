@@ -134,6 +134,7 @@ export function CloudValleyGameSection({
   const [selectedStructureId, setSelectedStructureId] = useState<AutomationId>('sprinkler');
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
   const [muted, setMuted] = useState(false);
+  const [bgmOn, setBgmOn] = useState(false);
   const [activeModal, setActiveModal] = useState<CloudValleyModalId>(null);
   const [offlineReport, setOfflineReport] = useState<OfflineCatchupReport | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -269,6 +270,14 @@ export function CloudValleyGameSection({
     setMuted((prev) => {
       const next = !prev;
       cloudValleyAudio.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleBgm = useCallback(() => {
+    setBgmOn((prev) => {
+      const next = !prev;
+      cloudValleyAudio.setBgmEnabled(next);
       return next;
     });
   }, []);
@@ -1330,11 +1339,37 @@ export function CloudValleyGameSection({
                 type="button"
                 data-testid="cv-open-settings"
                 aria-label="Cài Đặt, Lưu JSON & Hướng Dẫn"
-                title="Nhân Vật, Lưu File JSON & Hướng Dẫn"
+                title="Nhân Vật, Mục Tiêu 5 Sao, Lưu File JSON & Hướng Dẫn"
                 onClick={() => setActiveModal('settings')}
-                className="w-8 h-8 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] flex items-center justify-center shadow-[0_3px_0_#1E120A] cursor-pointer"
+                className="h-8 px-2 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] flex items-center gap-1 shadow-[0_3px_0_#1E120A] cursor-pointer text-[11px] font-bold"
               >
-                <Settings className="w-4 h-4" />
+                <span className="text-amber-300">
+                  ★{[
+                    sim.unlockedTerraces.length >= 4,
+                    sim.totalHarvested >= 50,
+                    sim.almanacUnlocked.length >= 8,
+                    sim.sprites.length >= 2,
+                    sim.gold >= 3000,
+                  ].filter(Boolean).length}/5
+                </span>
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                data-testid="cv-toggle-bgm"
+                tabIndex={-1}
+                aria-label={bgmOn ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
+                title={bgmOn ? 'Tắt nhạc nền thư giãn' : 'Bật nhạc nền thư giãn'}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  handleToggleBgm();
+                }}
+                className={`h-8 px-2 rounded-xl border-2 border-[#291506] bg-gradient-to-b ${
+                  bgmOn ? 'from-[#2E7D32] to-[#1B5E20] text-[#FEF3C7]' : 'from-[#9C6230] to-[#6E3F18] text-[#FEF3C7]/80'
+                } hover:brightness-110 flex items-center justify-center shadow-[0_3px_0_#1E120A] cursor-pointer text-[11px] font-bold`}
+              >
+                {bgmOn ? '♫ Bật' : '♫'}
               </button>
 
               <button

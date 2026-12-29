@@ -1122,7 +1122,7 @@ export const AUTOMATION_BLUEPRINTS: Record<AutomationId, AutomationBlueprintDef>
     name: 'Mái Vòm Nhà Kính',
     goldCost: 260,
     badgeCost: 2,
-    unlockLevel: 7,
+    unlockLevel: 4,
     description: 'Bảo vệ ô đất & 4 ô kề khỏi đóng băng Mùa Đông và cho phép trồng cây mọi mùa.',
     shortEffect: 'Chống rét Đông (5 ô)',
   },

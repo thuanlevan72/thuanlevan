@@ -11,8 +11,6 @@ import {
   FileSearch,
   Gamepad2,
   Ghost,
-  Grid3X3,
-  Layers,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -94,7 +92,7 @@ type GameId =
   | 'traffic_router'
   | 'fe_academy';
 
-export type GameHubCategoryId = 'all' | 'strategy' | 'cards' | 'casual' | 'tech' | 'arcade';
+export type GameHubCategoryId = 'all' | 'strategy' | 'cards' | 'casual' | 'tech';
 
 interface GameHubCategoryMeta {
   id: Exclude<GameHubCategoryId, 'all'>;
@@ -127,12 +125,6 @@ export const GAME_CATEGORIES: readonly GameHubCategoryMeta[] = [
     label: 'Học Code & Kỹ Thuật',
     shortLabel: 'Học & Tech',
     accentClass: 'text-emerald-600 dark:text-emerald-400',
-  },
-  {
-    id: 'arcade',
-    label: 'Phản Xạ & Lộ Trình',
-    shortLabel: 'Phản Xạ',
-    accentClass: 'text-sky-600 dark:text-sky-400',
   },
 ];
 
@@ -287,24 +279,6 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     badge: '20 Sự Cố',
     playable: true,
     gameKey: 'linux_hacker',
-  },
-  {
-    id: 'gomoku-planned',
-    category: 'arcade',
-    title: 'Cờ Caro 5 Ô',
-    shortTitle: 'Cờ Caro',
-    subtitle: 'Trò chơi trí tuệ bàn 15×15 · Dự kiến mở rộng',
-    badge: 'Lộ trình',
-    playable: false,
-  },
-  {
-    id: '2048-planned',
-    category: 'arcade',
-    title: '2048 Logic',
-    shortTitle: '2048',
-    subtitle: 'Ghép số chiến thuật tối ưu cảm ứng · Dự kiến mở rộng',
-    badge: 'Lộ trình',
-    playable: false,
   },
 ];
 
@@ -871,57 +845,35 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {items.map((item) => {
-                        if (item.playable && item.gameKey) {
-                          const isSelected = activeGame === item.gameKey;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              title={item.subtitle}
-                              onClick={() => {
-                                setActiveGame(item.gameKey!);
-                                setHubExpanded(false);
-                              }}
-                              className={`max-w-full min-w-0 inline-flex flex-wrap items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        if (!item.playable || !item.gameKey) return null;
+                        const isSelected = activeGame === item.gameKey;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            title={item.subtitle}
+                            onClick={() => {
+                              setActiveGame(item.gameKey!);
+                              setHubExpanded(false);
+                            }}
+                            className={`max-w-full min-w-0 inline-flex flex-wrap items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-[var(--ux-ink)] dark:bg-[var(--ux-accent)] text-[var(--ux-surface)] dark:text-[var(--ux-accent-ink)] border-transparent shadow-xs'
+                                : 'bg-[var(--ux-surface)] text-[var(--ux-ink)] border-[var(--ux-line)] hover:border-[var(--ux-accent)]'
+                            }`}
+                          >
+                            {renderGameIcon(item.gameKey, isSelected)}
+                            <span className="text-xs font-semibold leading-snug break-words">{item.title}</span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
                                 isSelected
-                                  ? 'bg-[var(--ux-ink)] dark:bg-[var(--ux-accent)] text-[var(--ux-surface)] dark:text-[var(--ux-accent-ink)] border-transparent shadow-xs'
-                                  : 'bg-[var(--ux-surface)] text-[var(--ux-ink)] border-[var(--ux-line)] hover:border-[var(--ux-accent)]'
+                                  ? 'bg-white/15 dark:bg-black/15 text-amber-200 dark:text-[#0B0C12]'
+                                  : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)]'
                               }`}
                             >
-                              {renderGameIcon(item.gameKey, isSelected)}
-                              <span className="text-xs font-semibold leading-snug break-words">{item.title}</span>
-                              <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
-                                  isSelected
-                                    ? 'bg-white/15 dark:bg-black/15 text-amber-200 dark:text-[#0B0C12]'
-                                    : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)]'
-                                }`}
-                              >
-                                {item.badge}
-                              </span>
-                            </button>
-                          );
-                        }
-
-                        return (
-                          <div
-                            key={item.id}
-                            title={item.subtitle}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-dashed border-[var(--ux-line-2)] bg-[var(--ux-surface)]/70 text-[var(--ux-ink-3)]"
-                          >
-                            {item.id.includes('gomoku') ? (
-                              <Grid3X3 className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <Layers className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
-                            )}
-                            <span className="text-[11px] font-medium whitespace-nowrap">
-                              <span className="sm:hidden">{item.shortTitle}</span>
-                              <span className="hidden sm:inline">{item.title}</span>
+                              {item.badge}
                             </span>
-                            <span className="text-[10px] font-mono opacity-75 whitespace-nowrap">
-                              ({item.badge})
-                            </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>

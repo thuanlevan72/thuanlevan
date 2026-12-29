@@ -66,6 +66,9 @@ import {
   useOnlineBoardMatch,
 } from '../hooks/useOnlineBoardMatch.ts';
 import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
+import { BoardPuzzleModal } from './BoardPuzzleModal.tsx';
+import { CHESS_PUZZLES } from '../utils/boardPuzzles.ts';
+import { loadGameHubProfile, recordBoardMatchResult } from '../utils/gameHubProfile.ts';
 import type { PixelFxCanvasEngine } from '../utils/pixelFxCanvasEngine.ts';
 import {
   BoardFxEventKind,
@@ -91,6 +94,14 @@ interface SnapshotHistoryItem {
   move: ChessMove | null;
   positionKey: string;
 }
+
+const OFFLINE_CHESS_TIME_CONTROLS = [
+  { id: 'unlimited', label: 'Không giới hạn', baseMs: 0, incMs: 0 },
+  { id: '3+2', label: '3+2', baseMs: 180_000, incMs: 2_000 },
+  { id: '5+3', label: '5+3', baseMs: 300_000, incMs: 3_000 },
+  { id: '10+0', label: '10+0', baseMs: 600_000, incMs: 0 },
+] as const;
+type OfflineChessTimeControlId = (typeof OFFLINE_CHESS_TIME_CONTROLS)[number]['id'];
 
 const PARTICLE_POOL_SIZE = 32;
 
@@ -300,6 +311,20 @@ export function ChessGameSection({
   });
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [reviewPlyIndex, setReviewPlyIndex] = useState<number | null>(null);
+  const [hintThinking, setHintThinking] = useState<boolean>(false);
+  const [timeControlId, setTimeControlId] = useState<OfflineChessTimeControlId>('unlimited');
+  const [offlineClocksMs, setOfflineClocksMs] = useState<{ white: number; black: number }>({
+    white: 0,
+    black: 0,
+  });
+  const [chessProfile, setChessProfile] = useState(() => loadGameHubProfile().boards.chess);
+  const [lastEloDelta, setLastEloDelta] = useState<number | null>(null);
+  const [showPuzzleModal, setShowPuzzleModal] = useState<boolean>(false);
+  const [activePuzzleIdx, setActivePuzzleIdx] = useState<number | null>(null);
+  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
+  const [puzzleMessage, setPuzzleMessage] = useState<string | null>(null);
+  const recordedResultRef = useRef<object | null>(null);
   const [confirmMobileResign, setConfirmMobileResign] = useState(false);
 
   useEffect(() => {
@@ -425,9 +450,19 @@ export function ChessGameSection({
   const onlineSeat = onlineSnap?.yourSeat ?? null;
   const isOnlinePlayer = onlineSeat === 'white' || onlineSeat === 'black';
 
-  const activePosition = isOnlineMode && onlineChess ? onlineChess.position : position;
+  const activePosition =
+    isOnlineMode && onlineChess
+      ? onlineChess.position
+      : reviewPlyIndex !== null && snapshots[reviewPlyIndex]
+      ? snapshots[reviewPlyIndex].position
+      : position;
   const activeMoveHistory = isOnlineMode && onlineChess ? onlineChess.moveHistory : moveHistory;
-  const activeLastMove = isOnlineMode && onlineChess ? onlineChess.lastMove : lastMove;
+  const activeLastMove =
+    isOnlineMode && onlineChess
+      ? onlineChess.lastMove
+      : reviewPlyIndex !== null && snapshots[reviewPlyIndex]
+      ? snapshots[reviewPlyIndex].move
+      : lastMove;
   const activeGameResult = isOnlineMode && onlineChess ? onlineChess.result : gameResult;
 
   const effectiveGameState: GameState = isOnlineMode
@@ -455,7 +490,7 @@ export function ChessGameSection({
     pendingPromotion === null &&
     (isOnlineMode
       ? isOnlinePlayer && sideToMove === onlineSeat && !online.pendingMove
-      : gameMode === 'pvp' || (sideToMove === playerSide && !isAiThinking));
+      : reviewPlyIndex === null && (gameMode === 'pvp' || (sideToMove === playerSide && !isAiThinking)));
 
   pendingMoveRef.current = isOnlineMode && online.pendingMove ? online.pendingMove : null;
 
@@ -952,7 +987,16 @@ export function ChessGameSection({
       setPendingPromotion(null);
       setMoveHistory((prev) => [...prev, move]);
       setSnapshots(nextSnapshots);
+      setReviewPlyIndex(null);
       setGameResult(nextResult);
+
+      const tc = OFFLINE_CHESS_TIME_CONTROLS.find((t) => t.id === timeControlId);
+      if (!isOnlineMode && activePuzzleIdx === null && tc && tc.incMs > 0) {
+        setOfflineClocksMs((prev) => ({
+          ...prev,
+          [move.piece.side]: prev[move.piece.side] + tc.incMs,
+        }));
+      }
 
       if (nextResult.status !== 'ongoing') {
         setGameState('gameover');
@@ -1126,6 +1170,12 @@ export function ChessGameSection({
           positionKey: getPositionRepetitionKey(freshPos),
         },
       ]);
+      setReviewPlyIndex(null);
+      setActivePuzzleIdx(null);
+      setPuzzleMessage(null);
+      setLastEloDelta(null);
+      const tc = OFFLINE_CHESS_TIME_CONTROLS.find((t) => t.id === timeControlId);
+      setOfflineClocksMs({ white: tc?.baseMs ?? 0, black: tc?.baseMs ?? 0 });
       setGameResult({ status: 'ongoing', reason: null, winner: null });
       setElapsedSeconds(0);
       setIsAiThinking(activeMode === 'ai' && activeSide === 'black');
@@ -1136,8 +1186,113 @@ export function ChessGameSection({
         document.activeElement.blur();
       }
     },
-    [clearAiTimer, gameMode, playerSide]
+    [clearAiTimer, gameMode, playerSide, timeControlId]
   );
+
+  // Offline Blitz / Rapid clock countdown
+  useEffect(() => {
+    if (
+      isOnlineMode ||
+      activePuzzleIdx !== null ||
+      gameState !== 'playing' ||
+      gameResult.status !== 'ongoing' ||
+      timeControlId === 'unlimited'
+    ) {
+      return;
+    }
+    const tick = window.setInterval(() => {
+      setOfflineClocksMs((prev) => {
+        const nextVal = Math.max(0, prev[sideToMove] - 250);
+        if (nextVal <= 0 && prev[sideToMove] > 0) {
+          const winner = getOppositeSide(sideToMove);
+          setGameResult({
+            status: winner === 'white' ? 'white_win' : 'black_win',
+            reason: 'timeout',
+            winner,
+          });
+          setGameState('gameover');
+        }
+        return { ...prev, [sideToMove]: nextVal };
+      });
+    }, 250);
+    return () => window.clearInterval(tick);
+  }, [activePuzzleIdx, gameResult.status, gameState, isOnlineMode, sideToMove, timeControlId]);
+
+  // Record ELO when offline AI match concludes (non-puzzle)
+  useEffect(() => {
+    if (
+      isOnlineMode ||
+      activePuzzleIdx !== null ||
+      gameMode !== 'ai' ||
+      gameResult.status === 'ongoing'
+    ) {
+      return;
+    }
+    if (recordedResultRef.current === gameResult) return;
+    recordedResultRef.current = gameResult;
+    const outcome =
+      gameResult.winner === null
+        ? 'draw'
+        : gameResult.winner === playerSide
+        ? 'win'
+        : 'loss';
+    const { profile, eloDelta } = recordBoardMatchResult('chess', outcome, difficulty);
+    setChessProfile(profile.boards.chess);
+    setLastEloDelta(eloDelta);
+  }, [activePuzzleIdx, difficulty, gameMode, gameResult, isOnlineMode, playerSide]);
+
+  const startChessPuzzle = useCallback((idx: number) => {
+    const pz = CHESS_PUZZLES[idx];
+    if (!pz) return;
+    clearAiTimer();
+    matchTokenRef.current += 1;
+    const clonedPos: ChessPosition = {
+      ...pz.position,
+      castling: { ...pz.position.castling },
+      enPassantTarget: null,
+      board: pz.position.board.map((row) => row.map((c) => (c ? { ...c } : null))),
+    };
+    setGameMode('pvp');
+    setPosition(clonedPos);
+    setSelectedSquare(null);
+    setLegalTargets([]);
+    setPendingPromotion(null);
+    setLastMove(null);
+    setHintMove(null);
+    setMoveHistory([]);
+    setSnapshots([
+      {
+        position: clonedPos,
+        move: null,
+        positionKey: getPositionRepetitionKey(clonedPos),
+      },
+    ]);
+    setReviewPlyIndex(null);
+    setActivePuzzleIdx(idx);
+    setPuzzleMessage(`Thế #${idx + 1}: ${pz.title} — ${pz.sideToMove === 'white' ? 'Trắng' : 'Đen'} đi trước!`);
+    setShowPuzzleModal(false);
+    setGameResult({ status: 'ongoing', reason: null, winner: null });
+    setGameState('playing');
+  }, [clearAiTimer]);
+
+  // Validate active chess puzzle after a human move
+  useEffect(() => {
+    if (activePuzzleIdx === null || !lastMove) return;
+    const pz = CHESS_PUZZLES[activePuzzleIdx];
+    if (!pz) return;
+    const isMatch =
+      (lastMove.from.row === pz.solutionFrom.row &&
+        lastMove.from.col === pz.solutionFrom.col &&
+        lastMove.to.row === pz.solutionTo.row &&
+        lastMove.to.col === pz.solutionTo.col) ||
+      gameResult.reason === 'checkmate';
+    if (isMatch) {
+      setSolvedPuzzleIds((prev) => (prev.includes(pz.id) ? prev : [...prev, pz.id]));
+      setPuzzleMessage(`✅ Chiếu bí chuẩn xác! Đã giải "${pz.title}"!`);
+    } else {
+      setPuzzleMessage('Chưa đúng nước chiếu bí. Bấm "Gợi ý" hoặc thử lại!');
+    }
+  }, [activePuzzleIdx, gameResult.reason, lastMove]);
 
   // Trigger AI move automatically in AI mode
   useEffect(() => {
@@ -1260,14 +1415,55 @@ export function ChessGameSection({
   }, [clearAiTimer, gameMode, gameState, isOnlineMode, moveHistory, playerSide, snapshots]);
 
   const handleShowHint = useCallback(() => {
-    if (isOnlineMode || !isHumanTurn) return;
-    const best = findBestChessMove(position, 8);
-    if (best) {
-      setHintMove(best);
-      setSelectedSquare(best.from);
-      setLegalTargets(getLegalMovesForPiece(position, best.from.row, best.from.col));
+    if (isOnlineMode || !isHumanTurn || hintThinking) return;
+    if (activePuzzleIdx !== null) {
+      const pz = CHESS_PUZZLES[activePuzzleIdx];
+      if (pz) {
+        setPuzzleMessage(`Gợi ý: ${pz.hint}`);
+        setSelectedSquare(pz.solutionFrom);
+        setLegalTargets(getLegalMovesForPiece(position, pz.solutionFrom.row, pz.solutionFrom.col));
+      }
+      return;
     }
-  }, [isHumanTurn, isOnlineMode, position]);
+    const applyHint = (best: ChessMove | null) => {
+      setHintThinking(false);
+      if (best) {
+        setHintMove(best);
+        setSelectedSquare(best.from);
+        setLegalTargets(getLegalMovesForPiece(position, best.from.row, best.from.col));
+      }
+    };
+    if (typeof Worker === 'undefined') {
+      applyHint(findBestChessMove(position, 6));
+      return;
+    }
+    try {
+      if (!aiWorkerRef.current) {
+        aiWorkerRef.current = new Worker(new URL('../utils/boardAiWorker.ts', import.meta.url), {
+          type: 'module',
+        });
+      }
+      const worker = aiWorkerRef.current;
+      const reqId = ++aiReqIdRef.current;
+      setHintThinking(true);
+      const onMessage = (ev: MessageEvent<{ id: number; move: ChessMove | null }>) => {
+        if (ev.data?.id !== reqId) return;
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyHint(ev.data.move ?? null);
+      };
+      const onError = () => {
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyHint(findBestChessMove(position, 6));
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', onError);
+      worker.postMessage({ id: reqId, kind: 'chess', position, difficulty: 8 });
+    } catch {
+      applyHint(findBestChessMove(position, 6));
+    }
+  }, [activePuzzleIdx, hintThinking, isHumanTurn, isOnlineMode, position]);
 
   const handleResign = useCallback(() => {
     if (isOnlineMode) {
@@ -2761,14 +2957,81 @@ export function ChessGameSection({
                           className={`min-h-[40px] mobile-ls:min-h-[34px] py-1.5 mobile-ls:py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
                             difficulty === cfg.level
                               ? 'bg-[#169C68] text-white shadow-sm'
+                              : chessProfile.clearedAiLevels.includes(cfg.level)
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
                               : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
                           }`}
                         >
-                          {cfg.level}
+                          {cfg.level}{chessProfile.clearedAiLevels.includes(cfg.level) ? '✓' : ''}
                         </button>
                       ))}
                     </div>
                   )}
+
+                  {/* Offline Time Control & ELO & Puzzles */}
+                  <div className="pt-2 border-t border-[#DCE6D8] dark:border-[#1E3B2E] space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 font-mono">
+                      <span className="font-bold text-[#169C68] dark:text-[#5CE2AE]" data-testid="chess-elo-badge">
+                        ELO {chessProfile.elo}
+                        {lastEloDelta !== null ? ` (${lastEloDelta >= 0 ? `+${lastEloDelta}` : lastEloDelta})` : ''}
+                      </span>
+                      <span className="text-[#64748B] dark:text-[#94A3B8]">
+                        Chuỗi {chessProfile.streak} · Hạ {chessProfile.clearedAiLevels.length}/10 AI
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {OFFLINE_CHESS_TIME_CONTROLS.map((tc) => (
+                        <button
+                          key={tc.id}
+                          type="button"
+                          onClick={() => {
+                            setTimeControlId(tc.id);
+                            setOfflineClocksMs({ white: tc.baseMs, black: tc.baseMs });
+                          }}
+                          className={`min-h-[28px] px-2 rounded-md font-mono font-bold border cursor-pointer ${
+                            timeControlId === tc.id
+                              ? 'bg-amber-500 text-slate-950 border-amber-300'
+                              : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] border-transparent'
+                          }`}
+                        >
+                          {tc.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        data-testid="chess-puzzles-btn"
+                        onClick={() => setShowPuzzleModal(true)}
+                        className="ml-auto min-h-[28px] px-2.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-300 font-bold cursor-pointer"
+                      >
+                        Cờ Thế ({solvedPuzzleIds.length}/{CHESS_PUZZLES.length})
+                      </button>
+                    </div>
+                    {timeControlId !== 'unlimited' && activePuzzleIdx === null && (
+                      <div className="flex items-center justify-between gap-2 font-mono font-bold px-2 py-1 rounded-lg bg-[#F1F5F9] dark:bg-[#13203A]">
+                        <span>Trắng: {formatClockMs(offlineClocksMs.white)}</span>
+                        <span className="text-sky-600 dark:text-sky-300">Đen: {formatClockMs(offlineClocksMs.black)}</span>
+                      </div>
+                    )}
+                    {puzzleMessage && (
+                      <div className="rounded-lg bg-amber-500/15 border border-amber-400/35 px-2.5 py-1.5 text-amber-800 dark:text-amber-200 font-medium flex items-center justify-between gap-2">
+                        <span>{puzzleMessage}</span>
+                        {activePuzzleIdx !== null && (
+                          <button
+                            type="button"
+                            onClick={() => startChessPuzzle((activePuzzleIdx + 1) % CHESS_PUZZLES.length)}
+                            className="underline font-bold shrink-0 cursor-pointer"
+                          >
+                            Thế kế →
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {hintThinking && (
+                      <p className="text-[11px] font-mono text-sky-600 dark:text-sky-300">
+                        Đang tính gợi ý...
+                      </p>
+                    )}
+                  </div>
                 </div>
               </>
             )}
@@ -2837,6 +3100,38 @@ export function ChessGameSection({
               </div>
             )}
 
+            {!isOnlineMode && reviewPlyIndex !== null && (
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-400/40 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                <span>Đang xem nước #{reviewPlyIndex}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setReviewPlyIndex((i) => Math.max(0, (i ?? 0) - 1))}
+                    className="px-1.5 py-0.5 rounded bg-white/60 dark:bg-slate-800 cursor-pointer"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReviewPlyIndex((i) =>
+                        i === null || i >= snapshots.length - 1 ? null : i + 1
+                      )
+                    }
+                    className="px-1.5 py-0.5 rounded bg-white/60 dark:bg-slate-800 cursor-pointer"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewPlyIndex(null)}
+                    className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold cursor-pointer"
+                  >
+                    Hiện tại
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="max-h-56 mobile-ls:max-h-28 overflow-y-auto pr-1 space-y-1 text-xs">
               {movePairs.length === 0 ? (
                 <p className="py-6 text-center text-[#64748B] dark:text-[#94A3B8]">
@@ -2844,22 +3139,52 @@ export function ChessGameSection({
                 </p>
               ) : (
                 <div className="space-y-1">
-                  {movePairs.map((pair) => (
-                    <div
-                      key={pair.moveNumber}
-                      className="grid grid-cols-[34px_1fr_1fr] items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#111C33]"
-                    >
-                      <span className="font-mono text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                        {pair.moveNumber}.
-                      </span>
-                      <span className="font-mono font-semibold text-[#070B14] dark:text-slate-100 truncate">
-                        {pair.white?.notation ?? ''}
-                      </span>
-                      <span className="font-mono font-semibold text-[#334155] dark:text-sky-300 truncate">
-                        {pair.black?.notation ?? ''}
-                      </span>
-                    </div>
-                  ))}
+                  {movePairs.map((pair) => {
+                    const whitePly = pair.moveNumber * 2 - 1;
+                    const blackPly = pair.moveNumber * 2;
+                    return (
+                      <div
+                        key={pair.moveNumber}
+                        className="grid grid-cols-[34px_1fr_1fr] items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#111C33]"
+                      >
+                        <span className="font-mono text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                          {pair.moveNumber}.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!pair.white}
+                          onClick={() => {
+                            if (!isOnlineMode && pair.white && snapshots[whitePly]) {
+                              setReviewPlyIndex(whitePly === snapshots.length - 1 ? null : whitePly);
+                            }
+                          }}
+                          className={`text-left font-mono font-semibold truncate rounded px-1 py-0.5 cursor-pointer ${
+                            reviewPlyIndex === whitePly
+                              ? 'bg-amber-500/30 text-amber-800 dark:text-amber-200'
+                              : 'text-[#070B14] dark:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {pair.white?.notation ?? ''}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!pair.black}
+                          onClick={() => {
+                            if (!isOnlineMode && pair.black && snapshots[blackPly]) {
+                              setReviewPlyIndex(blackPly === snapshots.length - 1 ? null : blackPly);
+                            }
+                          }}
+                          className={`text-left font-mono font-semibold truncate rounded px-1 py-0.5 cursor-pointer ${
+                            reviewPlyIndex === blackPly
+                              ? 'bg-amber-500/30 text-amber-800 dark:text-amber-200'
+                              : 'text-[#334155] dark:text-sky-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {pair.black?.notation ?? ''}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2880,6 +3205,16 @@ export function ChessGameSection({
           </div>
         </aside>
       </div>
+      {showPuzzleModal && (
+        <BoardPuzzleModal
+          title="Cờ Thế · Chiếu Bí 1 Nước (FIDE)"
+          subtitle="Chọn thế cờ kinh điển để rèn phản xạ chiến thuật."
+          puzzles={CHESS_PUZZLES}
+          solvedIds={solvedPuzzleIds}
+          onStartPuzzle={startChessPuzzle}
+          onClose={() => setShowPuzzleModal(false)}
+        />
+      )}
     </section>
   );
 }

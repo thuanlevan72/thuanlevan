@@ -838,6 +838,50 @@ export function CloudValleyModals({
           {/* 6. SETTINGS, AVATAR PROFILE, SAVE JSON & GUIDE */}
           {modal === 'settings' && (
             <div className="space-y-4">
+              {/* 5-Star Valley Milestone Tracker */}
+              {(() => {
+                const milestones = [
+                  { label: 'Mở khóa toàn bộ 4 ruộng bậc thang', done: state.unlockedTerraces.length >= 4, cur: `${state.unlockedTerraces.length}/4` },
+                  { label: 'Thu hoạch ≥ 50 nông sản', done: state.totalHarvested >= 50, cur: `${state.totalHarvested}/50` },
+                  { label: 'Khám phá ≥ 8 loài trong Sổ Tay Thực Vật', done: state.almanacUnlocked.length >= 8, cur: `${state.almanacUnlocked.length}/8` },
+                  { label: 'Triệu hồi ≥ 2 Tinh Linh Đất tự động', done: state.sprites.length >= 2, cur: `${state.sprites.length}/2` },
+                  { label: 'Tích lũy ≥ 3.000 Xu trong kho', done: state.gold >= 3000, cur: `${state.gold}/3000` },
+                ];
+                const doneCount = milestones.filter((m) => m.done).length;
+                return (
+                  <div
+                    data-testid="cv-valley-milestones"
+                    className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-50/80 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                        ★ Mục Tiêu 5 Sao Thung Lũng ({doneCount}/5)
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-900">
+                        {doneCount === 5 ? 'Trang Trại 5 Sao!' : 'Đang phấn đấu'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                      {milestones.map((ms) => (
+                        <div
+                          key={ms.label}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border ${
+                            ms.done
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-900'
+                              : 'bg-white/75 border-[#D6BE96] text-[#4A3520]'
+                          }`}
+                        >
+                          <span className="truncate font-medium">
+                            {ms.done ? '✓ ' : '○ '}{ms.label}
+                          </span>
+                          <span className="font-mono text-[10.5px] font-bold shrink-0">{ms.cur}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Farmer Avatar Customization */}
               <div className="p-3.5 rounded-xl border border-[#D6BE96] bg-[#FFFDF8] space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E4726]">

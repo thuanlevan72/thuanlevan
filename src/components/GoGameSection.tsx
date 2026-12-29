@@ -26,10 +26,17 @@ import {
   renderGoBoard,
 } from '../utils/goCanvasRenderer.ts';
 import {
+  loadGameHubProfile,
+  recordBoardMatchResult,
+} from '../utils/gameHubProfile.ts';
+import {
   createInitialGoState,
+  estimateLiveTerritory,
   executeGoMove,
   executeGoPass,
+  findAtariGroups,
   findBestGoMove,
+  getGroupAndLiberties,
   GO_LEVELS,
   type GoBoardSize,
   type GoCoord,
@@ -38,6 +45,7 @@ import {
   type GoGameState,
   type GoSide,
   isLegalGoMove,
+  scoreGoBoard,
 } from '../utils/goEngine.ts';
 import {
   formatClockMs,
@@ -54,14 +62,27 @@ interface GoGameSectionProps {
   onSwitchOnlineGame?: (targetGame: OnlineBoardGameType, roomCode: string) => void;
 }
 
+let sharedGoAudioCtx: AudioContext | null = null;
+function getGoAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedGoAudioCtx || sharedGoAudioCtx.state === 'closed') {
+    sharedGoAudioCtx = new AudioCtx();
+  }
+  if (sharedGoAudioCtx.state === 'suspended') {
+    void sharedGoAudioCtx.resume().catch(() => {});
+  }
+  return sharedGoAudioCtx;
+}
+
 function playGoSound(kind: 'stone' | 'capture' | 'pass' | 'win' | 'error', muted: boolean): void {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getGoAudioCtx();
+    if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -108,7 +129,6 @@ function playGoSound(kind: 'stone' | 'capture' | 'pass' | 'win' | 'error', muted
       osc.start(now);
       osc.stop(now + 0.11);
     }
-    window.setTimeout(() => void ctx.close().catch(() => {}), 500);
   } catch {
     // Audio blocked
   }
@@ -131,7 +151,37 @@ export default function GoGameSection({
   const [notice, setNotice] = useState<string | null>(null);
   const [hintCoord, setHintCoord] = useState<GoCoord | null>(null);
   const [aiThinking, setAiThinking] = useState(false);
+  const [hintThinking, setHintThinking] = useState(false);
   const [hoverCoord, setHoverCoord] = useState<GoCoord | null>(null);
+  const [scoringMode, setScoringMode] = useState(false);
+  const [deadStoneKeys, setDeadStoneKeys] = useState<Set<string>>(() => new Set());
+  const [goProfile, setGoProfile] = useState(() => loadGameHubProfile().boards.go);
+  const [lastEloDelta, setLastEloDelta] = useState<number | null>(null);
+
+  const workerRef = useRef<Worker | null>(null);
+  const aiReqIdRef = useRef(0);
+  const recordedResultRef = useRef<object | null>(null);
+
+  const getGoWorker = useCallback(() => {
+    if (typeof Worker === 'undefined') return null;
+    if (!workerRef.current) {
+      try {
+        workerRef.current = new Worker(new URL('../utils/boardAiWorker.ts', import.meta.url), {
+          type: 'module',
+        });
+      } catch {
+        return null;
+      }
+    }
+    return workerRef.current;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
+  }, []);
 
   const online = useOnlineBoardMatch({
     gameType: 'go',
@@ -180,6 +230,7 @@ export default function GoGameSection({
     : playerSide;
 
   const canInteract = useMemo(() => {
+    if (scoringMode) return false;
     if (activeState.result.status !== 'ongoing') return false;
     if (isOnline) {
       return (
@@ -190,7 +241,36 @@ export default function GoGameSection({
     }
     if (mode === 'pvp') return true;
     return !aiThinking && activeState.sideToMove === playerSide;
-  }, [activeState.result.status, activeState.sideToMove, aiThinking, isOnline, mode, mySeat, online.roomSnapshot?.status, playerSide]);
+  }, [activeState.result.status, activeState.sideToMove, aiThinking, isOnline, mode, mySeat, online.roomSnapshot?.status, playerSide, scoringMode]);
+
+  const atariKeys = useMemo(() => {
+    const s = new Set<string>();
+    if (scoringMode || activeState.result.status !== 'ongoing') return s;
+    for (const pt of findAtariGroups(activeState.board)) {
+      s.add(`${pt.row},${pt.col}`);
+    }
+    return s;
+  }, [activeState.board, activeState.result.status, scoringMode]);
+
+  const liveScoreEstimate = useMemo(() => {
+    return estimateLiveTerritory(
+      activeState.board,
+      activeState.komi,
+      activeState.capturesByBlack,
+      activeState.capturesByWhite
+    );
+  }, [activeState.board, activeState.capturesByBlack, activeState.capturesByWhite, activeState.komi]);
+
+  const deadScorePreview = useMemo(() => {
+    if (!scoringMode) return null;
+    return scoreGoBoard(
+      state.board,
+      state.komi,
+      state.capturesByBlack,
+      state.capturesByWhite,
+      deadStoneKeys
+    );
+  }, [deadStoneKeys, scoringMode, state.board, state.capturesByBlack, state.capturesByWhite, state.komi]);
 
   const spawnStoneFx = useCallback((coord: GoCoord, captures: GoCoord[], side: GoSide) => {
     shockwavesRef.current.push({
@@ -250,21 +330,50 @@ export default function GoGameSection({
     setUndoStack([]);
     setHintCoord(null);
     setNotice(null);
+    setScoringMode(false);
+    setDeadStoneKeys(new Set());
+    setLastEloDelta(null);
     prevMoveCountRef.current = 0;
   }, [boardSize]);
 
-  // Offline AI turn
+  // Record ELO when offline AI match concludes
   useEffect(() => {
-    if (isOnline || mode !== 'ai') return;
+    if (isOnline || mode !== 'ai' || state.result.status === 'ongoing') return;
+    if (recordedResultRef.current === state.result) return;
+    recordedResultRef.current = state.result;
+    const outcome =
+      state.result.winner === null
+        ? 'draw'
+        : state.result.winner === playerSide
+        ? 'win'
+        : 'loss';
+    const { profile, eloDelta } = recordBoardMatchResult('go', outcome, difficulty);
+    setGoProfile(profile.boards.go);
+    setLastEloDelta(eloDelta);
+  }, [difficulty, isOnline, mode, playerSide, state.result]);
+
+  // Offline AI turn (runs inside boardAiWorker with sync fallback)
+  useEffect(() => {
+    if (isOnline || mode !== 'ai' || scoringMode) return;
     if (state.result.status !== 'ongoing') return;
     if (state.sideToMove === playerSide) return;
+
+    let cancelled = false;
     setAiThinking(true);
-    const t = window.setTimeout(() => {
-      const choice = findBestGoMove(state, difficulty);
+    const reqId = ++aiReqIdRef.current;
+
+    const applyAiChoice = (choice: GoCoord | null) => {
+      if (cancelled || reqId !== aiReqIdRef.current) return;
       if (!choice) {
-        const res = executeGoPass(state);
-        setState(res.nextState);
-        setNotice(`Máy (${state.sideToMove === 'black' ? 'Đen' : 'Trắng'}) bỏ lượt.`);
+        if (state.consecutivePasses >= 1) {
+          setScoringMode(true);
+          setDeadStoneKeys(new Set());
+          setNotice('Hai bên liên tiếp bỏ lượt — bấm vào các quân chết để đánh dấu rồi xác nhận tính điểm.');
+        } else {
+          const res = executeGoPass(state);
+          setState(res.nextState);
+          setNotice(`Máy (${state.sideToMove === 'black' ? 'Đen' : 'Trắng'}) bỏ lượt.`);
+        }
       } else {
         const res = executeGoMove(state, choice.row, choice.col);
         if (res) {
@@ -277,12 +386,36 @@ export default function GoGameSection({
         }
       }
       setAiThinking(false);
-    }, 320);
+    };
+
+    const t = window.setTimeout(() => {
+      const worker = getGoWorker();
+      if (!worker) {
+        applyAiChoice(findBestGoMove(state, difficulty));
+        return;
+      }
+      const onMessage = (ev: MessageEvent<{ id: number; move: GoCoord | null }>) => {
+        if (ev.data?.id !== reqId) return;
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyAiChoice(ev.data.move ?? null);
+      };
+      const onError = () => {
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        applyAiChoice(findBestGoMove(state, difficulty));
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', onError);
+      worker.postMessage({ id: reqId, kind: 'go', state, difficulty });
+    }, 220);
+
     return () => {
+      cancelled = true;
       window.clearTimeout(t);
       setAiThinking(false);
     };
-  }, [difficulty, isOnline, mode, playerSide, state]);
+  }, [difficulty, getGoWorker, isOnline, mode, playerSide, scoringMode, state]);
 
   // Canvas animation loop
   useEffect(() => {
@@ -329,7 +462,9 @@ export default function GoGameSection({
         hover: hoverCoord,
         hint: hintCoord,
         canInteract,
-        score: activeState.result.score ?? null,
+        score: scoringMode ? deadScorePreview : activeState.result.score ?? null,
+        deadStoneKeys: scoringMode ? deadStoneKeys : undefined,
+        atariKeys,
         particles: particlesRef.current,
         shockwaves: shockwavesRef.current,
         timeSec: ts / 1000,
@@ -340,7 +475,7 @@ export default function GoGameSection({
 
     rafId = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeState, canInteract, hintCoord, hoverCoord, theme]);
+  }, [activeState, atariKeys, canInteract, deadScorePreview, deadStoneKeys, hintCoord, hoverCoord, scoringMode, theme]);
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -349,11 +484,31 @@ export default function GoGameSection({
   };
 
   const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canInteract) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const geo = computeGoGeometry(rect.width, rect.height, activeState.boardSize);
     const coord = hitTestGoIntersection(geo, e.clientX - rect.left, e.clientY - rect.top);
     if (!coord) return;
+
+    // Dead-stone toggle during offline scoring phase
+    if (!isOnline && scoringMode) {
+      if (!state.board[coord.row]?.[coord.col]) return;
+      const { group } = getGroupAndLiberties(state.board, coord.row, coord.col);
+      setDeadStoneKeys((prev) => {
+        const next = new Set(prev);
+        const firstKey = `${group[0].row},${group[0].col}`;
+        const markDead = !next.has(firstKey);
+        for (const pt of group) {
+          const k = `${pt.row},${pt.col}`;
+          if (markDead) next.add(k);
+          else next.delete(k);
+        }
+        return next;
+      });
+      playGoSound('stone', muted);
+      return;
+    }
+
+    if (!canInteract) return;
 
     const check = isLegalGoMove(activeState, coord.row, coord.col);
     if (!check.legal) {
@@ -384,16 +539,47 @@ export default function GoGameSection({
     setHintCoord(null);
     if (isOnline) {
       online.passTurn();
+    } else if (state.consecutivePasses >= 1) {
+      // Enter interactive Dead-Stone Marking scoring phase
+      setScoringMode(true);
+      setDeadStoneKeys(new Set());
+      setNotice('Chế độ tính điểm: Bấm vào nhóm quân chết (nếu có) để đánh dấu rồi xác nhận.');
     } else {
       setUndoStack((prev) => [...prev.slice(-40), state]);
       const res = executeGoPass(state);
       setState(res.nextState);
-      setNotice(
-        res.nextState.consecutivePasses >= 2
-          ? 'Hai bên liên tiếp bỏ lượt — đã tính đất và Komi 6.5!'
-          : 'Đã bỏ lượt. Nếu đối thủ cũng bỏ lượt sẽ kết thúc tính điểm.'
-      );
+      setNotice('Đã bỏ lượt. Nếu đối thủ cũng bỏ lượt sẽ vào bước đánh dấu quân chết.');
     }
+  };
+
+  const handleConfirmScoring = () => {
+    if (isOnline || !scoringMode) return;
+    const score = scoreGoBoard(
+      state.board,
+      state.komi,
+      state.capturesByBlack,
+      state.capturesByWhite,
+      deadStoneKeys
+    );
+    setScoringMode(false);
+    setState((prev) => ({
+      ...prev,
+      consecutivePasses: 2,
+      result: {
+        status: score.winner === 'black' ? 'black_win' : score.winner === 'white' ? 'white_win' : 'draw',
+        reason: 'score',
+        winner: score.winner,
+        score,
+      },
+    }));
+    playGoSound('win', muted);
+  };
+
+  const handleResumeFromScoring = () => {
+    setScoringMode(false);
+    setDeadStoneKeys(new Set());
+    setState((prev) => ({ ...prev, consecutivePasses: 0 }));
+    setNotice('Tiếp tục ván đấu.');
   };
 
   const handleUndo = () => {
@@ -409,14 +595,37 @@ export default function GoGameSection({
   };
 
   const handleHint = () => {
-    if (isOnline || !canInteract) return;
-    const move = findBestGoMove(state, 4);
-    if (move) {
-      setHintCoord({ row: move.row, col: move.col });
-      setNotice('Gợi ý nước đi màu xanh lục trên bàn.');
-    } else {
-      setNotice('AI gợi ý: Nên bỏ lượt để vào giai đoạn tính điểm.');
+    if (isOnline || !canInteract || hintThinking) return;
+    setHintThinking(true);
+    const reqId = ++aiReqIdRef.current;
+    const applyHint = (move: GoCoord | null) => {
+      setHintThinking(false);
+      if (move) {
+        setHintCoord({ row: move.row, col: move.col });
+        setNotice('Gợi ý nước đi màu xanh lục trên bàn.');
+      } else {
+        setNotice('AI gợi ý: Nên bỏ lượt để vào giai đoạn tính điểm.');
+      }
+    };
+    const worker = getGoWorker();
+    if (!worker) {
+      applyHint(findBestGoMove(state, 4));
+      return;
     }
+    const onMessage = (ev: MessageEvent<{ id: number; move: GoCoord | null }>) => {
+      if (ev.data?.id !== reqId) return;
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      applyHint(ev.data.move ?? null);
+    };
+    const onError = () => {
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      applyHint(findBestGoMove(state, 4));
+    };
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ id: reqId, kind: 'go', state, difficulty: 4 });
   };
 
   const handleResignOffline = () => {
@@ -530,8 +739,44 @@ export default function GoGameSection({
                 Trắng bắt: {activeState.capturesByWhite}
                 {typeof whiteClock === 'number' ? ` · ${formatClockMs(whiteClock)}` : ''}
               </span>
+              {!isOnline && (
+                <span
+                  data-testid="go-live-estimate"
+                  className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                >
+                  Ước lượng: Đ {liveScoreEstimate.blackEst} – T {liveScoreEstimate.whiteEst}
+                </span>
+              )}
             </div>
           </div>
+
+          {!isOnline && scoringMode && deadScorePreview && (
+            <div
+              data-testid="go-scoring-bar"
+              className="mb-2.5 rounded-xl border border-amber-400/60 bg-amber-500/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <div className="font-mono font-bold text-amber-900 dark:text-amber-200">
+                Đánh dấu quân chết ({deadStoneKeys.size}): Đen {deadScorePreview.blackTotal} – Trắng {deadScorePreview.whiteTotal}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleResumeFromScoring}
+                  className="min-h-[30px] px-2.5 rounded-lg bg-slate-200 dark:bg-slate-800 font-semibold cursor-pointer"
+                >
+                  Tiếp tục đánh
+                </button>
+                <button
+                  type="button"
+                  data-testid="go-confirm-score-btn"
+                  onClick={handleConfirmScoring}
+                  className="min-h-[30px] px-3 rounded-lg bg-emerald-500 text-slate-950 font-extrabold cursor-pointer"
+                >
+                  Xác nhận tính điểm
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Canvas Wrapper */}
           <div className="relative w-full max-w-[600px] mx-auto aspect-square rounded-xl overflow-hidden shadow-inner">
@@ -593,6 +838,11 @@ export default function GoGameSection({
                         ? 'Hết giờ thi đấu'
                         : 'Kết thúc ván đấu'}
                     </p>
+                    {!isOnline && mode === 'ai' && lastEloDelta !== null && (
+                      <p className={`text-xs font-mono font-bold mt-1 ${lastEloDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        ELO {goProfile.elo} ({lastEloDelta >= 0 ? `+${lastEloDelta}` : lastEloDelta})
+                      </p>
+                    )}
                   </div>
                   {activeState.result.score && (
                     <div className="rounded-xl bg-slate-800/90 border border-white/10 p-2.5 text-xs space-y-1 font-mono">
@@ -794,16 +1044,51 @@ export default function GoGameSection({
             </div>
           </div>
 
+          {/* Offline ELO Badge */}
+          {!isOnline && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/5 px-2.5 py-1.5 text-[11px] font-mono">
+              <span className="font-bold text-emerald-700 dark:text-emerald-300">ELO {goProfile.elo}</span>
+              <span className="text-slate-600 dark:text-slate-300">
+                T {goProfile.wins} · H {goProfile.draws} · B {goProfile.losses}
+              </span>
+            </div>
+          )}
+
           {/* Rules Summary */}
           <div className="rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/5 p-2.5 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
             <p className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-amber-500" />
               Luật Cờ Vây nhanh
             </p>
-            <p>• Quân Đen đi trước. Vây kín mọi khí (đường nối) để bắt quân địch.</p>
+            <p>• Quân Đen đi trước. Vòng đỏ báo <strong>Atari (1 khí)</strong>.</p>
             <p>• Cấm tự sát và cấm lặp thế cờ Ko ngay lập tức.</p>
-            <p>• Hai bên liên tiếp <strong>Bỏ Lượt</strong> để tính đất Trung Hoa (+6.5 Komi cho Trắng).</p>
+            <p>• Hai bên liên tiếp <strong>Bỏ Lượt</strong> → đánh dấu quân chết & tính đất (+6.5 Komi).</p>
           </div>
+
+          {/* Scrollable Move History */}
+          {activeState.moveHistory.length > 0 && (
+            <div
+              data-testid="go-move-history"
+              className="rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/5 p-2 space-y-1.5"
+            >
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Biên bản ({activeState.moveHistory.length} nước)
+              </p>
+              <div className="max-h-36 overflow-y-auto grid grid-cols-2 gap-1 text-[11px] font-mono">
+                {activeState.moveHistory.map((m) => (
+                  <div
+                    key={m.moveNumber}
+                    className="px-1.5 py-0.5 rounded bg-white/60 dark:bg-slate-800/70 flex items-center justify-between gap-1"
+                  >
+                    <span className="text-slate-400">{m.moveNumber}.</span>
+                    <span className={m.side === 'black' ? 'font-bold text-slate-900 dark:text-white' : 'font-bold text-amber-700 dark:text-amber-300'}>
+                      {m.side === 'black' ? 'Đ' : 'T'} {m.notation}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Online Sidebar Panel */}
           {isOnline && online.roomSnapshot && (

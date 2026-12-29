@@ -15,6 +15,14 @@ import {
 } from 'lucide-react';
 import { useOnlineCardMatch } from '../hooks/useOnlineCardMatch.ts';
 import {
+  applyCardRoundChips,
+  CARD_BANKRUPT_THRESHOLD,
+  CARD_STAKE_OPTIONS,
+  claimBankruptAid,
+  formatChips,
+  loadGameHubProfile,
+} from '../utils/gameHubProfile.ts';
+import {
   canDiscardPhomCard,
   canEatPhomDiscard,
   choosePhomAiAction,
@@ -25,6 +33,7 @@ import {
   findSendablePhomCards,
   finishPhomMeldSendPhase,
   phomCardValue,
+  type PhomDifficulty,
   type PhomGameMode,
   type PhomGameState,
   type PhomPlayerState,
@@ -41,14 +50,27 @@ interface PhomGameSectionProps {
   initialOnlineRoomCode?: string | null;
 }
 
+let sharedPhomAudioCtx: AudioContext | null = null;
+function getPhomAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedPhomAudioCtx || sharedPhomAudioCtx.state === 'closed') {
+    sharedPhomAudioCtx = new AudioCtx();
+  }
+  if (sharedPhomAudioCtx.state === 'suspended') {
+    void sharedPhomAudioCtx.resume().catch(() => {});
+  }
+  return sharedPhomAudioCtx;
+}
+
 function playPhomSfx(kind: 'card' | 'eat' | 'win' | 'error', muted: boolean): void {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getPhomAudioCtx();
+    if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -87,7 +109,6 @@ function playPhomSfx(kind: 'card' | 'eat' | 'win' | 'error', muted: boolean): vo
       osc.start(now);
       osc.stop(now + 0.11);
     }
-    window.setTimeout(() => void ctx.close().catch(() => {}), 500);
   } catch {
     // Audio blocked
   }
@@ -99,10 +120,16 @@ export default function PhomGameSection({
 }: PhomGameSectionProps) {
   const [mode, setMode] = useState<PhomGameMode>(initialOnlineRoomCode ? 'online' : 'ai');
   const [playerCount, setPlayerCount] = useState<number>(4);
+  const [difficulty, setDifficulty] = useState<PhomDifficulty>(2);
+  const [stakePerPoint, setStakePerPoint] = useState<number>(100);
+  const [chips, setChips] = useState<number>(() => loadGameHubProfile().cards.phom.chips);
+  const [lastChipDelta, setLastChipDelta] = useState<number | null>(null);
+  const [autoHighlightMelds, setAutoHighlightMelds] = useState(false);
   const [muted, setMuted] = useState(false);
   const [sortBySuit, setSortBySuit] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const scoredResultRef = useRef<object | null>(null);
 
   const [offlineState, setOfflineState] = useState<PhomGameState>(() =>
     createInitialPhomState({
@@ -140,6 +167,7 @@ export default function PhomGameSection({
       );
       setSelectedCardId(null);
       setNotice(null);
+      setLastChipDelta(null);
     },
     [offlineState.players, offlineState.result?.winnerSeat, playerCount]
   );
@@ -150,7 +178,7 @@ export default function PhomGameSection({
     const activePlayer = offlineState.players[offlineState.activeSeat];
     if (!activePlayer || !activePlayer.isBot) return;
     const t = window.setTimeout(() => {
-      const action = choosePhomAiAction(offlineState, activePlayer.seatIndex);
+      const action = choosePhomAiAction(offlineState, activePlayer.seatIndex, difficulty);
       if (action.type === 'eat') {
         const r = eatPhomDiscard(offlineState, activePlayer.seatIndex);
         if (r.ok) {
@@ -187,7 +215,24 @@ export default function PhomGameSection({
       }
     }, 680);
     return () => window.clearTimeout(t);
-  }, [isOnline, muted, offlineState]);
+  }, [difficulty, isOnline, muted, offlineState]);
+
+  // Apply Xu/Chip delta on offline match completion
+  useEffect(() => {
+    if (isOnline || !offlineState.result) return;
+    if (scoredResultRef.current === offlineState.result) return;
+    scoredResultRef.current = offlineState.result;
+    const myRow = offlineState.result.scores.find((r) => r.seatIndex === 0);
+    if (!myRow) return;
+    const { profile, chipDelta } = applyCardRoundChips(
+      'phom',
+      myRow.delta,
+      stakePerPoint,
+      offlineState.result.winnerSeat === 0
+    );
+    setChips(profile.cards.phom.chips);
+    setLastChipDelta(chipDelta);
+  }, [isOnline, offlineState.result, stakePerPoint]);
 
   const mySeat = isOnline
     ? typeof online.roomSnapshot?.yourSeat === 'number'
@@ -412,6 +457,16 @@ export default function PhomGameSection({
 
   const myPlayerView = playersView.find((p) => p.seatIndex === mySeat);
   const opponents = playersView.filter((p) => p.seatIndex !== mySeat);
+  const lastDiscardBy = isOnline
+    ? online.roomSnapshot?.phom?.lastDiscardBy ?? null
+    : offlineState.lastDiscardBy;
+  const latestDiscardInfo = useMemo(() => {
+    if (lastDiscardBy === null) return null;
+    const p = playersView.find((pl) => pl.seatIndex === lastDiscardBy);
+    const list = p?.discards ?? [];
+    if (list.length === 0) return null;
+    return { name: p?.name ?? '', card: list[list.length - 1] };
+  }, [lastDiscardBy, playersView]);
 
   return (
     <div className="space-y-4">
@@ -475,8 +530,8 @@ export default function PhomGameSection({
       {/* Offline controls */}
       {!isOnline && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl ux-liquid-glass px-3 py-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 dark:text-slate-400 font-semibold">Số người:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-500 dark:text-slate-400 font-semibold">Bàn:</span>
             {[2, 3, 4].map((n) => (
               <button
                 key={n}
@@ -491,15 +546,70 @@ export default function PhomGameSection({
                 {n}P
               </button>
             ))}
+            <span className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
+            {([1, 2, 3] as PhomDifficulty[]).map((d) => (
+              <button
+                key={d}
+                type="button"
+                data-testid={`phom-ai-${d}`}
+                onClick={() => setDifficulty(d)}
+                title={d === 1 ? 'Tân Thủ' : d === 2 ? 'Thợ Bài (giữ cạ)' : 'Cao Thủ (giữ cạ + né chốt)'}
+                className={`min-h-[30px] px-2 rounded-lg font-semibold border cursor-pointer ${
+                  difficulty === d
+                    ? 'bg-sky-500 text-slate-950 border-sky-300'
+                    : 'bg-white/60 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                }`}
+              >
+                {d === 1 ? 'AI Dễ' : d === 2 ? 'AI Vừa' : 'AI Cao'}
+              </button>
+            ))}
+            <span className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
+            {CARD_STAKE_OPTIONS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStakePerPoint(st)}
+                className={`min-h-[30px] px-2 rounded-lg font-mono font-bold border cursor-pointer ${
+                  stakePerPoint === st
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                    : 'bg-white/60 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                }`}
+              >
+                {st}/đ
+              </button>
+            ))}
           </div>
-          <button
-            type="button"
-            onClick={() => startOffline(playerCount, false)}
-            className="min-h-[30px] px-3 rounded-lg bg-slate-200 dark:bg-slate-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            Chia Ván Mới
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              data-testid="phom-chips-badge"
+              className="min-h-[30px] px-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 font-mono font-extrabold inline-flex items-center"
+            >
+              💰 {formatChips(chips)} Xu
+            </span>
+            {chips < CARD_BANKRUPT_THRESHOLD && (
+              <button
+                type="button"
+                onClick={() => {
+                  const aid = claimBankruptAid('phom');
+                  if (aid.granted > 0) {
+                    setChips(aid.profile.cards.phom.chips);
+                    setNotice(`Đã nhận +${formatChips(aid.granted)} Xu cứu trợ!`);
+                  }
+                }}
+                className="min-h-[30px] px-2.5 rounded-lg bg-emerald-500 text-slate-950 font-bold cursor-pointer"
+              >
+                +1.500 Xu
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => startOffline(playerCount, false)}
+              className="min-h-[30px] px-3 rounded-lg bg-slate-200 dark:bg-slate-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+              Chia Ván Mới
+            </button>
+          </div>
         </div>
       )}
 
@@ -601,7 +711,7 @@ export default function PhomGameSection({
                 </button>
 
                 {/* Eatable Discard Highlight */}
-                {eatableCard && isMyTurn && phase === 'draw_or_eat' && (
+                {eatableCard && isMyTurn && phase === 'draw_or_eat' ? (
                   <button
                     type="button"
                     data-testid="phom-eat-btn"
@@ -613,7 +723,14 @@ export default function PhomGameSection({
                       Bấm Ăn Bài!
                     </span>
                   </button>
-                )}
+                ) : latestDiscardInfo ? (
+                  <div className="flex flex-col items-center gap-1 opacity-95">
+                    <PlayingCardView card={latestDiscardInfo.card} size="md" />
+                    <span className="text-[10.5px] font-semibold text-white/75">
+                      Rác mới: {latestDiscardInfo.name}
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Sendable melds banner on Round 4 */}
@@ -676,10 +793,26 @@ export default function PhomGameSection({
 
               {/* Controls */}
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] font-mono inline-flex items-center gap-1">
-                  <Layers className="w-3 h-3 text-emerald-300" />
-                  {optimalPlan.melds.length} Phỏm · Rác {optimalPlan.deadwoodPoints}đ
-                </span>
+                {autoHighlightMelds && (
+                  <span className="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] font-mono inline-flex items-center gap-1">
+                    <Layers className="w-3 h-3 text-emerald-300" />
+                    {optimalPlan.melds.length} Phỏm · Rác {optimalPlan.deadwoodPoints}đ
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="phom-auto-highlight-btn"
+                  onClick={() => setAutoHighlightMelds((v) => !v)}
+                  className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                    autoHighlightMelds
+                      ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-200'
+                      : 'bg-white/10 border-white/15 text-white/80'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  {autoHighlightMelds ? 'Đang soi Phỏm' : 'Tự xếp gợi ý'}
+                </button>
 
                 {isMyTurn && phase === 'meld_send' && (
                   <button
@@ -734,9 +867,9 @@ export default function PhomGameSection({
                         card={card}
                         size="md"
                         selected={selectedCardId === card.id}
-                        highlighted={inMeld && selectedCardId !== card.id}
+                        highlighted={autoHighlightMelds && inMeld && selectedCardId !== card.id}
                         locked={locked}
-                        badge={locked ? 'Đã ăn' : inMeld ? 'Phỏm' : undefined}
+                        badge={locked ? 'Đã ăn' : autoHighlightMelds && inMeld ? 'Phỏm' : undefined}
                         onClick={() => {
                           if (!isMyTurn || phase !== 'discard') return;
                           setSelectedCardId((prev) => (prev === card.id ? null : card.id));
@@ -762,6 +895,16 @@ export default function PhomGameSection({
                         ? `${playersView[result.winnerSeat]?.name} Ù!`
                         : `${playersView[result.winnerSeat]?.name} Về Nhất!`}
                     </h3>
+                    {!isOnline && lastChipDelta !== null && (
+                      <p
+                        className={`text-xs font-mono font-bold mt-1 ${
+                          lastChipDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {lastChipDelta >= 0 ? `+${formatChips(lastChipDelta)}` : formatChips(lastChipDelta)} Xu
+                        {' · '}Còn {formatChips(chips)} Xu
+                      </p>
+                    )}
                   </div>
                   <div className="rounded-xl bg-slate-800/90 border border-white/10 divide-y divide-white/10 text-xs text-left">
                     {result.scores.map((row) => (

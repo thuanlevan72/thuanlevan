@@ -3256,7 +3256,7 @@ export interface SolutionEvaluation {
 export function evaluateSolutionOptimization(
   input: SolutionEvaluationInput
 ): SolutionEvaluation {
-  const { level, nodes, edges, avgLatencyMs, peakDbCpu, breachedAttacks, strictSecurity, modeName } = input;
+  const { level, nodes, edges, avgLatencyMs, peakDbCpu, breachedAttacks, remainingBudget, strictSecurity, modeName } = input;
   const analysis = analyzeArchitectureDesign(level, nodes, edges);
 
   const forwardReachable = new Set<string>();
@@ -3496,28 +3496,39 @@ export function evaluateSolutionOptimization(
       )
     : 10;
 
+  const budgetBonus = remainingBudget > 0 && level.startingBudget > 0
+    ? Math.min(10, Math.round((remainingBudget / level.startingBudget) * 14))
+    : 0;
   const costEfficiency = analysis.hasValidPath
-    ? Math.max(25, Math.min(100, Math.round(100 - deadNodes.length * 16)))
+    ? Math.max(25, Math.min(100, Math.round(92 - deadNodes.length * 16 + budgetBonus)))
     : 20;
 
   const architectureFit = analysis.score;
 
   const hasCritical = whyNotOptimal.some((c) => c.severity === 'critical');
+  const prelimScore =
+    performance * 0.28 + reliability * 0.3 + costEfficiency * 0.14 + architectureFit * 0.28;
+  const customMastery =
+    analysis.hasValidPath &&
+    !hasCritical &&
+    performance >= 86 &&
+    reliability >= 88 &&
+    prelimScore >= 82;
 
-  // Ensure non-optimal solutions always explain why they aren't S-grade yet
+  // Explain why non-optimal solutions aren't S-grade yet — but never punish high-performing custom topologies!
   if (
     analysis.hasValidPath &&
     whyNotOptimal.length === 0 &&
-    (analysis.matchedApproaches.length === 0 ||
-      performance * 0.28 + reliability * 0.3 + costEfficiency * 0.14 + architectureFit * 0.28 < 86)
+    !customMastery &&
+    (analysis.matchedApproaches.length === 0 || prelimScore < 86)
   ) {
     if (analysis.matchedApproaches.length === 0) {
       whyNotOptimal.push({
         category: 'architecture',
         severity: 'warning',
         title: 'Chưa tối ưu đúng mẫu kiến trúc chuyên biệt cho hoàn cảnh này',
-        reason: `Kiến trúc hiện tại xử lý được tải nhưng chưa hội tụ đủ các thành phần cốt lõi của một trong ${level.approaches.length} phương án chuẩn cho "${level.domain}".`,
-        suggestion: `Mở mục "Các Cách Thiết Kế" để tham khảo ${level.approaches.map((a) => a.name).join(' hoặc ')}.`,
+        reason: `Kiến trúc hiện tại xử lý được tải nhưng hiệu năng/độ tin cậy chưa đủ xuất sắc để vượt chuẩn "${level.domain}".`,
+        suggestion: `Cải thiện Latency/DB CPU hoặc mở mục "Các Cách Thiết Kế" để tham khảo ${level.approaches.map((a) => a.name).join(' hoặc ')}.`,
       });
     } else if (peakDbCpu >= 76) {
       whyNotOptimal.push({

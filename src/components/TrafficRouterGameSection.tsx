@@ -34,6 +34,7 @@ import {
   canAddEdge,
   CANVAS_H,
   CANVAS_W,
+  computeBlueprintCost,
   createInitialNodes,
   cycleEdgeRouteRule,
   detectArchitectureCombos,
@@ -51,6 +52,7 @@ import {
   getPreSimChecklist,
   getQueueDrainIntervalSec,
   getQueueMaxBuffer,
+  getSellRefund,
   getWaveIncidentEvent,
   hasPathToDatabase,
   INFRA_NODE_CATALOG,
@@ -136,6 +138,8 @@ interface HudSnapshot {
   dbCpu: number;
   peakDbCpu: number;
   activeDbCount: number;
+  budget: number;
+  startingBudget: number;
   systemHealth: number;
   avgLatencyMs: number;
   peakLatencyMs: number;
@@ -459,6 +463,8 @@ export function TrafficRouterGameSection({
     heatPenaltyMult: initialCfg.heatPenaltyMult,
     strictSecurity: initialCfg.mode.strictSecurity,
     modeName: initialCfg.mode.name,
+    budget: initialCfg.startingBudget,
+    startingBudget: initialCfg.startingBudget,
     nodes: initialNodes,
     edges: initialEdges,
     packets: [] as ActivePacket[],
@@ -530,6 +536,8 @@ export function TrafficRouterGameSection({
     dbCpu: 10,
     peakDbCpu: 10,
     activeDbCount: 1,
+    budget: initialCfg.startingBudget,
+    startingBudget: initialCfg.startingBudget,
     systemHealth: 100,
     avgLatencyMs: 24,
     peakLatencyMs: 24,
@@ -611,6 +619,8 @@ export function TrafficRouterGameSection({
       dbCpu: Math.round(maxDb),
       peakDbCpu: Math.round(s.peakDbCpu),
       activeDbCount,
+      budget: s.budget,
+      startingBudget: s.startingBudget,
       systemHealth: Math.max(0, Math.round(s.systemHealth)),
       avgLatencyMs: avgLat,
       peakLatencyMs: Math.round(s.peakLatencyMs),
@@ -674,7 +684,7 @@ export function TrafficRouterGameSection({
       avgLatencyMs: avgLat,
       peakDbCpu: s.peakDbCpu,
       breachedAttacks: s.breachedAttacks,
-      remainingBudget: 0,
+      remainingBudget: s.budget,
       strictSecurity: s.strictSecurity,
       modeName: s.modeName,
     });
@@ -697,6 +707,8 @@ export function TrafficRouterGameSection({
         heatPenaltyMult: cfg.heatPenaltyMult,
         strictSecurity: cfg.mode.strictSecurity,
         modeName: cfg.mode.name,
+        budget: cfg.startingBudget,
+        startingBudget: cfg.startingBudget,
         nodes: createInitialNodes(lvl),
         edges: [...lvl.initialEdges],
         packets: [],
@@ -781,6 +793,8 @@ export function TrafficRouterGameSection({
       s.heatPenaltyMult = cfg.heatPenaltyMult;
       s.strictSecurity = cfg.mode.strictSecurity;
       s.modeName = cfg.mode.name;
+      s.budget = cfg.startingBudget;
+      s.startingBudget = cfg.startingBudget;
       s.notice = `Đã chuyển chế độ: ${cfg.mode.name} (${cfg.mode.ruleSummary})`;
       pushSystemLog('info', `Chuyển chế độ ${cfg.mode.shortName}: ${cfg.mode.ruleSummary}`);
       s.topologyRev += 1;
@@ -798,6 +812,8 @@ export function TrafficRouterGameSection({
         return;
       }
       const bp = buildBlueprintGraph(s.level, approach);
+      const bpCost = computeBlueprintCost(s.level, approach);
+      s.budget = Math.max(0, s.startingBudget - bpCost);
       s.nodes = bp.nodes;
       s.edges = bp.edges;
       s.packets = [];
@@ -1164,6 +1180,15 @@ export function TrafficRouterGameSection({
     if (!node || node.type === 'ingress' || node.level >= 3) {
       return;
     }
+    const upgradeCost =
+      node.type === 'database' ? 120 : getNodeCatalogEntry(node.type).upgradeCost;
+    if (s.budget < upgradeCost) {
+      s.notice = `Không đủ ngân sách để scale! Cần $${upgradeCost} (đang còn $${s.budget}). Hãy tháo bớt node hoặc dùng nút Bán.`;
+      playRouterSfx(ensureAudio(), 'block', muted);
+      syncHud();
+      return;
+    }
+    s.budget -= upgradeCost;
     node.level = (node.level + 1) as 1 | 2 | 3;
     const label = getNodeVisualMeta(node.type).label;
     s.topologyRev += 1;
@@ -1225,13 +1250,15 @@ export function TrafficRouterGameSection({
     const node = s.nodes.find((n) => n.id === s.selectedNodeId);
     if (!node || node.fixed) return;
     const label = getNodeVisualMeta(node.type).label;
+    const refund = getSellRefund(node, s.simStage === 'DESIGNING');
+    s.budget += refund;
     delete s.queueBuffers[node.id];
     s.nodes = s.nodes.filter((n) => n.id !== node.id);
     s.edges = s.edges.filter((e) => e.fromId !== node.id && e.toId !== node.id);
     s.packets = s.packets.filter((p) => p.fromId !== node.id && p.toId !== node.id);
     s.selectedNodeId = null;
     s.topologyRev += 1;
-    s.notice = `Đã tháo ${label} khỏi sơ đồ.`;
+    s.notice = `Đã tháo ${label} khỏi sơ đồ (+$${refund} hoàn tiền).`;
     pushSystemLog('info', `Tháo node ${label} khỏi topology.`);
     playRouterSfx(ensureAudio(), 'block', muted);
     syncHud();
@@ -1387,6 +1414,13 @@ export function TrafficRouterGameSection({
     if (occupied) return;
 
     const entry = getNodeCatalogEntry(tool);
+    if (s.budget < entry.cost) {
+      s.notice = `Không đủ ngân sách đặt ${entry.name}! Cần $${entry.cost} (còn $${s.budget}).`;
+      playRouterSfx(ensureAudio(), 'block', muted);
+      syncHud();
+      return;
+    }
+    s.budget -= entry.cost;
     const isRecommendedSlot = entry.recommendedCols.includes(clickedSlot.col);
     const newNode: InfraNode = {
       id: `${tool}-${s.nextNodeId++}`,
@@ -2248,7 +2282,7 @@ export function TrafficRouterGameSection({
           <div className="mobile-ls:col-span-7 lg:col-span-7 space-y-4 mobile-ls:space-y-2">
             <div className="space-y-1.5 mobile-ls:space-y-1">
               <p className="text-xs font-mono tracking-wide text-sky-400 mobile-ls:text-[11px]">
-                Pure System Architecture Designer · 20 Service Nodes · Đa Database Sharding · 0 Giới Hạn Tiền
+                Pure System Architecture Designer · 20 Service Nodes · Đa Database Sharding · Ngân Sách Thực Chiến: ${hud.budget} / ${hud.startingBudget}
               </p>
               <h1 className="text-2xl sm:text-3xl mobile-ls:text-lg font-bold tracking-tight [text-wrap:balance]">
                 Thiết Kế Kiến Trúc Hệ Thống
@@ -3061,7 +3095,7 @@ export function TrafficRouterGameSection({
                 ))}
               </div>
               <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
-                Rê/chạm để xem chi tiết · Đặt tự do không giới hạn tiền
+                Rê/chạm để xem chi tiết · Ngân sách: <span className={hud.budget < 80 ? 'text-rose-400 font-bold' : 'text-emerald-300 font-bold'}>${hud.budget} / ${hud.startingBudget}</span>
               </span>
             </div>
 
@@ -3616,12 +3650,15 @@ export function TrafficRouterGameSection({
                       <button
                         type="button"
                         data-testid={`apply-approach-${ap.id}`}
-                        disabled={!canEditTopology}
+                        disabled={!canEditTopology || (hud.waveIndex === 0 && hud.deliveredOk === 0 && hud.droppedPackets === 0)}
+                        title="Thử tự thiết kế & chạy đợt 1 trước để mở khóa nút nạp mẫu tự động"
                         onClick={() => applyArchitectureBlueprint(ap)}
                         className="min-h-[38px] w-full py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 disabled:opacity-45 border border-sky-400/50 text-sky-200 font-semibold text-xs transition-colors cursor-pointer"
                       >
                         {!canEditTopology
                           ? 'Đang giả lập (dừng để đổi mẫu)'
+                          : hud.waveIndex === 0 && hud.deliveredOk === 0 && hud.droppedPackets === 0
+                          ? 'Chạy thử 1 lần để mở nạp mẫu'
                           : 'Nạp mẫu này lên sơ đồ'}
                       </button>
                     </div>

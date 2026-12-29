@@ -1888,9 +1888,8 @@ export function ThanhMinhGameSection({
                   </button>
                 </div>
                 <p className="text-xs text-stone-300 leading-relaxed">
-                  Lá bùa trên cổng sắt ghi quy luật tương sinh cổ:{' '}
-                  <strong className="text-amber-300">Kim sinh Thủy → Thủy khắc Hỏa</strong> (Thứ tự
-                  đúng: <strong>Kim → Thủy → Hỏa</strong>).
+                  Lá bùa trên cổng sắt ghi quy luật tương sinh — tương khắc cổ: lần lượt thắp đúng 3 nguyên tố{' '}
+                  <em className="text-amber-200">vàng tạo nước, nước dập lửa</em>.
                 </p>
                 <div className="flex items-center justify-between text-xs font-mono text-stone-300 bg-black/50 px-3 py-2.5 rounded-lg border border-stone-800">
                   <span>Thứ tự đã thắp</span>
@@ -1945,7 +1944,7 @@ export function ThanhMinhGameSection({
                 <p className="text-xs text-stone-300 leading-relaxed">
                   Gợi ý khắc dưới đáy nắp hộp:{' '}
                   <em className="text-amber-200">
-                    “Ngày Tiết Thanh Minh định ước rời khỏi Cô Sơn — tháng Tư, mùng Năm (04/05 → 3 chữ số).”
+                    “Ngày Tiết Thanh Minh định ước rời khỏi Cô Sơn — ghép ngày và tháng thành mật mã 3 chữ số.”
                   </em>
                 </p>
 
@@ -2014,8 +2013,8 @@ export function ThanhMinhGameSection({
 
                 <p className="text-xs text-stone-300 leading-relaxed">
                   {hudState.act <= 2
-                    ? 'Dò khớp tần số 104.7 MHz để xé toạc ranh giới Dương Giới và Âm Giới.'
-                    : 'Dò tần số bí mật 109.2 MHz của Nhóm Đọc Sách — điều kiện mở True Ending.'}
+                    ? 'Xoay núm dò vùng FM cao (>104 MHz) cho tới khi tiếng nhiễu tắt và giọng nói lạ cất lên.'
+                    : 'Dò sâu vùng FM cuối (>109 MHz) để bắt lại sóng bí mật của Nhóm Đọc Sách — manh mối mở True Ending.'}
                 </p>
 
                 <div className="rounded-xl border border-stone-700 bg-black p-4 space-y-3">
@@ -2121,7 +2120,7 @@ export function ThanhMinhGameSection({
                       Sân Khấu Bì Ảnh Hí — Tái Hiện Đêm Phản Bội
                     </h3>
                     <p className="text-xs text-stone-400">
-                      Chọn lần lượt 2 màn rối để hoán đổi, sắp xếp đúng trình tự I → II → III → IV
+                      Chọn lần lượt 2 màn rối để hoán đổi, khôi phục đúng diễn biến đêm phản bội từ mở màn tới kết cục.
                     </p>
                   </div>
                   <button
@@ -2194,7 +2193,7 @@ export function ThanhMinhGameSection({
                 </div>
 
                 <p className="text-xs text-stone-300 leading-relaxed">
-                  Tủ thuốc khóa bằng cơ cấu quả lắc. Chỉnh kim về đúng thời khắc cầu Cô Sơn bị lũ cuốn trôi ghi trong Sổ Trực Y Tá (<strong className="text-amber-200">02:15</strong>).
+                  Tủ thuốc khóa bằng cơ cấu quả lắc. Chỉnh kim về đúng thời khắc cầu Cô Sơn bị lũ cuốn trôi ghi trong Sổ Trực Y Tá (tra lại trong Nhật ký [J] nếu quên).
                 </p>
 
                 <div className="rounded-lg border border-[#4d3c2d] bg-[#0b0908] p-4 flex flex-col items-center gap-3">
@@ -2304,7 +2303,7 @@ export function ThanhMinhGameSection({
                 </div>
 
                 <p className="text-xs text-stone-300 leading-relaxed">
-                  Chọn lần lượt 2 cuốn sách để hoán đổi vị trí, xếp lại đúng trình tự truyền đọc đêm thứ Bảy (<strong className="text-amber-200">I → II → III</strong>).
+                  Chọn lần lượt 2 cuốn sách để hoán đổi vị trí, sắp xếp lại đúng trình tự truyền đọc đêm thứ Bảy theo số tập ghi trên gáy.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -2369,8 +2368,8 @@ export function ThanhMinhGameSection({
 
                 <p className="text-xs text-stone-300 leading-relaxed">
                   {hudState.inventory.includes('music_sheet')
-                    ? 'Theo bản nhạc viết tay của Tô Dao nhặt ở Hội Trường: gõ đúng 4 phím Đồ → Mi → Sol → Rê.'
-                    : 'Gõ đúng 4 nốt mở đầu khúc nhạc thầy Trần và Tô Dao thường đệm (Đồ → Mi → Sol → Rê — gợi ý bản nhạc rơi trên hàng ghế đầu Hội Trường).'}
+                    ? 'Theo bản nhạc viết tay của Tô Dao nhặt ở Hội Trường: gõ đúng 4 phím mở đầu (Đồ → Mi → Sol → Rê).'
+                    : 'Hãy tìm bản nhạc viết tay rơi trên hàng ghế đầu Hội Trường để biết đúng 4 phím mở đầu khúc nhạc thầy Trần và Tô Dao thường đệm.'}
                 </p>
 
                 <div className="flex items-center justify-between text-xs font-mono text-stone-300 bg-[#0b0908] px-3 py-2 rounded-md border border-[#4d3c2d]">

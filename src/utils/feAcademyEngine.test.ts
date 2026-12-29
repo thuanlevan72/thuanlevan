@@ -121,3 +121,14 @@ test('Station 5 (Component Tree Defense): Shields reduce cascade render count, l
   assert.equal(fullyShielded.resultingFps, 60);
   assert.ok(fullyShielded.cpuHeatDelta < 0);
 });
+
+test('Expanded DOM Sniper (6 levels) and Layout Heist (6 levels) validate correctly', () => {
+  assert.equal(DOM_SNIPER_MISSIONS.length, 6);
+  assert.equal(LAYOUT_HEIST_LEVELS.length, 6);
+  const s4 = DOM_SNIPER_MISSIONS[3];
+  const s4Res = evaluateSniperShot(s4, s4.solutionExample, s4.expectedEnemyDomIds);
+  assert.equal(s4Res.won, true);
+  const h5 = LAYOUT_HEIST_LEVELS[4];
+  const h5Parsed = parseLayoutCssInput(h5.solutionExample);
+  assert.equal(h5Parsed.rejectedProps.length, 0);
+});

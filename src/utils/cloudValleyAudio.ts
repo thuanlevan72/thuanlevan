@@ -16,13 +16,73 @@ export type CloudValleySfx =
 class CloudValleyAudioController {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private bgmEnabled = false;
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
 
   public setMuted(next: boolean): void {
     this.muted = next;
+    if (next) this.stopBgm();
+    else if (this.bgmEnabled) this.startBgm();
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public isBgmEnabled(): boolean {
+    return this.bgmEnabled;
+  }
+
+  public setBgmEnabled(next: boolean): void {
+    this.bgmEnabled = next;
+    if (next && !this.muted) this.startBgm();
+    else this.stopBgm();
+  }
+
+  public startBgm(): void {
+    if (this.bgmTimer !== null || typeof window === 'undefined') return;
+    const melody = [523.25, 659.25, 587.33, 783.99, 659.25, 523.25, 440.0, 587.33];
+    const playStep = () => {
+      if (this.muted || !this.bgmEnabled) return;
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running') return;
+      const freq = melody[this.bgmStep % melody.length];
+      const bass = this.bgmStep % 4 === 0 ? freq * 0.5 : 0;
+      this.bgmStep += 1;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.022, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.9);
+      if (bass > 0) {
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bOsc.type = 'triangle';
+        bOsc.frequency.setValueAtTime(bass, now);
+        bGain.gain.setValueAtTime(0.0001, now);
+        bGain.gain.linearRampToValueAtTime(0.014, now + 0.08);
+        bGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4);
+        bOsc.connect(bGain).connect(ctx.destination);
+        bOsc.start(now);
+        bOsc.stop(now + 1.5);
+      }
+    };
+    playStep();
+    this.bgmTimer = window.setInterval(playStep, 1150);
+  }
+
+  public stopBgm(): void {
+    if (this.bgmTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
   }
 
   private ensureContext(): AudioContext | null {

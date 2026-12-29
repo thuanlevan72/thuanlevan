@@ -444,9 +444,30 @@ export function PrismTdGameSection({
     [ensurePixelFxEngine]
   );
 
+  const [deckMode, setDeckMode] = useState<'recommended' | 'all'>('recommended');
+  const [empArmed, setEmpArmed] = useState<boolean>(false);
+  const [empCooldownSec, setEmpCooldownSec] = useState<number>(0);
+
+  useEffect(() => {
+    if (empCooldownSec <= 0 || gameState !== 'playing') return;
+    const t = window.setInterval(() => {
+      setEmpCooldownSec((c) => Math.max(0, Number((c - 0.5).toFixed(1))));
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [empCooldownSec, gameState]);
+
+  const curatedDeckGuns = useMemo(() => {
+    if (deckMode === 'all') return availableGuns;
+    const coreIds = new Set([
+      'pulse', 'laser', 'mortar', 'railgun', 'tesla', 'cryo', 'beacon', 'plasma',
+    ]);
+    const picked = availableGuns.filter((g) => coreIds.has(g.type));
+    return picked.length >= 6 ? picked : availableGuns.slice(0, 8);
+  }, [availableGuns, deckMode]);
+
   const filteredArsenalGuns = useMemo(
-    () => filterArsenalGuns(availableGuns, arsenalFilter),
-    [availableGuns, arsenalFilter]
+    () => filterArsenalGuns(curatedDeckGuns, arsenalFilter),
+    [curatedDeckGuns, arsenalFilter]
   );
 
   const useSidebarTheater = isFullscreen || isCompactTheater;
@@ -1649,6 +1670,43 @@ export function PrismTdGameSection({
     if (!tile || !world) return;
 
     const s = simRef.current;
+
+    // Active mid-wave Tactical EMP Shockwave Strike
+    if (empArmed && empCooldownSec <= 0) {
+      const empRadius = 135;
+      for (const en of s.enemies) {
+        const dist = Math.hypot(en.x - world.x, en.y - world.y);
+        if (dist <= empRadius) {
+          en.shield = Math.max(0, en.shield * 0.7);
+          en.hp = Math.max(1, en.hp - Math.round(en.maxHp * 0.08));
+          en.slowTimer = Math.max(en.slowTimer, 2.6);
+          en.slowFactor = Math.min(en.slowFactor, 0.55);
+        }
+      }
+      s.shockwaves.push({
+        x: world.x,
+        y: world.y,
+        radius: 12,
+        maxRadius: empRadius,
+        alpha: 0.95,
+        color: '#22D3EE',
+        lineWidth: 5,
+      });
+      setEmpArmed(false);
+      setEmpCooldownSec(18);
+      s.floatingTexts.push({
+        x: world.x,
+        y: world.y - 16,
+        vy: -32,
+        text: 'EMP SHOCKWAVE!',
+        color: '#22D3EE',
+        alpha: 1,
+        scale: 1.15,
+      });
+      syncHudFromSim();
+      return;
+    }
+
     let existing = s.guns.find((g) => g.col === tile.col && g.row === tile.row);
     const isTouch = lastPointerTypeRef.current === 'touch' || lastPointerTypeRef.current === 'pen';
     if (!existing && isTouch) {
@@ -8615,6 +8673,26 @@ export function PrismTdGameSection({
             <div className="flex flex-wrap mobile-ls:flex-nowrap items-center gap-1.5 max-w-full shrink-0">
               <button
                 type="button"
+                data-testid="td-emp-btn"
+                onClick={() => {
+                  if (empCooldownSec <= 0) setEmpArmed((v) => !v);
+                }}
+                disabled={empCooldownSec > 0}
+                title="Kỹ năng chủ động EMP: Bấm rồi chạm bản đồ để thả xung điện giảm khiên & làm chậm 45% (18s hồi)"
+                className={`min-h-[40px] px-2.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                  empArmed
+                    ? 'bg-cyan-400 text-slate-950 border-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.6)]'
+                    : empCooldownSec > 0
+                      ? 'bg-slate-900 border-slate-700 text-slate-400 cursor-not-allowed'
+                      : 'bg-cyan-950/60 hover:bg-cyan-900/70 border-cyan-500/60 text-cyan-200'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{empArmed ? 'Chọn vị trí!' : empCooldownSec > 0 ? `EMP ${Math.ceil(empCooldownSec)}s` : 'EMP'}</span>
+              </button>
+
+              <button
+                type="button"
                 data-testid="td-overdrive-btn"
                 onClick={activateOverdrive}
                 disabled={hud.overdrivePct < 100 || hud.overdriveActive}
@@ -9265,9 +9343,21 @@ export function PrismTdGameSection({
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono uppercase tracking-[0.08em] text-slate-400">
-                      Kho {availableGuns.length} Súng (Công · Điện · Thuần Hỗ Trợ)
+                      Kho {deckMode === 'recommended' ? `${curatedDeckGuns.length} Súng Gợi Ý` : `${availableGuns.length} Súng`} (Công · Điện · Hỗ Trợ)
                     </span>
                     <div className="flex items-center gap-1.5" role="group" aria-label="Biến thể mặc định khi đặt súng">
+                      <button
+                        type="button"
+                        data-testid="td-deck-mode-btn"
+                        onClick={() => setDeckMode((m) => (m === 'recommended' ? 'all' : 'recommended'))}
+                        className={`min-h-[40px] px-3 rounded-lg border text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          deckMode === 'recommended'
+                            ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {deckMode === 'recommended' ? `Gợi ý (${curatedDeckGuns.length}) · Mở Đủ` : `Đang Mở Đủ (${availableGuns.length})`}
+                      </button>
                       <button
                         type="button"
                         onClick={() => setSelectedVariant('alpha')}
@@ -9786,6 +9876,18 @@ export function PrismTdGameSection({
                               </button>
                             ))}
                           </div>
+                          <button
+                            type="button"
+                            data-testid="td-deck-mode-btn"
+                            onClick={() => setDeckMode((m) => (m === 'recommended' ? 'all' : 'recommended'))}
+                            className={`min-h-[34px] px-2 rounded-lg border text-[10px] font-mono font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                              deckMode === 'recommended'
+                                ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {deckMode === 'recommended' ? 'Gợi ý' : `Đủ ${availableGuns.length}`}
+                          </button>
                           {!isCompactTheater && !isPortraitMobile && (
                             <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900 p-0.5 shrink-0" role="group" aria-label="Biến thể mặc định khi đặt súng">
                               <button
@@ -9827,7 +9929,7 @@ export function PrismTdGameSection({
                               : 'flex flex-nowrap overflow-x-auto gap-1.5 pb-1 md:grid md:grid-cols-4 xl:grid-cols-5 md:overflow-visible md:pb-0'
                         }
                       >
-                        {(useSidebarTheater || isPortraitMobile ? filteredArsenalGuns : availableGuns).map((item) => {
+                        {(useSidebarTheater || isPortraitMobile ? filteredArsenalGuns : curatedDeckGuns).map((item) => {
                           const isActive = selectedTool === item.type;
                           const canAfford = hud.energy >= item.cost;
                           const isElectric = isElectricGunType(item.type);

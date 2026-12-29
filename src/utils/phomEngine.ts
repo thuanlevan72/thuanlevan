@@ -710,6 +710,32 @@ export function discardPhomCard(
       : { ...p }
   );
 
+  // Check for classic 9-card Ù right after discarding the 10th junk card
+  const postDiscardU = checkInstantU(nextPlayers[seatIndex]);
+  if (postDiscardU) {
+    const plan = solveOptimalPhomMelds(
+      nextPlayers[seatIndex].hand,
+      nextPlayers[seatIndex].lockedEatCardIds
+    );
+    nextPlayers[seatIndex].melds = plan.melds;
+    nextPlayers[seatIndex].hand = plan.deadwoodCards;
+    nextPlayers[seatIndex].hasLaidMelds = true;
+    nextPlayers[seatIndex].lockedEatCardIds = [];
+    const result = finalizePhomRound(nextPlayers, seatIndex, 'u');
+    return {
+      ok: true,
+      discarded,
+      nextState: {
+        ...state,
+        players: nextPlayers,
+        lastDiscardBy: seatIndex,
+        phase: 'finished',
+        lastActionText: `${player.name} đánh rác và Ù!`,
+        result,
+      },
+    };
+  }
+
   // Check if all players have finished 4 discards -> score round
   const allDone = nextPlayers.every((p) => p.discardCount >= 4);
   if (allDone) {
@@ -754,6 +780,8 @@ export function discardPhomCard(
   };
 }
 
+export type PhomDifficulty = 1 | 2 | 3;
+
 export type PhomAiAction =
   | { type: 'eat' }
   | { type: 'draw' }
@@ -761,13 +789,95 @@ export type PhomAiAction =
   | { type: 'finish_send' }
   | { type: 'discard'; cardId: string };
 
-export function choosePhomAiAction(state: PhomGameState, seatIndex: number): PhomAiAction {
+function phomRunOrderValue(rank: PlayingCard['rank']): number {
+  if (rank === 14) return 1;
+  if (rank === 15) return 2;
+  return rank;
+}
+
+function collectSeenCards(state: PhomGameState): PlayingCard[] {
+  const seen: PlayingCard[] = [];
+  for (const p of state.players) {
+    seen.push(...p.discards);
+    for (const m of p.melds) seen.push(...m.cards);
+  }
+  return seen;
+}
+
+function computePhomCardKeepScore(
+  card: PlayingCard,
+  deadwood: readonly PlayingCard[],
+  seenCards: readonly PlayingCard[],
+  difficulty: PhomDifficulty,
+  isChotTurn: boolean
+): number {
+  const val = phomCardValue(card);
+  if (difficulty <= 1) {
+    return -val;
+  }
+
+  let caBonus = 0;
+  let sameRankAlive = 0;
+  for (const other of deadwood) {
+    if (other.id === card.id) continue;
+    if (other.rank === card.rank) {
+      // Pair (đôi cạ)
+      caBonus += 14;
+      sameRankAlive += 1;
+    } else if (other.suit === card.suit) {
+      const diff = Math.abs(phomRunOrderValue(other.rank) - phomRunOrderValue(card.rank));
+      if (diff === 1) caBonus += 12; // Adjacent same-suit run draw
+      else if (diff === 2) caBonus += 7; // 1-gap same-suit run draw
+    }
+  }
+
+  // Count how many copies of this rank have already been discarded/melded
+  const seenSameRank = seenCards.filter((s) => s.rank === card.rank).length;
+  if (sameRankAlive === 0 && seenSameRank >= 2) {
+    caBonus -= 4; // Dead card, safe to discard
+  }
+
+  // On Chốt turn (round 4), Level 3 strongly avoids feeding the next player an eat!
+  let chotSafetyBonus = 0;
+  if (difficulty >= 3 && isChotTurn) {
+    // Cards already seen multiple times or completely dead in suit are much safer for Chốt
+    chotSafetyBonus -= seenSameRank * 7;
+    const sameSuitNearSeen = seenCards.filter(
+      (s) =>
+        s.suit === card.suit &&
+        Math.abs(phomRunOrderValue(s.rank) - phomRunOrderValue(card.rank)) <= 2
+    ).length;
+    chotSafetyBonus -= sameSuitNearSeen * 3;
+    // Slightly favor discarding isolated cards already dropped earlier
+    if (seenCards.some((s) => s.rank === card.rank)) {
+      chotSafetyBonus -= 5;
+    }
+  }
+
+  // Higher return score = better to KEEP; lowest score = best to DISCARD
+  return caBonus + chotSafetyBonus - val * 0.65;
+}
+
+export function choosePhomAiAction(
+  state: PhomGameState,
+  seatIndex: number,
+  difficulty: PhomDifficulty = 2
+): PhomAiAction {
   const player = state.players[seatIndex];
   if (!player) return { type: 'draw' };
 
   if (state.phase === 'draw_or_eat') {
-    if (canEatPhomDiscard(state, seatIndex)) {
-      return { type: 'eat' };
+    const eatable = canEatPhomDiscard(state, seatIndex);
+    if (eatable) {
+      // Eating on early turns is great; at difficulty 3 skip only if it creates massive locked deadwood
+      if (difficulty <= 2) return { type: 'eat' };
+      const afterEatPlan = solveOptimalPhomMelds(
+        [...player.hand, eatable],
+        [...player.lockedEatCardIds, eatable.id]
+      );
+      if (afterEatPlan.allLockedSatisfied) {
+        return { type: 'eat' };
+      }
     }
     return { type: 'draw' };
   }
@@ -786,13 +896,21 @@ export function choosePhomAiAction(state: PhomGameState, seatIndex: number): Pho
     return { type: 'finish_send' };
   }
 
-  // Discard highest-value legal deadwood card
   const plan = solveOptimalPhomMelds(player.hand, player.lockedEatCardIds);
   const deadwoodPool = plan.deadwoodCards.filter((c) => canDiscardPhomCard(state, seatIndex, c.id));
   const pool =
     deadwoodPool.length > 0
       ? deadwoodPool
       : player.hand.filter((c) => canDiscardPhomCard(state, seatIndex, c.id));
-  const pick = [...pool].sort((a, b) => phomCardValue(b) - phomCardValue(a))[0] ?? player.hand[0];
+
+  const seenCards = collectSeenCards(state);
+  const isChotTurn = player.discardCount === 3;
+  const pick =
+    [...pool].sort(
+      (a, b) =>
+        computePhomCardKeepScore(a, plan.deadwoodCards, seenCards, difficulty, isChotTurn) -
+        computePhomCardKeepScore(b, plan.deadwoodCards, seenCards, difficulty, isChotTurn)
+    )[0] ?? player.hand[0];
+
   return { type: 'discard', cardId: pick.id };
 }

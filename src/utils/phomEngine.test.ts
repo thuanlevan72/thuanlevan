@@ -117,3 +117,56 @@ test('Full 4-player Phom AI simulation finishes cleanly within 4 rounds with zer
   const sum = state.players.reduce((s, p) => s + p.score, 0);
   assert.equal(sum, 0);
 });
+
+test('Phom triggers 9-card U immediately after discarding the 10th junk card', () => {
+  const state = createInitialPhomState({
+    players: [
+      { name: 'Player 1', isBot: false },
+      { name: 'Player 2', isBot: false },
+    ],
+  });
+  state.players[0].hand = [
+    card(14, 0), card(15, 0), card(3, 0),
+    card(6, 0), card(6, 1), card(6, 2),
+    card(10, 1), card(10, 2), card(10, 3),
+    card(13, 3), // junk 10th card
+  ];
+  state.players[0].discardCount = 1;
+  state.activeSeat = 0;
+  state.phase = 'discard';
+
+  const res = discardPhomCard(state, 0, '13-3');
+  assert.equal(res.ok, true);
+  if (!res.ok) return;
+  assert.equal(res.nextState.phase, 'finished');
+  assert.equal(res.nextState.result?.reason, 'u');
+  assert.equal(res.nextState.result?.winnerSeat, 0);
+});
+
+test('Phom AI Lv3 preserves pairs (ca) instead of blindly dumping paired King over isolated Queen', () => {
+  const state = createInitialPhomState({
+    players: [
+      { name: 'Bot', isBot: true },
+      { name: 'Opp', isBot: true },
+    ],
+  });
+  state.players[0].hand = [
+    card(13, 0), card(13, 1), // Pair of Kings (keep!)
+    card(12, 2),              // Isolated Queen (discard!)
+    card(3, 0), card(5, 1), card(7, 2), card(9, 3),
+  ];
+  state.activeSeat = 0;
+  state.phase = 'discard';
+
+  const lv1 = choosePhomAiAction(state, 0, 1);
+  assert.equal(lv1.type, 'discard');
+  if (lv1.type === 'discard') {
+    assert.ok(lv1.cardId.startsWith('13-'), 'Lv1 dumps highest deadwood K');
+  }
+
+  const lv3 = choosePhomAiAction(state, 0, 3);
+  assert.equal(lv3.type, 'discard');
+  if (lv3.type === 'discard') {
+    assert.equal(lv3.cardId, '12-2', 'Lv3 preserves pair of Kings and discards isolated Q');
+  }
+});

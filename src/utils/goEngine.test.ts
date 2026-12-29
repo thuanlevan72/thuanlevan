@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialGoState,
+  estimateLiveTerritory,
   executeGoMove,
   executeGoPass,
+  findAtariGroups,
   findBestGoMove,
   formatGoCoord,
   getGroupAndLiberties,
@@ -79,4 +81,43 @@ test('Go two consecutive passes finish match with Chinese area scoring + Komi an
   const aiCoord = findBestGoMove(fresh, 3, () => 0.5);
   assert.ok(aiCoord);
   assert.equal(isLegalGoMove(fresh, aiCoord.row, aiCoord.col).legal, true);
+});
+
+test('Go dead-stone marking excludes dead group from scoring and detects Atari groups', () => {
+  const state = createInitialGoState(9, 6.5);
+  // Black surrounds upper-left corner, White has a lone dead stone inside at (0,0)
+  state.board[0][0] = 'white';
+  state.board[0][2] = 'black';
+  state.board[1][2] = 'black';
+  state.board[2][0] = 'black';
+  state.board[2][1] = 'black';
+  state.board[2][2] = 'black';
+  state.board[8][8] = 'white';
+
+  // Dead stone has 2 liberties inside corner, not captured yet
+  const scoreWithoutDead = scoreGoBoard(state.board, 6.5);
+  const deadKeys = new Set<string>(['0,0']);
+  const scoreWithDead = scoreGoBoard(state.board, 6.5, 0, 0, deadKeys);
+  assert.ok(scoreWithDead.blackTerritory > scoreWithoutDead.blackTerritory);
+  assert.equal(scoreWithDead.blackCaptures, 1);
+
+  const liveEst = estimateLiveTerritory(state.board, 6.5);
+  assert.equal(liveEst.blackEst, scoreWithoutDead.blackTotal);
+
+  // Atari detection on a 1-liberty white stone at (4,4)
+  const atariBoard = createInitialGoState(9).board;
+  atariBoard[4][4] = 'white';
+  atariBoard[3][4] = 'black';
+  atariBoard[5][4] = 'black';
+  atariBoard[4][3] = 'black';
+  const atari = findAtariGroups(atariBoard);
+  assert.equal(atari.length, 1);
+  assert.deepEqual(atari[0], { row: 4, col: 4 });
+
+  // Lv4/Lv5 AI responds tactically (saves or captures) without crashing
+  const lv5State = createInitialGoState(9, 6.5);
+  lv5State.board = atariBoard;
+  lv5State.sideToMove = 'black';
+  const cap = findBestGoMove(lv5State, 5, () => 0.5);
+  assert.deepEqual(cap, { row: 4, col: 5 });
 });

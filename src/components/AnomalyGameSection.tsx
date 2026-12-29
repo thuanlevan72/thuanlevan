@@ -1142,13 +1142,32 @@ export function AnomalyGameSection({ theme }: AnomalyGameSectionProps) {
                   </div>
 
                   {/* Statement / Transcript */}
-                  <div className="mt-3 rounded-lg border border-[#E2D9C8] dark:border-[#243454] bg-[#FBF7EE] dark:bg-[#0D1629] p-3">
-                    <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#64748B] dark:text-[#94A3B8] mb-1">
-                      Lời Khai / Tín Hiệu Ghi Nhận
-                    </p>
-                    <blockquote className="text-sm text-[#0F172A] dark:text-[#E2E8F0] italic leading-relaxed">
-                      “{activeCase.statement}”
-                    </blockquote>
+                  <div className="mt-3 rounded-lg border border-[#E2D9C8] dark:border-[#243454] bg-[#FBF7EE] dark:bg-[#0D1629] p-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex-1 min-w-[200px]">
+                      <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#64748B] dark:text-[#94A3B8] mb-1">
+                        Lời Khai / Tín Hiệu Ghi Nhận
+                      </p>
+                      <blockquote className="text-sm text-[#0F172A] dark:text-[#E2E8F0] italic leading-relaxed">
+                        “{activeCase.statement}”
+                      </blockquote>
+                    </div>
+                    <div
+                      className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-center font-mono transition-colors ${
+                        isUvScanned
+                          ? 'border-violet-400 bg-violet-500/15 text-violet-700 dark:text-violet-200 shadow-[0_0_16px_rgba(139,92,246,0.3)]'
+                          : 'border-dashed border-slate-400/50 bg-white/40 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      <div className="text-[9px] uppercase tracking-widest">
+                        {isUvScanned ? 'UV ACTIVE' : 'DẤU CHÌM'}
+                      </div>
+                      <div className="text-[11px] font-bold tracking-wider">
+                        {activeCase.sealNumber}
+                      </div>
+                      <div className="text-[9px] tracking-[0.2em] opacity-75">
+                        ||| || |||| |
+                      </div>
+                    </div>
                   </div>
 
                   {/* FORENSIC DEDUCTION WORKBENCH: UV SCAN, CROSS-CHECK, INTERROGATION */}
@@ -1253,7 +1272,7 @@ export function AnomalyGameSection({ theme }: AnomalyGameSectionProps) {
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`rounded-xl border-2 p-4 shadow-sm space-y-2.5 ${
+                    className={`ux-modal-pop rounded-xl border-2 p-4 shadow-sm space-y-2.5 ${
                       lastEvaluation.isCorrect
                         ? 'border-emerald-600 bg-emerald-50/90 dark:bg-emerald-950/40 dark:border-emerald-500'
                         : 'border-rose-600 bg-rose-50/90 dark:bg-rose-950/40 dark:border-rose-500'

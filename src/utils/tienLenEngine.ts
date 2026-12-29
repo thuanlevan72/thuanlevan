@@ -795,8 +795,11 @@ export function findLegalTienLenPlays(
     }
   }
 
-  // Straights (length 3..max)
-  const targetStraightLens = tableCombo?.type === 'straight' ? [tableCombo.length] : [5, 4, 3, 6];
+  // Straights (all valid lengths 3..12)
+  const targetStraightLens =
+    tableCombo?.type === 'straight'
+      ? [tableCombo.length]
+      : Array.from({ length: Math.max(0, Math.min(12, sorted.length) - 2) }, (_, i) => i + 3);
   if (variant === 'bac') {
     for (let s = 0; s < 4; s++) {
       const suitCards = sorted.filter((c) => c.suit === s && c.rank !== 15);
@@ -811,18 +814,34 @@ export function findLegalTienLenPlays(
     const distinctRanks = Array.from(byRank.keys())
       .filter((r) => r !== 15)
       .sort((a, b) => a - b);
+    const seenStraightKeys = new Set<string>();
     for (const len of targetStraightLens) {
       for (let i = 0; i <= distinctRanks.length - len; i++) {
-        const seq: PlayingCard[] = [];
+        const baseSeq: PlayingCard[] = [];
         let ok = true;
         for (let k = 0; k < len; k++) {
           if (k > 0 && distinctRanks[i + k] !== distinctRanks[i + k - 1] + 1) {
             ok = false;
             break;
           }
-          seq.push(byRank.get(distinctRanks[i + k])![0]);
+          baseSeq.push(byRank.get(distinctRanks[i + k])![0]);
         }
-        if (ok) pushIfValid(seq);
+        if (!ok) continue;
+        const lowKey = baseSeq.map((c) => c.id).join(',');
+        if (!seenStraightKeys.has(lowKey)) {
+          seenStraightKeys.add(lowKey);
+          pushIfValid(baseSeq);
+        }
+        // Also emit highest-suit variant of top rank so higher-suit straights beating the table are found
+        const topGroup = byRank.get(distinctRanks[i + len - 1])!;
+        if (topGroup.length > 1) {
+          const highSeq = [...baseSeq.slice(0, -1), topGroup[topGroup.length - 1]];
+          const highKey = highSeq.map((c) => c.id).join(',');
+          if (!seenStraightKeys.has(highKey)) {
+            seenStraightKeys.add(highKey);
+            pushIfValid(highSeq);
+          }
+        }
       }
     }
 
@@ -853,6 +872,65 @@ export function findLegalTienLenPlays(
   });
 }
 
+function computeProtectedCardIds(
+  hand: readonly PlayingCard[],
+  variant: TienLenVariant
+): Set<string> {
+  const protectedIds = new Set<string>();
+  const byRank = new Map<number, PlayingCard[]>();
+  for (const c of hand) {
+    const arr = byRank.get(c.rank) ?? [];
+    arr.push(c);
+    byRank.set(c.rank, arr);
+  }
+  // Protect four-of-a-kind and triples
+  for (const group of byRank.values()) {
+    if (group.length >= 3) {
+      for (const c of group) protectedIds.add(c.id);
+    }
+  }
+  // Protect 3+ đôi thông in TLMN
+  if (variant === 'nam') {
+    const pairRanks = Array.from(byRank.entries())
+      .filter(([r, g]) => r !== 15 && g.length >= 2)
+      .map(([r]) => r)
+      .sort((a, b) => a - b);
+    let runStart = 0;
+    while (runStart < pairRanks.length) {
+      let runEnd = runStart;
+      while (runEnd + 1 < pairRanks.length && pairRanks[runEnd + 1] === pairRanks[runEnd] + 1) {
+        runEnd += 1;
+      }
+      if (runEnd - runStart + 1 >= 3) {
+        for (let r = runStart; r <= runEnd; r++) {
+          for (const c of byRank.get(pairRanks[r])!.slice(0, 2)) {
+            protectedIds.add(c.id);
+          }
+        }
+      }
+      runStart = runEnd + 1;
+    }
+  }
+  // Protect long straights (>= 5 cards)
+  if (variant === 'nam') {
+    const nonTwo = Array.from(byRank.keys())
+      .filter((r) => r !== 15)
+      .sort((a, b) => a - b);
+    let i = 0;
+    while (i < nonTwo.length) {
+      let j = i;
+      while (j + 1 < nonTwo.length && nonTwo[j + 1] === nonTwo[j] + 1) j += 1;
+      if (j - i + 1 >= 5) {
+        for (let k = i; k <= j; k++) {
+          protectedIds.add(byRank.get(nonTwo[k])![0].id);
+        }
+      }
+      i = j + 1;
+    }
+  }
+  return protectedIds;
+}
+
 export function chooseTienLenAiMove(
   state: TienLenGameState,
   seatIndex: number,
@@ -873,9 +951,44 @@ export function chooseTienLenAiMove(
     return { type: 'pass' };
   }
 
-  // On leading a fresh round, dump longest low combo first to empty hand fast
+  const opponents = state.players.filter((p) => p.seatIndex !== seatIndex);
+  const minOppCards = Math.min(...opponents.map((p) => p.hand.length));
+  const dangerOneCard = minOppCards === 1;
+  const protectedIds =
+    difficulty >= 2 ? computeProtectedCardIds(player.hand, state.variant) : new Set<string>();
+
+  const breakPenalty = (combo: TienLenCombo) => {
+    if (difficulty <= 1) return 0;
+    if (combo.type === 'four_of_a_kind' || combo.type === 'consecutive_pairs') return 0;
+    if (combo.type === 'straight' && combo.length >= 5) return 0;
+    if (combo.type === 'triple') return 0;
+    let broken = 0;
+    for (const c of combo.cards) {
+      if (protectedIds.has(c.id)) broken += 1;
+    }
+    return broken;
+  };
+
+  // Leading a fresh round
   if (state.tableCombo === null) {
+    if (difficulty >= 2 && dangerOneCard) {
+      // Avoid feeding a single when an opponent has 1 card left!
+      const nonSingles = legal.filter((c) => c.type !== 'single');
+      if (nonSingles.length > 0) {
+        const bestCombo = [...nonSingles].sort((a, b) => {
+          if (a.cards.length !== b.cards.length) return b.cards.length - a.cards.length;
+          return cardPower(a.topCard) - cardPower(b.topCard);
+        })[0];
+        return { type: 'play', cardIds: bestCombo.cards.map((c) => c.id) };
+      }
+      // Forced to lead a single -> play highest card to block
+      const highestSingle = [...legal].sort((a, b) => cardPower(b.topCard) - cardPower(a.topCard))[0];
+      return { type: 'play', cardIds: highestSingle.cards.map((c) => c.id) };
+    }
+
     const scored = [...legal].sort((a, b) => {
+      const penDiff = breakPenalty(a) - breakPenalty(b);
+      if (penDiff !== 0) return penDiff;
       if (difficulty >= 2 && a.cards.length !== b.cards.length) {
         return b.cards.length - a.cards.length;
       }
@@ -884,17 +997,43 @@ export function chooseTienLenAiMove(
     return { type: 'play', cardIds: scored[0].cards.map((c) => c.id) };
   }
 
-  // Prefer chops when opponent plays 2, otherwise lowest beating combo
+  // Always prefer instant winning play
+  const winNow = legal.find((c) => c.cards.length === player.hand.length);
+  if (winNow) {
+    return { type: 'play', cardIds: winNow.cards.map((c) => c.id) };
+  }
+
+  // Prefer chops when opponent plays 2 / choppable combo
   const chopMove = legal.find((c) => isChopPlay(c, state.tableCombo, state.variant));
   if (chopMove && difficulty >= 2) {
     return { type: 'play', cardIds: chopMove.cards.map((c) => c.id) };
   }
 
-  const pick = legal[0];
+  // 1-card-left ("Báo 1 lá") blocking defense on single plays
+  if (difficulty >= 2 && dangerOneCard && state.tableCombo.type === 'single') {
+    const highestSingle = [...legal].sort((a, b) => cardPower(b.topCard) - cardPower(a.topCard))[0];
+    return { type: 'play', cardIds: highestSingle.cards.map((c) => c.id) };
+  }
+
+  // Prefer not breaking protected combos (tứ quý, đôi thông, long straights, triples)
+  const sortedSafe = [...legal].sort((a, b) => {
+    const penDiff = breakPenalty(a) - breakPenalty(b);
+    if (penDiff !== 0) return penDiff;
+    return cardPower(a.topCard) - cardPower(b.topCard);
+  });
+  const pick = sortedSafe[0];
+
+  // If the only legal play breaks a protected combo and hand is still large while opponent isn't close, hold!
+  if (
+    difficulty >= 2 &&
+    breakPenalty(pick) > 0 &&
+    player.hand.length > 5 &&
+    minOppCards > 3
+  ) {
+    return { type: 'pass' };
+  }
+
   // Save 2 when hand is large unless opponent is close to winning
-  const minOppCards = Math.min(
-    ...state.players.filter((p) => p.seatIndex !== seatIndex).map((p) => p.hand.length)
-  );
   if (
     difficulty >= 3 &&
     pick.topCard.rank === 15 &&
@@ -902,6 +1041,11 @@ export function chooseTienLenAiMove(
     minOppCards > 3
   ) {
     return { type: 'pass' };
+  }
+
+  // Level 1 occasionally plays slightly suboptimal higher card
+  if (difficulty === 1 && legal.length > 1 && player.hand.length > 4) {
+    return { type: 'play', cardIds: legal[0].cards.map((c) => c.id) };
   }
 
   return { type: 'play', cardIds: pick.cards.map((c) => c.id) };

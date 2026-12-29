@@ -16,6 +16,14 @@ import {
 } from 'lucide-react';
 import { useOnlineCardMatch } from '../hooks/useOnlineCardMatch.ts';
 import {
+  applyCardRoundChips,
+  CARD_BANKRUPT_THRESHOLD,
+  CARD_STAKE_OPTIONS,
+  claimBankruptAid,
+  formatChips,
+  loadGameHubProfile,
+} from '../utils/gameHubProfile.ts';
+import {
   canBeatTienLenCombo,
   chooseTienLenAiMove,
   classifyTienLenCombo,
@@ -47,14 +55,27 @@ const FELT_BG: Record<FeltTheme, string> = {
   crimson: 'from-[#5A1E24] via-[#40151A] to-[#260C0F]',
 };
 
+let sharedTienLenAudioCtx: AudioContext | null = null;
+function getTienLenAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedTienLenAudioCtx || sharedTienLenAudioCtx.state === 'closed') {
+    sharedTienLenAudioCtx = new AudioCtx();
+  }
+  if (sharedTienLenAudioCtx.state === 'suspended') {
+    void sharedTienLenAudioCtx.resume().catch(() => {});
+  }
+  return sharedTienLenAudioCtx;
+}
+
 function playCardSfx(kind: 'play' | 'pass' | 'chop' | 'win' | 'error', muted: boolean): void {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getTienLenAudioCtx();
+    if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -101,7 +122,6 @@ function playCardSfx(kind: 'play' | 'pass' | 'chop' | 'win' | 'error', muted: bo
       osc.start(now);
       osc.stop(now + 0.11);
     }
-    window.setTimeout(() => void ctx.close().catch(() => {}), 500);
   } catch {
     // Audio blocked
   }
@@ -120,10 +140,21 @@ export default function TienLenGameSection({
   const [muted, setMuted] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [sortBySuit, setSortBySuit] = useState(false);
+  const [autoPass, setAutoPass] = useState(true);
+  const [stakePerPoint, setStakePerPoint] = useState<number>(100);
+  const [chips, setChips] = useState<number>(() => loadGameHubProfile().cards.tien_len.chips);
+  const [lastChipDelta, setLastChipDelta] = useState<number | null>(null);
+  const [delayResultModal, setDelayResultModal] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [hintIdx, setHintIdx] = useState(0);
+  const swipeStateRef = useRef<{ active: boolean; mode: 'select' | 'deselect'; touched: Set<string> }>({
+    active: false,
+    mode: 'select',
+    touched: new Set(),
+  });
+  const scoredResultRef = useRef<object | null>(null);
 
   const [offlineState, setOfflineState] = useState<TienLenGameState>(() =>
     createInitialTienLenState({
@@ -168,9 +199,25 @@ export default function TienLenGameSection({
       setSelectedIds([]);
       setNotice(null);
       setHintIdx(0);
+      setLastChipDelta(null);
+      setDelayResultModal(false);
     },
     [offlineState.players, offlineState.result?.winnerSeat, offlineState.roundNumber, playerCount, variant]
   );
+
+  // Release pointer swipe globally
+  useEffect(() => {
+    const endSwipe = () => {
+      swipeStateRef.current.active = false;
+      swipeStateRef.current.touched.clear();
+    };
+    window.addEventListener('pointerup', endSwipe);
+    window.addEventListener('pointercancel', endSwipe);
+    return () => {
+      window.removeEventListener('pointerup', endSwipe);
+      window.removeEventListener('pointercancel', endSwipe);
+    };
+  }, []);
 
   // Offline AI turn scheduler
   useEffect(() => {
@@ -298,8 +345,82 @@ export default function TienLenGameSection({
     ).ok;
   }, [activeVariant, isMyTurn, myHand.length, selectedComboPreview, tableCombo]);
 
+  // Apply Xu/Chip delta on offline round finish + dramatic 1.8s reveal on instantWin
+  useEffect(() => {
+    if (isOnline || !offlineState.result) {
+      setDelayResultModal(false);
+      return;
+    }
+    if (scoredResultRef.current !== offlineState.result) {
+      scoredResultRef.current = offlineState.result;
+      const myRow = offlineState.result.scores.find((r) => r.seatIndex === 0);
+      if (myRow) {
+        const { profile, chipDelta } = applyCardRoundChips(
+          'tien_len',
+          myRow.delta,
+          stakePerPoint,
+          offlineState.result.winnerSeat === 0
+        );
+        setChips(profile.cards.tien_len.chips);
+        setLastChipDelta(chipDelta);
+      }
+      if (offlineState.result.reason === 'instant_win') {
+        setDelayResultModal(true);
+        const t = window.setTimeout(() => setDelayResultModal(false), 1800);
+        return () => window.clearTimeout(t);
+      }
+    }
+  }, [isOnline, offlineState.result, stakePerPoint]);
+
+  // Auto-pass when player has zero legal plays
+  useEffect(() => {
+    if (!autoPass || !isMyTurn || !tableCombo || result) return;
+    const legal = findLegalTienLenPlays(myHand, tableCombo, activeVariant);
+    if (legal.length > 0) return;
+    const t = window.setTimeout(() => {
+      setNotice('Không có bài chặn — tự động bỏ lượt.');
+      setSelectedIds([]);
+      if (isOnline) {
+        online.tienLenPass();
+        playCardSfx('pass', muted);
+      } else {
+        const res = passTienLenTurn(offlineState, 0);
+        if (res.ok) {
+          setOfflineState(res.nextState);
+          playCardSfx('pass', muted);
+        }
+      }
+    }, 650);
+    return () => window.clearTimeout(t);
+  }, [activeVariant, autoPass, isMyTurn, isOnline, muted, myHand, offlineState, online, result, tableCombo]);
+
+  const applySwipeCard = (cardId: string, modeAction: 'select' | 'deselect') => {
+    setSelectedIds((prev) => {
+      const has = prev.includes(cardId);
+      if (modeAction === 'select') return has ? prev : [...prev, cardId];
+      return has ? prev.filter((id) => id !== cardId) : prev;
+    });
+  };
+
+  const handleCardPointerDown = (cardId: string) => {
+    if (!isMyTurn) return;
+    setNotice(null);
+    const already = selectedIds.includes(cardId);
+    const modeAction: 'select' | 'deselect' = already ? 'deselect' : 'select';
+    swipeStateRef.current = { active: true, mode: modeAction, touched: new Set([cardId]) };
+    applySwipeCard(cardId, modeAction);
+  };
+
+  const handleCardPointerEnter = (cardId: string) => {
+    if (!isMyTurn || !swipeStateRef.current.active) return;
+    if (swipeStateRef.current.touched.has(cardId)) return;
+    swipeStateRef.current.touched.add(cardId);
+    applySwipeCard(cardId, swipeStateRef.current.mode);
+  };
+
   const toggleSelect = (cardId: string) => {
     if (!isMyTurn) return;
+    if (swipeStateRef.current.touched.has(cardId)) return;
     setNotice(null);
     setSelectedIds((prev) =>
       prev.includes(cardId) ? prev.filter((id) => id !== cardId) : [...prev, cardId]
@@ -508,9 +629,45 @@ export default function TienLenGameSection({
                 AI {d}
               </button>
             ))}
+            <span className="h-5 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+            {CARD_STAKE_OPTIONS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStakePerPoint(st)}
+                className={`min-h-[32px] px-2 rounded-lg font-mono font-bold border cursor-pointer ${
+                  stakePerPoint === st
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                    : 'bg-white/60 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                }`}
+              >
+                {st}/đ
+              </button>
+            ))}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              data-testid="tienlen-chips-badge"
+              className="min-h-[32px] px-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 font-mono font-extrabold inline-flex items-center"
+            >
+              💰 {formatChips(chips)} Xu
+            </span>
+            {chips < CARD_BANKRUPT_THRESHOLD && (
+              <button
+                type="button"
+                onClick={() => {
+                  const aid = claimBankruptAid('tien_len');
+                  if (aid.granted > 0) {
+                    setChips(aid.profile.cards.tien_len.chips);
+                    setNotice(`Đã nhận +${formatChips(aid.granted)} Xu cứu trợ!`);
+                  }
+                }}
+                className="min-h-[32px] px-2.5 rounded-lg bg-emerald-500 text-slate-950 font-bold cursor-pointer"
+              >
+                +1.500 Xu
+              </button>
+            )}
             {(['emerald', 'royal', 'crimson'] as FeltTheme[]).map((t) => (
               <button
                 key={t}
@@ -584,8 +741,14 @@ export default function TienLenGameSection({
                       {op.name} {op.hasPassed ? '· Bỏ lượt' : ''}
                     </p>
                     <div className="flex items-center justify-center gap-2 mt-1 text-[11px] font-mono">
-                      <span className="px-1.5 py-0.5 rounded bg-white/15">
-                        {op.cardCount} lá
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-bold ${
+                          op.cardCount === 1 && !result
+                            ? 'bg-rose-500 text-white animate-pulse'
+                            : 'bg-white/15'
+                        }`}
+                      >
+                        {op.cardCount === 1 && !result ? 'Báo 1 lá!' : `${op.cardCount} lá`}
                       </span>
                       <span className={op.score >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
                         {op.score >= 0 ? `+${op.score}` : op.score}
@@ -691,10 +854,23 @@ export default function TienLenGameSection({
                   <ArrowUpDown className="w-3.5 h-3.5" />
                   {sortBySuit ? 'Xếp Số' : 'Xếp Chất'}
                 </button>
+
+                <button
+                  type="button"
+                  data-testid="tienlen-autopass-btn"
+                  onClick={() => setAutoPass((v) => !v)}
+                  className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    autoPass
+                      ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-200'
+                      : 'bg-white/10 border-white/15 text-white/75'
+                  }`}
+                >
+                  {autoPass ? 'Tự bỏ lượt: Bật' : 'Tự bỏ lượt: Tắt'}
+                </button>
               </div>
 
-              {/* Fanned Hand */}
-              <div className="flex items-end justify-center pt-4 pb-1 overflow-x-auto px-2">
+              {/* Fanned Hand (supports pointer swipe-to-select) */}
+              <div className="flex items-end justify-center pt-4 pb-1 overflow-x-auto px-2 touch-pan-x">
                 <div className="flex items-end -space-x-4 sm:-space-x-3 md:-space-x-2">
                   {myHand.map((card) => (
                     <PlayingCardView
@@ -702,15 +878,31 @@ export default function TienLenGameSection({
                       card={card}
                       size="md"
                       selected={selectedIds.includes(card.id)}
+                      onPointerDown={() => handleCardPointerDown(card.id)}
+                      onPointerEnter={() => handleCardPointerEnter(card.id)}
                       onClick={() => toggleSelect(card.id)}
                     />
                   ))}
                 </div>
               </div>
+              {isMyTurn && (
+                <p className="text-center text-[10px] text-white/55">
+                  Mẹo: Kéo lướt ngang qua các lá để chọn nhanh cả sảnh / đôi thông.
+                </p>
+              )}
             </div>
 
+            {/* Instant Win Dramatic Reveal Banner */}
+            {result && delayResultModal && (
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex justify-center px-4">
+                <div className="ux-modal-pop rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 px-6 py-3 font-display font-black text-lg shadow-2xl border-2 border-white">
+                  ✨ TỚI TRẮNG: {result.instantWinLabel} — {playersPublic[result.winnerSeat]?.name}!
+                </div>
+              </div>
+            )}
+
             {/* Result Modal */}
-            {result && (
+            {result && !delayResultModal && (
               <div className="ux-modal-backdrop absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70">
                 <div className="ux-modal-pop w-full max-w-sm rounded-2xl bg-slate-900/95 border border-amber-400/50 p-4 text-center space-y-3 shadow-2xl">
                   <Trophy className="w-9 h-9 text-amber-400 mx-auto" />
@@ -723,6 +915,16 @@ export default function TienLenGameSection({
                         ? `Tới trắng: ${result.instantWinLabel}`
                         : `Luật ${activeVariant === 'nam' ? 'Miền Nam' : 'Miền Bắc'}`}
                     </p>
+                    {!isOnline && lastChipDelta !== null && (
+                      <p
+                        className={`text-xs font-mono font-bold mt-1 ${
+                          lastChipDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {lastChipDelta >= 0 ? `+${formatChips(lastChipDelta)}` : formatChips(lastChipDelta)} Xu
+                        {' · '}Còn {formatChips(chips)} Xu
+                      </p>
+                    )}
                   </div>
                   <div className="rounded-xl bg-slate-800/90 border border-white/10 divide-y divide-white/10 text-xs text-left">
                     {result.scores.map((row) => (

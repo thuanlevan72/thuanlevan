@@ -116,7 +116,8 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
     }
     return 'ready';
   });
-  const [assistMode, setAssistMode] = useState<FeAssistMode>('visual_guide');
+  const [assistMode, setAssistMode] = useState<FeAssistMode>('pro_challenge');
+  const [shedPulseBoost, setShedPulseBoost] = useState(0);
   const [activeStation, setActiveStation] = useState<FeStationId>('dom_sniper');
   const [levelIdx, setLevelIdx] = useState<number>(0);
 
@@ -843,7 +844,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
           </h1>
           <p className="text-xs text-slate-400 mobile-ls:text-[11px]">
             Cấp bậc: <span className="text-sky-300 font-semibold">{rankInfo.rankTitle}</span> · Hoàn thành{' '}
-            <span className="font-mono tabular-nums text-emerald-300">{totalCleared}/15</span> nhiệm vụ
+            <span className="font-mono tabular-nums text-emerald-300">{totalCleared}/21</span> nhiệm vụ
           </p>
         </div>
 
@@ -983,8 +984,18 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
         {/* 3 Progressive Sub-Levels for Active Station */}
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-xs text-slate-400 font-mono">Màn trạm này:</span>
-          <div role="group" aria-label="Chọn cấp màn" className="inline-flex rounded-lg bg-[#060911] border border-slate-800 p-1 gap-1">
-            {[0, 1, 2].map((idx) => {
+          <div role="group" aria-label="Chọn cấp màn" className="inline-flex flex-wrap rounded-lg bg-[#060911] border border-slate-800 p-1 gap-1">
+            {Array.from(
+              {
+                length:
+                  activeStation === 'dom_sniper'
+                    ? DOM_SNIPER_MISSIONS.length
+                    : activeStation === 'layout_heist'
+                      ? LAYOUT_HEIST_LEVELS.length
+                      : 3,
+              },
+              (_, idx) => idx
+            ).map((idx) => {
               const cleared = clearedKeys.includes(`${activeStation}:${idx}`);
               const active = levelIdx === idx;
               return (
@@ -1076,7 +1087,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
             <p className="text-xs sm:text-sm text-slate-300">
               Tổng XP: <strong className="text-amber-300">{xp}</strong> · Cấp bậc:{' '}
               <strong className="text-sky-300">{rankInfo.rankTitle}</strong> · Đã hoàn thành{' '}
-              <strong>{totalCleared}/15</strong> màn
+              <strong>{totalCleared}/21</strong> màn
             </p>
           </div>
           <button
@@ -1182,7 +1193,12 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold text-white">{activeSniperMission.title}</h2>
                     <span className="font-mono text-xs text-amber-300 tabular-nums">
-                      Màn {levelIdx + 1}/3
+                      Màn {levelIdx + 1}/
+                      {activeStation === 'dom_sniper'
+                        ? DOM_SNIPER_MISSIONS.length
+                        : activeStation === 'layout_heist'
+                          ? LAYOUT_HEIST_LEVELS.length
+                          : 3}
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -1879,6 +1895,41 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                     </div>
                   </div>
 
+                  {/* Live Animated Event Loop Pipeline Visualizer */}
+                  <div
+                    data-testid="event-loop-pipeline"
+                    className="rounded-lg border border-cyan-500/30 bg-[#050C14] p-2.5 space-y-1.5"
+                  >
+                    <p className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                      Luồng Thực Thi: Call Stack → Microtask → Macrotask
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 min-h-[28px]">
+                      {dispatchedTaskIds.length === 0 ? (
+                        <span className="text-[11px] font-mono text-slate-500">
+                          (Chọn các tác vụ bên phải theo thứ tự ưu tiên để xem ống dẫn hoạt động)
+                        </span>
+                      ) : (
+                        dispatchedTaskIds.map((tid, idx) => {
+                          const task = activeLoopLevel.tasks.find((t) => t.id === tid);
+                          return (
+                            <span
+                              key={`${tid}-${idx}`}
+                              className={`ux-modal-pop px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold border ${
+                                task?.lane === 'sync'
+                                  ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                                  : task?.lane === 'microtask'
+                                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                                  : 'bg-purple-500/20 border-purple-400/50 text-purple-200'
+                              }`}
+                            >
+                              {idx + 1}. {task?.label ?? tid}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
                   {/* Console Output Strip */}
                   <div className="rounded-lg border border-slate-800 bg-[#05080F] p-2.5 font-mono text-xs space-y-1">
                     <div className="text-slate-400 flex items-center gap-1.5">
@@ -2099,7 +2150,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                                 if (inspectMode) inspectPreviewNode(e.currentTarget, 'button.buy-ticket');
                               }}
                               className={`px-3 py-1.5 rounded bg-emerald-400 text-slate-950 font-bold text-xs whitespace-nowrap shrink-0 ${
-                                isBugCurrentlyExposed && !stageCleared ? '-ml-14 opacity-85 ring-2 ring-rose-500' : ''
+                                isBugCurrentlyExposed && !stageCleared ? 'ring-2 ring-rose-500 translate-x-1' : ''
                               }`}
                             >
                               Đặt Vé Ngay
@@ -2155,8 +2206,8 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                           </div>
                           <div
                             onClick={(e) => inspectMode && inspectPreviewNode(e.currentTarget, '.promo-banner')}
-                            className={`promo-banner relative z-20 rounded-lg border border-rose-500/80 bg-rose-950 p-3 text-xs font-bold text-rose-100 ${
-                              isBugCurrentlyExposed && !stageCleared ? '-mt-7' : 'mt-1'
+                            className={`promo-banner relative z-20 rounded-lg border border-rose-500/80 bg-rose-950 p-3 text-xs font-bold text-rose-100 transition-all ${
+                              isBugCurrentlyExposed && !stageCleared ? 'mt-0 opacity-95' : 'mt-2'
                             }`}
                           >
                             Banner Khuyến Mãi (z-index: 20) Đè Lên Menu!
@@ -2345,6 +2396,24 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                     <Layers className="w-3.5 h-3.5 text-sky-400" />
                     Sơ Đồ Cây Vẽ Lại (Component Render Tree)
                   </span>
+                  {stressActive && (
+                    <button
+                      type="button"
+                      data-testid="tree-shed-load-btn"
+                      onClick={() => {
+                        setShedPulseBoost((b) => b + 1);
+                        setTreeFps((cur) => Math.min(60, cur + 5));
+                        setCpuHeat((cur) => Math.max(35, cur - 6));
+                        setMissionBanner({
+                          tone: 'success',
+                          text: '⚡ Đã ngắt nhánh render thủ công (+5 FPS / -6°C)!',
+                        });
+                      }}
+                      className="min-h-[30px] px-2.5 rounded-md bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-bold cursor-pointer"
+                    >
+                      Ngắt Nhánh Render ({shedPulseBoost})
+                    </button>
+                  )}
                   <span>Chớp Đỏ = Vẽ lại thừa gây lag · Xanh = Đã bảo vệ</span>
                 </div>
 
