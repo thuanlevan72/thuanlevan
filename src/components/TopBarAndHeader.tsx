@@ -1,8 +1,9 @@
 // Lucian UX/UI Prompt #373 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#373
 // Lucian UX/UI Prompt #412 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#412
-import { Menu, RefreshCw, X } from 'lucide-react';
+import { Languages, Menu, RefreshCw, Search, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
+import { NAV_LABELS, type SiteLocale } from '../utils/i18nLocale.ts';
 import { AppRoute } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
@@ -11,6 +12,11 @@ interface TopBarAndHeaderProps {
   onNavigate: (route: AppRoute, sectionId?: string) => void;
   hasWebUpdate?: boolean;
   onOpenWebUpdate?: () => void;
+  locale?: SiteLocale;
+  onToggleLocale?: () => void;
+  masterMuted?: boolean;
+  onToggleMasterAudio?: () => void;
+  onOpenSpotlight?: () => void;
 }
 
 const NAV_ITEMS: { route: AppRoute; href: string; label: string; shortLabel?: string; sectionId?: string }[] = [
@@ -27,7 +33,13 @@ export function TopBarAndHeader({
   onNavigate,
   hasWebUpdate = false,
   onOpenWebUpdate,
+  locale = 'vi',
+  onToggleLocale,
+  masterMuted = false,
+  onToggleMasterAudio,
+  onOpenSpotlight,
 }: TopBarAndHeaderProps) {
+  const localizedNav = NAV_LABELS[locale];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
@@ -119,6 +131,7 @@ export function TopBarAndHeader({
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeRoute === item.route;
+            const navText = localizedNav[item.route as keyof typeof localizedNav]?.label ?? item.label;
             return (
               <a
                 key={item.route}
@@ -130,14 +143,61 @@ export function TopBarAndHeader({
                 }}
                 className={navLinkClass(isActive)}
               >
-                {item.label}
+                {navText}
               </a>
             );
           })}
         </nav>
 
-        {/* Zone 3: Web Update check + Primary CTA + Mobile Menu Drawer Toggle */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Zone 3: Spotlight + VI/EN + Master Audio + Web Update + Primary CTA + Mobile Menu */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onOpenSpotlight && (
+            <button
+              type="button"
+              data-testid="header-spotlight-btn"
+              onClick={onOpenSpotlight}
+              title="Tìm kiếm nhanh toàn web (Ctrl+K / ⌘K)"
+              aria-label="Tìm kiếm nhanh (Ctrl+K)"
+              className="ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-mono font-semibold text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer shrink-0"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">⌘K</span>
+            </button>
+          )}
+
+          {onToggleLocale && (
+            <button
+              type="button"
+              data-testid="header-locale-toggle"
+              onClick={onToggleLocale}
+              title="Chuyển ngôn ngữ Tiếng Việt / English"
+              aria-label="Chuyển ngôn ngữ VI / EN"
+              className="ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-xl text-xs font-mono font-bold text-[var(--ux-ink)] cursor-pointer shrink-0"
+            >
+              <Languages className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
+              <span>{locale.toUpperCase()}</span>
+            </button>
+          )}
+
+          {onToggleMasterAudio && (
+            <button
+              type="button"
+              data-testid="header-master-audio-btn"
+              onClick={onToggleMasterAudio}
+              title={masterMuted ? 'Bật âm thanh tổng' : 'Tắt âm thanh tổng (Master Mute)'}
+              aria-label={masterMuted ? 'Bật âm thanh tổng' : 'Tắt âm thanh tổng'}
+              className={`ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center h-9 w-9 rounded-xl cursor-pointer shrink-0 ${
+                masterMuted ? 'text-rose-500' : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
+              }`}
+            >
+              {masterMuted ? (
+                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          )}
+
           {onOpenWebUpdate && (
             <button
               type="button"
@@ -171,7 +231,7 @@ export function TopBarAndHeader({
             }}
             className="ux-btn-tactile ux-btn-shimmer px-3 sm:px-4 h-9 inline-flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
           >
-            Kết Nối
+            {locale === 'en' ? 'Contact' : 'Kết Nối'}
           </a>
 
           <button

@@ -25,6 +25,7 @@ import {
   SKILL_GROUPS,
 } from '../data/portfolioData.ts';
 import { downloadPortfolioCvPdf } from '../utils/cvPdfGenerator.ts';
+import { CV_SUMMARY_EN, CV_SUMMARY_VI, type SiteLocale } from '../utils/i18nLocale.ts';
 import {
   AppRoute,
   buildCvPlainText,
@@ -40,6 +41,7 @@ import { TemplateSwitcherBar } from './TemplateSwitcherBar.tsx';
 
 interface CvPdfSectionProps {
   theme: ThemeMode;
+  locale?: SiteLocale;
   onToggleTheme: () => void;
   onNavigate: (route: AppRoute, sectionId?: string) => void;
 }
@@ -47,10 +49,8 @@ interface CvPdfSectionProps {
 const CV_ID_PORTRAIT_SRC = '/assets/gallery/chan-dung-the-xanh.webp';
 const CV_TEMPLATE_STORAGE_KEY = 'thuanle-cv-template';
 
-const CV_SUMMARY_PARAGRAPH =
-  'Kỹ sư hệ thống Senior .NET với gần 4 năm kinh nghiệm thực chiến (từ 08/2022 đến nay) trong việc thiết kế và vận hành các nền tảng doanh nghiệp chịu tải cao: Ngân hàng số & Phòng chống rửa tiền (Smart Form Agribank), Y tế thông minh (Phenikaa MEC với đội ngũ 60 kỹ sư), Công nghệ giáo dục (Lotus & Nguyễn Siêu) và Hệ sinh thái AI Media Generation (MISA OneAI for Family). Thế mạnh cốt lõi về C# .NET Core 8, Clean Architecture, CQRS, tối ưu truy vấn SQL/Oracle/PostgreSQL dưới 50ms, Apache Kafka, Redis và ứng dụng thành thạo AI Agent (Claude, Gemini, Codex, Grok) vào quy trình phát triển phần mềm an toàn.';
-
-export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionProps) {
+export function CvPdfSection({ theme, locale = 'vi', onToggleTheme, onNavigate }: CvPdfSectionProps) {
+  const activeSummaryParagraph = locale === 'en' ? CV_SUMMARY_EN : CV_SUMMARY_VI;
   const [cvTemplate, setCvTemplate] = useState<CvTemplateId>(() => {
     try {
       return resolveTemplateSelection(
@@ -96,7 +96,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
     try {
       const filename = await downloadPortfolioCvPdf(cvSourceData, {
         portraitSrc: CV_ID_PORTRAIT_SRC,
-        summaryParagraph: CV_SUMMARY_PARAGRAPH,
+        summaryParagraph: activeSummaryParagraph,
         template: cvTemplate,
       });
       setExportStatus({
@@ -426,7 +426,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                     Tóm Tắt Chuyên Môn
                   </h3>
                   <p className="text-sm text-[var(--ux-ink-2)] leading-relaxed text-pretty">
-                    {CV_SUMMARY_PARAGRAPH}
+                    {activeSummaryParagraph}
                   </p>
                 </section>
 
@@ -752,7 +752,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                   {cvTemplate === 'retro' ? '[ TÓM TẮT CHUYÊN MÔN ]' : 'Tóm Tắt Chuyên Môn'}
                 </h3>
                 <p className="text-sm text-[#070B14] dark:text-[#CBD5E1] leading-relaxed text-pretty">
-                  {CV_SUMMARY_PARAGRAPH}
+                  {activeSummaryParagraph}
                 </p>
               </section>
 

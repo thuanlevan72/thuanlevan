@@ -30,7 +30,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import titleBackdropUrl from '../../assets/images/cloud_valley_title_bg_1795602863469.jpg';
+import titleBackdropUrl from '../../assets/images/cloud_valley_title_bg_1795602863469.webp';
 import { cloudValleyAudio } from '../../utils/cloudValleyAudio.ts';
 import { CloudValleyCanvasController } from '../../utils/cloudValleyCanvas.ts';
 import {

@@ -11,6 +11,7 @@ import {
   FileSearch,
   Gamepad2,
   Ghost,
+  Globe,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -18,6 +19,7 @@ import {
   Spade,
   Sparkles,
   Sprout,
+  Trophy,
   Zap,
 } from 'lucide-react';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
@@ -34,6 +36,8 @@ import {
 } from '../hooks/useOnlineBoardMatch.ts';
 import { LazyLoadErrorBoundary } from './LazyLoadErrorBoundary.tsx';
 import { PwaInstallButton } from './PwaInstallControls.tsx';
+import { GameHubProfileModal } from './GameHubProfileModal.tsx';
+import { UnifiedOnlineLobbyModal } from './UnifiedOnlineLobbyModal.tsx';
 
 const AnomalyGameSection = lazyWithRetry(() =>
   import('./AnomalyGameSection.tsx').then((m) => ({ default: m.AnomalyGameSection }))
@@ -584,7 +588,22 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<GameHubCategoryId>('all');
   const [hubExpanded, setHubExpanded] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [profileOpen, setProfileOpen] = useState<boolean>(false);
+  const [lobbyOpen, setLobbyOpen] = useState<boolean>(false);
   const liquidPointer = useLiquidPointer();
+
+  // Listen to Spotlight / global cross-route game jump events
+  useEffect(() => {
+    const onSelectGame = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ gameKey?: string }>).detail;
+      const gk = detail?.gameKey as GameId | undefined;
+      if (gk && GAME_CATALOG.some((g) => g.gameKey === gk)) {
+        setActiveGame(gk);
+      }
+    };
+    window.addEventListener('thuan:select-game', onSelectGame);
+    return () => window.removeEventListener('thuan:select-game', onSelectGame);
+  }, []);
   const gameViewportRef = useRef<HTMLDivElement | null>(null);
 
   const visibleCategories =
@@ -742,8 +761,28 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
             })}
           </div>
 
-          {/* Right Action Controls: PWA Install + Catalog Drawer Toggle + Fullscreen F11 */}
+          {/* Right Action Controls: Profile + Unified Online Lobby + PWA Install + Catalog Drawer + Fullscreen */}
           <div className="flex items-center gap-1.5 mobile-ls:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="hub-unified-lobby-btn"
+              onClick={() => setLobbyOpen(true)}
+              title="Sảnh Online tập trung 5 game"
+              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer whitespace-nowrap"
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Sảnh Online</span>
+            </button>
+            <button
+              type="button"
+              data-testid="hub-profile-btn"
+              onClick={() => setProfileOpen(true)}
+              title="Hồ sơ thành tích & Backup JSON"
+              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-800 dark:text-amber-300 cursor-pointer whitespace-nowrap"
+            >
+              <Trophy className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Hồ Sơ</span>
+            </button>
             <div className="hidden sm:block">
               <PwaInstallButton compact className="min-h-[40px] mobile-ls:min-h-[30px] px-2.5 mobile-ls:px-2 text-[11px]" />
             </div>
@@ -1062,6 +1101,22 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
           </LazyLoadErrorBoundary>
         </div>
       </div>
+
+      <GameHubProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <UnifiedOnlineLobbyModal
+        open={lobbyOpen}
+        onClose={() => setLobbyOpen(false)}
+        onJoinRoom={(gt, code) => {
+          const cleanCode = extractRoomCodeFromInput(code);
+          if (cleanCode.length >= 4) {
+            setInitialOnlineRoom({ game: gt, roomCode: cleanCode });
+          }
+          setActiveGame(gt);
+        }}
+        onOpenGameOnline={(gt) => {
+          setActiveGame(gt);
+        }}
+      />
     </div>
   );
 }

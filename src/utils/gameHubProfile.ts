@@ -269,3 +269,93 @@ export function formatChips(chips: number): string {
 export const CARD_STAKE_OPTIONS = [50, 100, 250] as const;
 export const CARD_BANKRUPT_THRESHOLD = BANKRUPT_THRESHOLD;
 export const CARD_BANKRUPT_AID_AMOUNT = BANKRUPT_AID_AMOUNT;
+
+const EXTRA_BACKUP_KEYS = [
+  'thuan_site_locale_v1',
+  'thuanle-portfolio-theme',
+  'thuanle-profile-template',
+  'thuanle-cv-template',
+  'thuan_cat_finder_save_v1',
+  'thuan_cat_finder_save_v2',
+  'thuan_thanh_minh_saves_v1',
+  'thuan_asmr_completed_v1',
+  'thuan_fe_academy_best_xp',
+] as const;
+
+export interface GameHubBackupBundle {
+  format: 'thuan_game_hub_backup_v1';
+  exportedAt: string;
+  profile: GameHubProfile;
+  extraStorage: Record<string, string>;
+}
+
+export function exportAllGameSavesJson(baseProfile?: GameHubProfile): string {
+  const profile = baseProfile ? structuredClone(baseProfile) : loadGameHubProfile();
+  const extraStorage: Record<string, string> = {};
+  if (typeof window !== 'undefined' && window.localStorage) {
+    for (const key of EXTRA_BACKUP_KEYS) {
+      try {
+        const val = window.localStorage.getItem(key);
+        if (val !== null) extraStorage[key] = val;
+      } catch {
+        // Skip unreadable key
+      }
+    }
+  }
+  const bundle: GameHubBackupBundle = {
+    format: 'thuan_game_hub_backup_v1',
+    exportedAt: new Date().toISOString(),
+    profile,
+    extraStorage,
+  };
+  return JSON.stringify(bundle, null, 2);
+}
+
+export function importAllGameSavesJson(
+  rawJson: string
+): { ok: true; restoredKeys: number; profile: GameHubProfile } | { ok: false; message: string } {
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<GameHubBackupBundle>;
+    if (!parsed || parsed.format !== 'thuan_game_hub_backup_v1' || !parsed.profile) {
+      return { ok: false, message: 'File backup không đúng định dạng thuan_game_hub_backup_v1.' };
+    }
+    const sanitized: GameHubProfile = {
+      version: 1,
+      boards: {
+        xiangqi: sanitizeBoardProfile(parsed.profile.boards?.xiangqi),
+        chess: sanitizeBoardProfile(parsed.profile.boards?.chess),
+        go: sanitizeBoardProfile(parsed.profile.boards?.go),
+      },
+      cards: {
+        tien_len: sanitizeCardProfile(parsed.profile.cards?.tien_len),
+        phom: sanitizeCardProfile(parsed.profile.cards?.phom),
+      },
+      asmr: {
+        bestStarsByLevel: sanitizeStarsMap(parsed.profile.asmr?.bestStarsByLevel),
+      },
+    };
+    saveGameHubProfile(sanitized);
+    let restoredKeys = 1;
+    if (
+      typeof window !== 'undefined' &&
+      window.localStorage &&
+      parsed.extraStorage &&
+      typeof parsed.extraStorage === 'object'
+    ) {
+      for (const key of EXTRA_BACKUP_KEYS) {
+        const val = parsed.extraStorage[key];
+        if (typeof val === 'string') {
+          try {
+            window.localStorage.setItem(key, val);
+            restoredKeys += 1;
+          } catch {
+            // Skip quota errors
+          }
+        }
+      }
+    }
+    return { ok: true, restoredKeys, profile: sanitized };
+  } catch {
+    return { ok: false, message: 'Không đọc được JSON backup. Hãy kiểm tra lại file.' };
+  }
+}

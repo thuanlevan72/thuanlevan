@@ -2,6 +2,7 @@
 import { ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
 import { GALLERY_ARTWORKS, HERO_METRICS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
 import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
+import { HERO_I18N, type SiteLocale } from '../utils/i18nLocale.ts';
 import {
   PROFILE_TEMPLATE_OPTIONS,
   ProfileTemplateId,
@@ -11,6 +12,7 @@ import { TemplateSwitcherBar } from './TemplateSwitcherBar.tsx';
 
 interface HeroSectionProps {
   theme: ThemeMode;
+  locale?: SiteLocale;
   template: ProfileTemplateId;
   onChangeTemplate: (nextTemplate: ProfileTemplateId) => void;
   onToggleTheme: () => void;
@@ -19,11 +21,13 @@ interface HeroSectionProps {
 
 export function HeroSection({
   theme,
+  locale = 'vi',
   template,
   onChangeTemplate,
   onToggleTheme,
   onOpenGalleryScreen,
 }: HeroSectionProps) {
+  const t = HERO_I18N[locale];
   const liquidPointer = useLiquidPointer();
 
   return (
@@ -52,7 +56,7 @@ export function HeroSection({
             ) : (
               <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             )}
-            <span id="theme-text">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
+            <span id="theme-text">{theme === 'dark' ? t.themeDark : t.themeLight}</span>
           </button>
         </div>
 
@@ -76,22 +80,20 @@ export function HeroSection({
             >
               <div className="space-y-3">
                 <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">
-                  Kiến Trúc Hệ Thống &amp; Tích Hợp AI · MISA SJC
+                  {t.badge}
                 </p>
                 <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] leading-[1.08] tracking-[-0.025em] text-[var(--ux-ink)] text-balance">
-                  Xây Dựng Nền Tảng .NET Chịu Tải Cao &amp; Luồng AI Thực Chiến.
+                  {t.headline}
                 </h1>
                 <p className="text-sm sm:text-base text-[var(--ux-ink-2)] leading-relaxed max-w-2xl text-pretty">
-                  Gần 4 năm làm chủ C# .NET Core 8, Clean Architecture, Oracle/PostgreSQL dưới
-                  50ms và điều phối hệ sinh thái AI Agent (Claude, Gemini, Codex, Grok) trong môi
-                  trường ngân hàng, bệnh viện thông minh và AI Media.
+                  {t.bio}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-4 border-t border-[var(--ux-line)]">
                 <div>
                   <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
-                    Trọng Tâm Backend
+                    {t.pillarBackend}
                   </p>
                   <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     C# .NET 8 · CQRS · Kafka
@@ -99,7 +101,7 @@ export function HeroSection({
                 </div>
                 <div>
                   <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
-                    Cơ Sở Dữ Liệu
+                    {t.pillarDb}
                   </p>
                   <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     Oracle · PostgreSQL · Redis
@@ -107,7 +109,7 @@ export function HeroSection({
                 </div>
                 <div>
                   <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
-                    Điều Phối AI Agent
+                    {t.pillarAi}
                   </p>
                   <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     Claude · Gemini · Codex · Grok
@@ -120,7 +122,7 @@ export function HeroSection({
                   href="#systems"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm transition-all duration-200 whitespace-nowrap"
                 >
-                  <span>Khám Phá Hệ Thống</span>
+                  <span>{t.ctaExplore}</span>
                   <ChevronDown className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <a
@@ -131,7 +133,7 @@ export function HeroSection({
                   }}
                   className="ux-liquid-pill ux-btn-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[var(--ux-ink)] font-medium text-sm whitespace-nowrap"
                 >
-                  <span>Triển Lãm Ảnh ({GALLERY_ARTWORKS.length})</span>
+                  <span>{locale === 'en' ? `Gallery (${GALLERY_ARTWORKS.length})` : `Triển Lãm Ảnh (${GALLERY_ARTWORKS.length})`}</span>
                   <ArrowUpRight className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
                 </a>
               </div>

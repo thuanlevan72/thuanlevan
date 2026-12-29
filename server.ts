@@ -36,6 +36,7 @@ import {
   isViteClientModuleId,
   patchViteClientWithoutHmr,
 } from './src/utils/viteClientPatch.ts';
+import { injectRouteSeoHtml } from './src/utils/seoHtmlInjector.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -1285,6 +1286,21 @@ ${scheduleSummary || '(Chưa có khối thời gian nào)'}`,
     }
   });
 
+  app.get('/api/telemetry', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      status: 'ok',
+      uptimeSec: Math.floor(process.uptime()),
+      serverNow: Date.now(),
+      buildId: readServerBuildInfo(distDir).buildId,
+      boardOnlineRoomsCount: boardRooms.listPublicRooms().length,
+      cardOnlineRoomsCount: cardRooms.listPublicRooms().length,
+      activeWsClients: socketToClient.size + cardSocketToMeta.size,
+      usersCount: listAllUserWorkspaces().length,
+      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     app.get('/sw.js', (_req, res) => {
       applyNoCacheHeaders(res);
@@ -1354,9 +1370,22 @@ self.addEventListener('activate', (event) => {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
       applyNoCacheHeaders(res);
-      res.sendFile(path.join(distDir, 'index.html'));
+      const indexPath = path.join(distDir, 'index.html');
+      try {
+        const rawHtml = fs.readFileSync(indexPath, 'utf8');
+        const proto = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+        const host = req.header('host') || `localhost:${PORT}`;
+        const queryObj: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.query)) {
+          if (typeof v === 'string') queryObj[k] = v;
+        }
+        const injected = injectRouteSeoHtml(rawHtml, req.path, queryObj, `${proto}://${host}`);
+        res.type('html').send(injected);
+      } catch {
+        res.sendFile(indexPath);
+      }
     });
   }
 

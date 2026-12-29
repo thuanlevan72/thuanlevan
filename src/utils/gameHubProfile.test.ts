@@ -6,6 +6,8 @@ import {
   claimBankruptAid,
   computeEloDelta,
   createDefaultGameHubProfile,
+  exportAllGameSavesJson,
+  importAllGameSavesJson,
   recordAsmrLevelStars,
   recordBoardMatchResult,
 } from './gameHubProfile.ts';
@@ -61,4 +63,19 @@ test('ASMR stars only update when beating previous best', () => {
 
   const s3 = recordAsmrLevelStars(1, 3, s1);
   assert.equal(s3.asmr.bestStarsByLevel[1], 3);
+});
+
+test('exportAllGameSavesJson and importAllGameSavesJson round-trip safely and reject bad JSON', () => {
+  const custom = createDefaultGameHubProfile();
+  custom.boards.xiangqi.elo = 1480;
+  custom.cards.tien_len.chips = 12345;
+  const raw = exportAllGameSavesJson(custom);
+  const parsed = importAllGameSavesJson(raw);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.profile.boards.xiangqi.elo, 1480);
+    assert.equal(parsed.profile.cards.tien_len.chips, 12345);
+  }
+  assert.equal(importAllGameSavesJson('{bad json').ok, false);
+  assert.equal(importAllGameSavesJson('{"format":"wrong"}').ok, false);
 });

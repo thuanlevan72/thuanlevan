@@ -34,9 +34,9 @@ export default defineConfig(({command}) => {
         ],
         manifest: {
           id: '/',
-          name: 'ChronosFlow — Hệ Điều Hành Thời Gian & Năng Lượng',
-          short_name: 'ChronosFlow',
-          description: 'Hệ điều hành quản lý thời gian, Time-blocking, Quản trị năng lượng sinh học và AI Auto-Rescheduler.',
+          name: 'Thuận Lê — Portfolio, ChronosFlow & Game Hub',
+          short_name: 'Thuận Lê',
+          description: 'Portfolio kỹ sư Backend .NET, CV PDF song ngữ, Triển lãm ảnh, Phòng sáng tác nhạc, ChronosFlow OS & 14 Game có Online WebSocket.',
           theme_color: '#090E1A',
           background_color: '#090E1A',
           display: 'standalone',
@@ -156,6 +156,18 @@ export default defineConfig(({command}) => {
         },
       },
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react-vendor', test: /node_modules[\\/](react|react-dom)[\\/]/ },
+              { name: 'lucide-vendor', test: /node_modules[\\/]lucide-react[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

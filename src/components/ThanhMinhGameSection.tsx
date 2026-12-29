@@ -26,7 +26,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import titleBgImage from '../assets/images/thanh_minh_title_bg_1795572384085.jpg';
+import titleBgImage from '../assets/images/thanh_minh_title_bg_1795572384085.webp';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { ThanhMinhAudioEngine } from '../utils/thanhMinhAudio.ts';
 import { ThanhMinhCanvasRenderer } from '../utils/thanhMinhCanvas.ts';

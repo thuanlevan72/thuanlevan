@@ -20,6 +20,11 @@ import {
   resolveMelodyPlaybackMode,
   type SketchpadDraft,
 } from '../utils/lyricGrooveEngine.ts';
+import {
+  isMasterMuted,
+  setMasterMuted,
+  subscribeMasterAudio,
+} from '../utils/masterAudio.ts';
 import { type ThemeMode } from '../utils/portfolioLogic.ts';
 
 type LyricGrooveAudioMod = typeof import('../utils/lyricGrooveAudio.ts');
@@ -216,6 +221,16 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
     }
   };
 
+  useEffect(() => {
+    return subscribeMasterAudio((muted) => {
+      if (muted && isPlayingRef.current) {
+        audioModRef.current?.stopGrooveLoop();
+        setIsPlaying(false);
+        setActiveChord(null);
+      }
+    });
+  }, []);
+
   const handleTogglePlay = async () => {
     if (isPlaying) {
       audioModRef.current?.stopGrooveLoop();
@@ -228,6 +243,9 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
         // Ignore
       }
       return;
+    }
+    if (isMasterMuted()) {
+      setMasterMuted(false);
     }
 
     userPausedRef.current = false;

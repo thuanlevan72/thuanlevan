@@ -11,10 +11,10 @@ import {
   type SceneId,
   type ThanhMinhState,
 } from './thanhMinhEngine.ts';
-import killPaperHatImgUrl from '../assets/images/detention_kill_paperhat_1795575727125.jpg';
-import killWardenImgUrl from '../assets/images/detention_kill_warden_1795575729219.jpg';
-import killAuditorImgUrl from '../assets/images/detention_kill_auditor_pov_1795575748938.jpg';
-import killLibrarianImgUrl from '../assets/images/detention_kill_librarian_1795575748624.jpg';
+import killPaperHatImgUrl from '../assets/images/detention_kill_paperhat_1795575727125.webp';
+import killWardenImgUrl from '../assets/images/detention_kill_warden_1795575729219.webp';
+import killAuditorImgUrl from '../assets/images/detention_kill_auditor_pov_1795575748938.webp';
+import killLibrarianImgUrl from '../assets/images/detention_kill_librarian_1795575748624.webp';
 
 const FONT_SERIF = '"Noto Serif", "Plus Jakarta Sans", serif';
 const FONT_MONO = '"JetBrains Mono", "Noto Sans", monospace';

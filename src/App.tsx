@@ -20,6 +20,11 @@ import {
 } from './components/AppUpdateControls.tsx';
 import { useAppUpdater } from './hooks/useAppUpdater.ts';
 import { lazyWithRetry } from './utils/lazyWithRetry.ts';
+import { loadSiteLocale, saveSiteLocale, type SiteLocale } from './utils/i18nLocale.ts';
+import { isMasterMuted, toggleMasterMuted } from './utils/masterAudio.ts';
+import type { SpotlightItem } from './utils/spotlightSearch.ts';
+import { SpotlightCommandPalette } from './components/SpotlightCommandPalette.tsx';
+import { LiveSystemTelemetryBar } from './components/LiveSystemTelemetryBar.tsx';
 
 const GameHubSection = lazyWithRetry(() =>
   import('./components/GameHubSection.tsx').then((m) => ({ default: m.GameHubSection }))
@@ -76,6 +81,9 @@ const PROFILE_TEMPLATE_KEY = 'thuanle-profile-template';
 export default function App() {
   const updater = useAppUpdater();
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [locale, setLocale] = useState<SiteLocale>(() => loadSiteLocale());
+  const [masterMuted, setMasterMuted] = useState<boolean>(() => isMasterMuted());
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       return resolveInitialTheme(localStorage.getItem(THEME_STORAGE_KEY));
@@ -175,6 +183,30 @@ export default function App() {
     }
   }, [activeRoute]);
 
+  // Global Ctrl+K / Cmd+K Spotlight shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const handleToggleLocale = useCallback(() => {
+    setLocale((prev) => {
+      const next: SiteLocale = prev === 'vi' ? 'en' : 'vi';
+      saveSiteLocale(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleMasterAudio = useCallback(() => {
+    setMasterMuted(toggleMasterMuted());
+  }, []);
+
   const handleNavigate = useCallback(
     (nextRoute: AppRoute, sectionId?: string) => {
       const targetPath = getRoutePath(nextRoute);
@@ -182,8 +214,21 @@ export default function App() {
       if (window.location.pathname + window.location.hash !== nextUrl) {
         window.history.pushState({}, '', nextUrl);
       }
-      setActiveRoute(nextRoute);
-      setActiveArtworkId(null);
+      const docWithVt = document as Document & {
+        startViewTransition?: (cb: () => void) => unknown;
+      };
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const updateState = () => {
+        setActiveRoute(nextRoute);
+        setActiveArtworkId(null);
+      };
+      if (typeof docWithVt.startViewTransition === 'function' && !prefersReduced) {
+        docWithVt.startViewTransition(updateState);
+      } else {
+        updateState();
+      }
 
       if (sectionId) {
         requestAnimationFrame(() => {
@@ -206,6 +251,42 @@ export default function App() {
   const handleToggleTheme = () => {
     setTheme((prev) => resolveNextTheme(prev));
   };
+
+  const handleSelectSpotlightItem = useCallback(
+    (item: SpotlightItem) => {
+      if (item.kind === 'route' && item.route) {
+        handleNavigate(item.route, item.sectionId);
+        return;
+      }
+      if (item.kind === 'game' && item.gameKey) {
+        const nextUrl = item.playSlug ? `/game?play=${item.playSlug}` : '/game';
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          window.history.pushState({}, '', nextUrl);
+        }
+        setActiveRoute('game');
+        setActiveArtworkId(null);
+        window.setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('thuan:select-game', { detail: { gameKey: item.gameKey } })
+          );
+        }, 60);
+        return;
+      }
+      if (item.actionId === 'toggle_theme') {
+        setTheme((prev) => resolveNextTheme(prev));
+      } else if (item.actionId === 'toggle_locale') {
+        handleToggleLocale();
+      } else if (item.actionId === 'toggle_audio') {
+        handleToggleMasterAudio();
+      } else if (item.actionId === 'check_update') {
+        setIsUpdateModalOpen(true);
+        void updater.checkForUpdates(true);
+      } else if (item.actionId === 'open_contact') {
+        handleNavigate('profile', 'contact');
+      }
+    },
+    [handleNavigate, handleToggleLocale, handleToggleMasterAudio, updater]
+  );
 
   const activeList = lightboxScope.length > 0 ? lightboxScope : GALLERY_ARTWORKS;
   const activeIndex = activeArtworkId
@@ -292,6 +373,11 @@ export default function App() {
           setIsUpdateModalOpen(true);
           void updater.checkForUpdates(true);
         }}
+        locale={locale}
+        onToggleLocale={handleToggleLocale}
+        masterMuted={masterMuted}
+        onToggleMasterAudio={handleToggleMasterAudio}
+        onOpenSpotlight={() => setSpotlightOpen(true)}
       />
 
       <main
@@ -320,6 +406,7 @@ export default function App() {
             <Suspense fallback={<div className="py-16 text-center text-sm text-slate-500">Đang tải hồ sơ CV...</div>}>
               <CvPdfSection
                 theme={theme}
+                locale={locale}
                 onToggleTheme={handleToggleTheme}
                 onNavigate={handleNavigate}
               />
@@ -356,11 +443,13 @@ export default function App() {
           <>
             <HeroSection
               theme={theme}
+              locale={locale}
               template={profileTemplate}
               onChangeTemplate={handleChangeProfileTemplate}
               onToggleTheme={handleToggleTheme}
               onOpenGalleryScreen={() => handleNavigate('gallery')}
             />
+            <LiveSystemTelemetryBar locale={locale} />
             <ProjectsSection template={profileTemplate} />
             <SkillsSection template={profileTemplate} />
             <InteractiveTerminal />
@@ -425,6 +514,12 @@ export default function App() {
         onDismiss={updater.dismissJustUpdated}
       />
       <OfflineIndicator />
+      <SpotlightCommandPalette
+        open={spotlightOpen}
+        locale={locale}
+        onClose={() => setSpotlightOpen(false)}
+        onSelect={handleSelectSpotlightItem}
+      />
     </div>
   );
 }
