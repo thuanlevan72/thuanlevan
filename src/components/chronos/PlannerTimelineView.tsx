@@ -55,6 +55,13 @@ import {
   applyAiBlocksToCalendar,
   sanitizeAiSuggestedBlocks,
 } from '../../utils/aiScheduleBuilder.ts';
+import {
+  ADMIN_TOKEN_STORAGE,
+  type AiActiveAuthMode,
+  type AiAuthState,
+  GeminiAiAuthGate,
+  USER_GEMINI_KEY_STORAGE,
+} from './GeminiAiAuthGate.tsx';
 
 interface PlannerTimelineViewProps {
   db: ChronosDatabase;
@@ -88,6 +95,8 @@ interface AiCoachResponse {
   energyRiskLevel: string;
   suggestedBlocks?: AiSuggestedBlock[];
   modelUsed?: string;
+  authMode?: 'admin' | 'byok';
+  adminEmail?: string;
 }
 
 const AI_PLANNER_PRESETS: ReadonlyArray<{ label: string; prompt: string; mode: 'replace_day' | 'append' }> = [
@@ -208,6 +217,34 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
   const [aiSuggestedBlocks, setAiSuggestedBlocks] = useState<TimeBlock[]>([]);
   const [aiAppliedCount, setAiAppliedCount] = useState(0);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [aiAuth, setAiAuth] = useState<AiAuthState>(() => {
+    let savedUserKey = '';
+    let savedAdminToken: string | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        savedUserKey = (window.localStorage.getItem(USER_GEMINI_KEY_STORAGE) || '').trim();
+        savedAdminToken = (window.localStorage.getItem(ADMIN_TOKEN_STORAGE) || '').trim() || null;
+      } catch {
+        // ignore storage access issues
+      }
+    }
+    return {
+      loading: false,
+      authenticated: false,
+      email: null,
+      name: null,
+      picture: null,
+      expiresAt: null,
+      adminEmail: 'thuanlevan72@gmail.com',
+      googleClientId: null,
+      serverKeyConfigured: false,
+      passcodeEnabled: false,
+      adminToken: savedAdminToken,
+      userApiKey: savedUserKey,
+      activeMode: savedUserKey.length >= 16 ? 'byok' : 'locked',
+    };
+  });
+  const aiAuthCheckedRef = useRef(false);
 
   const [nowMinutes, setNowMinutes] = useState<number>(() => {
     const n = new Date();
@@ -233,6 +270,79 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Load AI auth status lazily when the Gemini AI panel is opened
+  useEffect(() => {
+    if (!aiPanelOpen || aiAuthCheckedRef.current) return;
+    aiAuthCheckedRef.current = true;
+    let cancelled = false;
+    setAiAuth((prev) => ({ ...prev, loading: true }));
+
+    const headers: Record<string, string> = {};
+    if (aiAuth.adminToken) headers['x-admin-token'] = aiAuth.adminToken;
+
+    void fetch('/api/ai/auth', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers,
+    })
+      .then(async (resp) => {
+        if (!resp.ok) throw new Error('auth-status-failed');
+        const data = (await resp.json()) as {
+          authenticated?: boolean;
+          email?: string | null;
+          name?: string | null;
+          picture?: string | null;
+          expiresAt?: number | null;
+          adminEmail?: string;
+          googleClientId?: string | null;
+          serverKeyConfigured?: boolean;
+          passcodeEnabled?: boolean;
+        };
+        if (cancelled) return;
+        const authenticated = Boolean(data.authenticated);
+        if (!authenticated) {
+          try {
+            window.localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+          } catch {
+            // ignore
+          }
+        }
+        setAiAuth((prev) => {
+          const hasByok = prev.userApiKey.trim().length >= 16;
+          const serverKeyConfigured = Boolean(data.serverKeyConfigured);
+          const nextMode: AiActiveAuthMode =
+            authenticated && serverKeyConfigured ? 'admin' : hasByok ? 'byok' : 'locked';
+          return {
+            ...prev,
+            loading: false,
+            authenticated,
+            email: data.email ?? null,
+            name: data.name ?? null,
+            picture: data.picture ?? null,
+            expiresAt: data.expiresAt ?? null,
+            adminEmail: data.adminEmail || 'thuanlevan72@gmail.com',
+            googleClientId: data.googleClientId ?? null,
+            serverKeyConfigured,
+            passcodeEnabled: Boolean(data.passcodeEnabled),
+            adminToken: authenticated ? prev.adminToken : null,
+            activeMode: nextMode,
+          };
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAiAuth((prev) => ({
+          ...prev,
+          loading: false,
+          activeMode: prev.userApiKey.trim().length >= 16 ? 'byok' : 'locked',
+        }));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [aiPanelOpen, aiAuth.adminToken]);
 
   // Auto-scroll timeline canvas once on mount to current hour or 08:00
   useEffect(() => {
@@ -788,12 +898,21 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           urgent: t.urgent,
           important: t.important,
         }));
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-chronos-user': userId,
+        'x-ai-auth-mode': aiAuth.activeMode === 'byok' ? 'byok' : 'admin',
+      };
+      if (aiAuth.activeMode === 'byok' && aiAuth.userApiKey.trim()) {
+        headers['x-gemini-api-key'] = aiAuth.userApiKey.trim();
+      } else if (aiAuth.activeMode === 'admin' && aiAuth.adminToken) {
+        headers['x-admin-token'] = aiAuth.adminToken;
+      }
+
       const resp = await fetch(`/api/ai/coach?userId=${encodeURIComponent(userId)}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-chronos-user': userId,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({
           dayOffset: selectedDay,
           userId,
@@ -816,7 +935,25 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
         setAiSuggestedBlocks([]);
         return;
       }
-      const data = (await resp.json()) as AiCoachResponse & { error?: string };
+      const data = (await resp.json()) as AiCoachResponse & { error?: string; code?: string };
+      if (resp.status === 401 || data.code === 'AI_AUTH_REQUIRED') {
+        try {
+          window.localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+        } catch {
+          // ignore
+        }
+        setAiAuth((prev) => ({
+          ...prev,
+          authenticated: false,
+          email: null,
+          adminToken: null,
+          activeMode: prev.activeMode === 'byok' ? 'locked' : prev.userApiKey.trim().length >= 16 ? 'byok' : 'locked',
+        }));
+        setAiError(data.error || 'Vui lòng đăng nhập Admin hoặc nhập Gemini API Key cá nhân.');
+        setAiCoachResult(null);
+        setAiSuggestedBlocks([]);
+        return;
+      }
       if (!resp.ok) {
         setAiError(data.error || 'Không thể lấy phân tích Gemini AI.');
         setAiCoachResult(null);
@@ -1213,59 +1350,81 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Gemini AI Auto-Planner — Mô tả lịch bạn muốn, AI tự điền thẳng vào lịch</span>
               </div>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-[var(--ux-ink-2)]">
-                <input
-                  type="checkbox"
-                  checked={aiAutoApply}
-                  onChange={(e) => setAiAutoApply(e.target.checked)}
-                  className="accent-indigo-500"
-                />
-                <span>Tự điền thẳng vào lịch</span>
-              </label>
+              {aiAuth.activeMode !== 'locked' && (
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-[var(--ux-ink-2)]">
+                  <input
+                    type="checkbox"
+                    checked={aiAutoApply}
+                    onChange={(e) => setAiAutoApply(e.target.checked)}
+                    className="accent-indigo-500"
+                  />
+                  <span>Tự điền thẳng vào lịch</span>
+                </label>
+              )}
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleRunGeminiCoach(undefined, db.blocks.filter((b) => b.dayOffset === selectedDay && b.provider === 'chronos').length === 0 ? 'replace_day' : 'append');
+            <GeminiAiAuthGate
+              auth={aiAuth}
+              onAuthChange={(next) => {
+                setAiAuth(next);
+                if (next.activeMode !== 'locked') setAiError(null);
               }}
-              className="flex flex-col sm:flex-row gap-2"
-            >
-              <input
-                type="text"
-                data-testid="gemini-ai-prompt-input"
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="Vd: Code API thanh toán 2 tiếng buổi sáng, họp team 14h 30p, đọc sách & tập gym 17h30..."
-                className="flex-1 min-w-0 rounded-lg border border-indigo-400/35 bg-[var(--ux-surface)] px-3 py-2 text-xs outline-none focus:border-indigo-500"
-              />
-              <button
-                type="submit"
-                data-testid="gemini-ai-submit-btn"
-                disabled={aiLoading}
-                className="shrink-0 min-h-[36px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
-              >
-                {aiLoading ? 'Đang tạo lịch...' : 'Lập & Điền Lịch'}
-              </button>
-            </form>
+              onNotifyError={(msg) => {
+                if (msg) setAiError(msg);
+              }}
+            />
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[var(--ux-ink-3)] mr-0.5">Chọn nhanh:</span>
-              {AI_PLANNER_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  disabled={aiLoading}
-                  onClick={() => {
-                    setAiPrompt(preset.prompt);
-                    void handleRunGeminiCoach(preset.prompt, preset.mode);
+            {aiAuth.activeMode !== 'locked' && (
+              <>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleRunGeminiCoach(
+                      undefined,
+                      db.blocks.filter((b) => b.dayOffset === selectedDay && b.provider === 'chronos').length === 0
+                        ? 'replace_day'
+                        : 'append'
+                    );
                   }}
-                  className="rounded-lg border border-indigo-400/30 bg-[var(--ux-surface)]/80 hover:border-indigo-400 px-2.5 py-1 text-[11px] font-medium text-[var(--ux-ink)] disabled:opacity-50 cursor-pointer"
+                  className="flex flex-col sm:flex-row gap-2"
                 >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
+                  <input
+                    type="text"
+                    data-testid="gemini-ai-prompt-input"
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder="Vd: Code API thanh toán 2 tiếng buổi sáng, họp team 14h 30p, đọc sách & tập gym 17h30..."
+                    className="flex-1 min-w-0 rounded-lg border border-indigo-400/35 bg-[var(--ux-surface)] px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="gemini-ai-submit-btn"
+                    disabled={aiLoading}
+                    className="shrink-0 min-h-[36px] rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    {aiLoading ? 'Đang tạo lịch...' : 'Lập & Điền Lịch'}
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-[var(--ux-ink-3)] mr-0.5">Chọn nhanh:</span>
+                  {AI_PLANNER_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={() => {
+                        setAiPrompt(preset.prompt);
+                        void handleRunGeminiCoach(preset.prompt, preset.mode);
+                      }}
+                      className="rounded-lg border border-indigo-400/30 bg-[var(--ux-surface)]/80 hover:border-indigo-400 px-2.5 py-1 text-[11px] font-medium text-[var(--ux-ink)] disabled:opacity-50 cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1277,7 +1436,9 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           >
             <div className="flex items-start justify-between gap-2">
               {aiError ? (
-                <p className="text-amber-700 dark:text-amber-300">{aiError}</p>
+                <p className="text-amber-700 dark:text-amber-300 min-w-0 break-all sm:break-words">
+                  {aiError}
+                </p>
               ) : aiCoachResult ? (
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 font-semibold text-indigo-900 dark:text-indigo-200">
@@ -1288,6 +1449,17 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3 w-3" />
                         Đã tự điền {aiAppliedCount} khối vào lịch
+                      </span>
+                    )}
+                    {aiCoachResult.authMode && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          aiCoachResult.authMode === 'admin'
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-indigo-500/15 border-indigo-400/40 text-indigo-700 dark:text-indigo-300'
+                        }`}
+                      >
+                        {aiCoachResult.authMode === 'admin' ? 'Admin · Key máy chủ' : 'Key cá nhân'}
                       </span>
                     )}
                     {aiCoachResult.modelUsed && (

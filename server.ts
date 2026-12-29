@@ -43,6 +43,17 @@ import {
   buildGeminiCandidateModels,
   collectGeminiApiKeys,
 } from './src/utils/geminiFallback.ts';
+import {
+  ADMIN_COOKIE_NAME,
+  ADMIN_SESSION_TTL_MS,
+  extractAdminTokenFromHeaders,
+  getAllowedAdminEmails,
+  resolveAiExecutionKeys,
+  signAdminSessionToken,
+  verifyAdminPasscode,
+  verifyAdminSessionToken,
+  verifyGoogleIdToken,
+} from './src/utils/aiAuth.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -1314,18 +1325,131 @@ async function startServer() {
     }
   });
 
-  app.post('/api/ai/coach', async (req, res) => {
-    if (!enforceRate(aiRateLimiter, req, res)) return;
-    const apiKeys = collectGeminiApiKeys(
+  const buildAdminCookieHeader = (req: express.Request, token: string, maxAgeSec: number): string => {
+    const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const parts = [
+      `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Lax',
+      `Max-Age=${maxAgeSec}`,
+    ];
+    if (isSecure) parts.push('Secure');
+    return parts.join('; ');
+  };
+
+  app.get('/api/ai/auth', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const allowedEmails = getAllowedAdminEmails(process.env);
+    const googleClientId = (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+    const serverKeys = collectGeminiApiKeys(
       process.env.GEMINI_API_KEY,
       process.env.GEMINI_API_KEY_BACKUP
     );
-    if (apiKeys.length === 0) {
-      res.status(503).json({
-        error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Bộ máy Auto-Rescheduler thuật toán cục bộ vẫn hoạt động đầy đủ.',
+    const passcodeEnabled = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim());
+    const session = verifyAdminSessionToken(
+      extractAdminTokenFromHeaders(req.headers),
+      process.env
+    );
+    res.json({
+      authenticated: Boolean(session),
+      email: session?.email ?? null,
+      name: session?.name ?? null,
+      picture: session?.picture ?? null,
+      expiresAt: session?.exp ?? null,
+      adminEmail: allowedEmails[0],
+      googleClientId: googleClientId || null,
+      serverKeyConfigured: serverKeys.length > 0,
+      passcodeEnabled,
+    });
+  });
+
+  app.post('/api/ai/auth', async (req, res) => {
+    if (!enforceRate(aiRateLimiter, req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    const allowedEmails = getAllowedAdminEmails(process.env);
+    const mode = typeof req.body?.mode === 'string' ? req.body.mode.trim().toLowerCase() : 'google';
+
+    if (mode === 'passcode') {
+      const passcodeEnabled = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim());
+      if (!passcodeEnabled) {
+        res.status(403).json({ error: 'Máy chủ chưa bật đăng nhập bằng mã Admin.' });
+        return;
+      }
+      if (!verifyAdminPasscode(req.body?.passcode, process.env)) {
+        res.status(401).json({ error: 'Mã Admin không chính xác.' });
+        return;
+      }
+      const signed = signAdminSessionToken({ email: allowedEmails[0], name: 'Admin' }, process.env);
+      if (!signed) {
+        res.status(503).json({ error: 'Chưa cấu hình ADMIN_SESSION_SECRET hoặc GEMINI_API_KEY trên máy chủ.' });
+        return;
+      }
+      res.setHeader('Set-Cookie', buildAdminCookieHeader(req, signed.token, Math.floor(ADMIN_SESSION_TTL_MS / 1000)));
+      res.json({
+        ok: true,
+        adminToken: signed.token,
+        email: allowedEmails[0],
+        name: 'Admin',
+        picture: null,
+        expiresAt: signed.expiresAt,
       });
       return;
     }
+
+    const googleClientId = (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+    const verified = await verifyGoogleIdToken(req.body?.credential, googleClientId, process.env);
+    if (!verified.ok) {
+      res.status(verified.status).json({ error: verified.error });
+      return;
+    }
+    const signed = signAdminSessionToken(
+      { email: verified.email, name: verified.name, picture: verified.picture },
+      process.env
+    );
+    if (!signed) {
+      res.status(503).json({ error: 'Chưa cấu hình khóa ký phiên trên máy chủ.' });
+      return;
+    }
+    res.setHeader('Set-Cookie', buildAdminCookieHeader(req, signed.token, Math.floor(ADMIN_SESSION_TTL_MS / 1000)));
+    res.json({
+      ok: true,
+      adminToken: signed.token,
+      email: verified.email,
+      name: verified.name ?? null,
+      picture: verified.picture ?? null,
+      expiresAt: signed.expiresAt,
+    });
+  });
+
+  app.delete('/api/ai/auth', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Set-Cookie', buildAdminCookieHeader(req, '', 0));
+    res.json({ ok: true });
+  });
+
+  app.post('/api/ai/coach', async (req, res) => {
+    if (!enforceRate(aiRateLimiter, req, res)) return;
+    const serverKeys = collectGeminiApiKeys(
+      process.env.GEMINI_API_KEY,
+      process.env.GEMINI_API_KEY_BACKUP
+    );
+    const keyResolution = resolveAiExecutionKeys({
+      headers: req.headers,
+      bodyUserApiKey: req.body?.userApiKey,
+      env: process.env,
+      serverKeys,
+    });
+    if (!keyResolution.ok) {
+      res.status(keyResolution.status).json({
+        code: keyResolution.code,
+        error: keyResolution.error,
+      });
+      return;
+    }
+    const apiKeys = keyResolution.apiKeys;
+    const authMode = keyResolution.authMode;
+    const adminEmail = keyResolution.authMode === 'admin' ? keyResolution.adminEmail : undefined;
 
     const userId = resolveUserIdFromRequest(req);
     try {
@@ -1462,10 +1586,21 @@ ${taskSummary || '(Không có đầu việc chờ)'}`;
       }
 
       const parsed = JSON.parse(responseText) as Record<string, unknown>;
-      res.json({ ...parsed, modelUsed, keySlotUsed });
+      res.json({
+        ...parsed,
+        modelUsed,
+        keySlotUsed,
+        authMode,
+        ...(adminEmail ? { adminEmail } : {}),
+      });
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'Lỗi kết nối Gemini API trên máy chủ.';
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'Lỗi kết nối Gemini API trên máy chủ.',
+        error:
+          authMode === 'byok'
+            ? `API Key cá nhân không hợp lệ hoặc hết hạn mức Gemini: ${rawMsg}`
+            : rawMsg,
+        authMode,
       });
     }
   });

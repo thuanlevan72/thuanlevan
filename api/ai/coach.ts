@@ -1,9 +1,15 @@
+import crypto from 'node:crypto';
 import { GoogleGenAI, Type } from '@google/genai';
 
 interface ServerlessReq {
   method?: string;
+  headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
 }
+
+const DEFAULT_ADMIN_EMAIL = 'thuanlevan72@gmail.com';
+const ADMIN_COOKIE_NAME = 'chronos_admin_session';
+const TOKEN_PREFIX = 'chronos-admin-v1';
 
 interface ServerlessRes {
   status: (code: number) => ServerlessRes;
@@ -32,6 +38,7 @@ interface IncomingTask {
 interface IncomingCoachBody {
   userName?: string;
   userPrompt?: string;
+  userApiKey?: string;
   protectLunch?: boolean;
   lunchStartMin?: number;
   lunchEndMin?: number;
@@ -89,6 +96,103 @@ function parseBody(raw: unknown): IncomingCoachBody {
   return {};
 }
 
+function getAllowedAdminEmails(): string[] {
+  const raw = process.env.ADMIN_EMAILS;
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const list = raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length > 0 && s.includes('@'));
+    if (list.length > 0) return Array.from(new Set(list));
+  }
+  return [DEFAULT_ADMIN_EMAIL];
+}
+
+function getHeader(headers: ServerlessReq['headers'], name: string): string | undefined {
+  if (!headers) return undefined;
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() !== target) continue;
+    if (typeof v === 'string') return v;
+    if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+    return undefined;
+  }
+  return undefined;
+}
+
+function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function verifyAdminSession(headers: ServerlessReq['headers']): string | null {
+  const rawToken =
+    getHeader(headers, 'x-admin-token')?.trim() ||
+    parseCookies(getHeader(headers, 'cookie'))[ADMIN_COOKIE_NAME]?.trim() ||
+    '';
+  if (!rawToken) return null;
+  const seed = (
+    process.env.ADMIN_SESSION_SECRET ||
+    process.env.GEMINI_API_KEY ||
+    process.env.GEMINI_API_KEY_BACKUP ||
+    ''
+  ).trim();
+  if (!seed) return null;
+  const parts = rawToken.split('.');
+  if (parts.length !== 3) return null;
+  const [prefix, encodedPayload, encodedSig] = parts;
+  if (prefix !== TOKEN_PREFIX || !encodedPayload || !encodedSig) return null;
+  if (!/^[A-Za-z0-9\-_]+$/.test(encodedPayload) || !/^[A-Za-z0-9\-_]+$/.test(encodedSig)) return null;
+
+  const key = crypto.createHash('sha256').update(`chronosflow-admin-hmac-v1:${seed}`).digest();
+  const actualSig = Buffer.from(encodedSig, 'base64url');
+  const expectedSig = crypto.createHmac('sha256', key).update(`${prefix}.${encodedPayload}`).digest();
+  if (actualSig.length !== expectedSig.length || !crypto.timingSafeEqual(actualSig, expectedSig)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as {
+      v?: number;
+      email?: string;
+      iat?: number;
+      exp?: number;
+    };
+    if (parsed.v !== 1 || typeof parsed.email !== 'string') return null;
+    const email = parsed.email.trim().toLowerCase();
+    if (!getAllowedAdminEmails().includes(email)) return null;
+    if (typeof parsed.exp !== 'number' || !Number.isFinite(parsed.exp) || parsed.exp <= Date.now()) {
+      return null;
+    }
+    if (typeof parsed.iat !== 'number' || !Number.isFinite(parsed.iat)) return null;
+    return email;
+  } catch {
+    return null;
+  }
+}
+
+function extractByokKey(headers: ServerlessReq['headers'], fallback?: unknown): string | null {
+  const raw =
+    getHeader(headers, 'x-gemini-api-key') ?? (typeof fallback === 'string' ? fallback : undefined);
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (trimmed.length < 16 || trimmed.length > 256 || /[\s\r\n]/.test(trimmed)) return null;
+  return trimmed;
+}
+
 export default async function handler(req: ServerlessReq, res: ServerlessRes): Promise<void> {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
@@ -102,19 +206,53 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
-  const apiKeys = collectKeys(
+  const body = parseBody(req.body);
+  const serverKeys = collectKeys(
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_API_KEY_BACKUP
   );
-  if (apiKeys.length === 0) {
-    res.status(503).json({
-      error:
-        'Chưa cấu hình GEMINI_API_KEY trên Vercel Environment Variables. Hãy thêm key trong Vercel Settings → Environment Variables và Redeploy.',
+  const preferredMode = getHeader(req.headers, 'x-ai-auth-mode')?.trim().toLowerCase();
+  const byokKey = extractByokKey(req.headers, body.userApiKey);
+  const adminEmail = verifyAdminSession(req.headers);
+
+  let authMode: 'admin' | 'byok';
+  let apiKeys: string[];
+
+  if (preferredMode === 'byok') {
+    if (!byokKey) {
+      res.status(401).json({
+        code: 'AI_AUTH_REQUIRED',
+        error: 'Gemini API Key cá nhân chưa hợp lệ (tối thiểu 16 ký tự, không có khoảng trắng).',
+      });
+      return;
+    }
+    authMode = 'byok';
+    apiKeys = [byokKey];
+  } else if (adminEmail) {
+    if (serverKeys.length > 0) {
+      authMode = 'admin';
+      apiKeys = serverKeys;
+    } else if (byokKey) {
+      authMode = 'byok';
+      apiKeys = [byokKey];
+    } else {
+      res.status(503).json({
+        code: 'SERVER_KEY_MISSING',
+        error:
+          'Chưa cấu hình GEMINI_API_KEY trên Vercel Environment Variables. Hãy thêm key trong Vercel Settings → Environment Variables và Redeploy hoặc nhập API Key cá nhân.',
+      });
+      return;
+    }
+  } else if (byokKey) {
+    authMode = 'byok';
+    apiKeys = [byokKey];
+  } else {
+    res.status(401).json({
+      code: 'AI_AUTH_REQUIRED',
+      error: `Tính năng Gemini AI yêu cầu đăng nhập Admin (${getAllowedAdminEmails().join(', ')}) hoặc tự nhập Gemini API Key cá nhân.`,
     });
     return;
   }
-
-  const body = parseBody(req.body);
   const userName = typeof body.userName === 'string' && body.userName.trim()
     ? body.userName.trim().slice(0, 80)
     : 'Người dùng ChronosFlow';
@@ -242,15 +380,24 @@ ${taskSummary || '(Không có đầu việc chờ)'}`;
   }
 
   if (!responseText) {
-    res.status(502).json({
-      error: lastErr instanceof Error ? lastErr.message : 'Lỗi kết nối Gemini API trên Vercel.',
-    });
+    const rawMsg = lastErr instanceof Error ? lastErr.message : 'Lỗi kết nối Gemini API trên Vercel.';
+    const errorMsg =
+      authMode === 'byok'
+        ? `API Key cá nhân không hợp lệ hoặc hết hạn mức Gemini: ${rawMsg}`
+        : rawMsg;
+    res.status(502).json({ error: errorMsg, authMode });
     return;
   }
 
   try {
     const parsed = JSON.parse(responseText) as Record<string, unknown>;
-    res.status(200).json({ ...parsed, modelUsed, keySlotUsed });
+    res.status(200).json({
+      ...parsed,
+      modelUsed,
+      keySlotUsed,
+      authMode,
+      ...(authMode === 'admin' && adminEmail ? { adminEmail } : {}),
+    });
   } catch {
     res.status(502).json({ error: 'Gemini API trả về JSON không hợp lệ.' });
   }
