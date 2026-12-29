@@ -91,19 +91,19 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white dark:bg-[#0D1424] border-r border-slate-200 dark:border-slate-800 px-3.5 py-4 overflow-y-auto">
+    <div className="flex h-full flex-col justify-between bg-[var(--ux-surface)] border-r border-[var(--ux-line)] px-3.5 py-4 overflow-y-auto">
       <div className="space-y-4">
         {/* Brand */}
         <div className="flex items-center justify-between px-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-mono text-sm font-semibold">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] font-mono text-sm font-semibold shadow-[0_6px_14px_-6px_rgba(106,87,242,0.5)]">
               CF
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              <div className="text-sm font-semibold tracking-tight text-[var(--ux-ink)]">
                 ChronosFlow
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] text-[var(--ux-ink-3)]">
                 Time &amp; Energy OS
               </div>
             </div>
@@ -111,7 +111,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
           <button
             type="button"
             onClick={onToggleMobile}
-            className="lg:hidden rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="lg:hidden rounded-md p-1.5 text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)]"
             aria-label="Đóng thanh điều hướng"
           >
             <X className="h-4 w-4" />
@@ -121,14 +121,14 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
         {/* Isolated Per-User Workspace Switcher */}
         <div
           data-testid="chronos-user-switcher"
-          className="rounded-lg border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/25 p-2.5 space-y-2"
+          className="rounded-xl border border-[var(--ux-accent)]/25 bg-[var(--ux-accent-soft)] p-2.5 space-y-2"
         >
           <div className="flex items-center justify-between gap-1">
             <div className="min-w-0">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-blue-700 dark:text-blue-300 font-semibold">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--ux-accent)] font-semibold">
                 Hồ sơ riêng · {userId.slice(0, 14)}
               </div>
-              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+              <div className="text-xs font-semibold text-[var(--ux-ink)] truncate">
                 {db.userName} ({db.userRole})
               </div>
             </div>
@@ -137,7 +137,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
               data-testid="toggle-new-user-btn"
               onClick={() => setShowNewUserForm((v) => !v)}
               title="Tạo người dùng mới với dữ liệu hoàn toàn riêng biệt"
-              className="p-1.5 rounded-md border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="p-1.5 rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] text-[var(--ux-accent)] hover:border-[var(--ux-accent)] cursor-pointer shrink-0 transition-colors"
             >
               <UserPlus className="h-3.5 w-3.5" />
             </button>
@@ -149,7 +149,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
               data-testid="chronos-user-select"
               value={userId}
               onChange={(e) => onSwitchUser(e.target.value)}
-              className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-800 dark:text-slate-200"
+              className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2 py-1 text-[11px] font-medium text-[var(--ux-ink)]"
             >
               {!users.some((u) => u.userId === userId) && (
                 <option value={userId}>
@@ -165,26 +165,26 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
           )}
 
           {showNewUserForm && (
-            <form onSubmit={handleSubmitNewUser} className="space-y-1.5 pt-1 border-t border-blue-200/70 dark:border-blue-900/60">
+            <form onSubmit={handleSubmitNewUser} className="space-y-1.5 pt-1 border-t border-[var(--ux-line)]">
               <input
                 type="text"
                 data-testid="new-user-name-input"
                 value={newUserName}
                 onChange={(e) => setNewUserName(e.target.value)}
                 placeholder="Tên người dùng mới..."
-                className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs"
+                className="w-full rounded border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2 py-1 text-xs text-[var(--ux-ink)]"
               />
               <input
                 type="text"
                 value={newUserRole}
                 onChange={(e) => setNewUserRole(e.target.value)}
                 placeholder="Vai trò (VD: Tech Lead)..."
-                className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs"
+                className="w-full rounded border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2 py-1 text-xs text-[var(--ux-ink)]"
               />
               <button
                 type="submit"
                 data-testid="create-new-user-submit"
-                className="w-full inline-flex items-center justify-center gap-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold py-1 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1 rounded bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] text-[11px] font-semibold py-1 cursor-pointer transition-opacity"
               >
                 <RefreshCw className="h-3 w-3" />
                 <span>Tạo dữ liệu riêng mới</span>
@@ -206,10 +206,10 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
                   onSelectSection(item.id);
                   if (mobileOpen) onToggleMobile();
                 }}
-                className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                    ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] font-semibold'
+                    : 'text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] hover:text-[var(--ux-ink)]'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -217,12 +217,12 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
                   <span>{item.label}</span>
                 </span>
                 {item.id === 'kanban' && inProgressCount > 0 && (
-                  <span className="font-mono text-[11px] tabular-nums text-blue-600 dark:text-blue-400">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--ux-accent)]">
                     {inProgressCount}
                   </span>
                 )}
                 {item.id === 'goals' && inboxCount > 0 && (
-                  <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--ux-ink-3)]">
                     {inboxCount}
                   </span>
                 )}
@@ -237,8 +237,8 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
         </nav>
 
         {/* Energy Curve & Ritual Shortcuts */}
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] p-3 space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--ux-ink-3)]">
             <span>NHỊP SINH HỌC</span>
             <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatMinToHHMM(db.energyProfile.peakStartMin)}–{formatMinToHHMM(db.energyProfile.peakEndMin)}
@@ -248,7 +248,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
             <button
               type="button"
               onClick={onOpenMorningBriefing}
-              className="flex items-center justify-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-blue-400 transition-colors"
+              className="flex items-center justify-center gap-1 rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2 py-1.5 text-[11px] font-medium text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)] hover:text-[var(--ux-ink)] transition-colors cursor-pointer"
             >
               <Sparkles className="h-3 w-3 text-amber-500" />
               <span>3 MIT Sáng</span>
@@ -256,9 +256,9 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
             <button
               type="button"
               onClick={onOpenShutdown}
-              className="flex items-center justify-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-blue-400 transition-colors"
+              className="flex items-center justify-center gap-1 rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2 py-1.5 text-[11px] font-medium text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)] hover:text-[var(--ux-ink)] transition-colors cursor-pointer"
             >
-              <Lock className="h-3 w-3 text-indigo-500" />
+              <Lock className="h-3 w-3 text-[var(--ux-accent)]" />
               <span>Shutdown</span>
             </button>
           </div>
@@ -266,23 +266,23 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
       </div>
 
       {/* Bottom: RPG Progress, Local JSON DB Status, Theme */}
-      <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 px-3 py-2.5">
+      <div className="space-y-3 pt-4 border-t border-[var(--ux-line)]">
+        <div className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-3 py-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-700 dark:text-slate-200">
+            <span className="font-medium text-[var(--ux-ink)]">
               Studio Lv.<span className="font-mono tabular-nums">{db.rpg.level}</span>
             </span>
             <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
               {db.rpg.crystals} tinh thể
             </span>
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span>Chuỗi: <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{db.rpg.streakDays} ngày</strong></span>
+          <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ux-ink-3)]">
+            <span>Chuỗi: <strong className="font-mono tabular-nums text-[var(--ux-ink)]">{db.rpg.streakDays} ngày</strong></span>
             <span>Freeze: <strong className="font-mono tabular-nums">{db.rpg.streakFreezeTokens}</strong></span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-1 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between px-1 text-[11px] text-[var(--ux-ink-3)]">
           <div className="flex items-center gap-1.5 min-w-0" title={`Lưu tách biệt tại data/users/${userId}.json`}>
             <HardDrive className={`h-3.5 w-3.5 shrink-0 ${saveStatus === 'error' ? 'text-red-500' : saveStatus === 'saving' ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`} />
             <span className="truncate font-mono tabular-nums">
@@ -292,7 +292,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="rounded-md border border-slate-200 dark:border-slate-700 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="rounded-md border border-[var(--ux-line)] p-1.5 text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] transition-colors cursor-pointer"
             title={isDark ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
             aria-label="Đổi chế độ Sáng/Tối"
           >
@@ -305,8 +305,8 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">
+      {/* Desktop Sticky Sidebar calibrated beneath 64px site header */}
+      <aside className="hidden lg:block self-start w-64 shrink-0 sticky top-16 h-[calc(100vh-4.5rem)] max-h-[calc(100vh-4.5rem)] overflow-hidden">
         {sidebarContent}
       </aside>
 
@@ -314,7 +314,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
       <button
         type="button"
         onClick={onToggleMobile}
-        className="lg:hidden fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 shadow-lg"
+        className="lg:hidden fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-glass)] backdrop-blur-md px-3 py-2 text-xs font-medium text-[var(--ux-ink)] shadow-lg"
       >
         <Menu className="h-4 w-4" />
         <span>Menu</span>
@@ -323,7 +323,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div className="w-72 max-w-[85vw] h-full">{sidebarContent}</div>
-          <div className="flex-1 bg-slate-950/50 backdrop-blur-xs" onClick={onToggleMobile} />
+          <div className="flex-1 bg-black/55 backdrop-blur-xs" onClick={onToggleMobile} />
         </div>
       )}
     </>

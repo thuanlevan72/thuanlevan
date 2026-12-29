@@ -414,7 +414,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
 
   if (loading || !db) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center text-sm text-slate-500">
+      <div className="min-h-[70vh] flex items-center justify-center text-sm text-[var(--ux-ink-2)]">
         Đang tải dữ liệu ChronosFlow riêng cho người dùng...
       </div>
     );
@@ -423,7 +423,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
   const headerMeta = SECTION_TITLES[activeSection];
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex bg-[#F8FAFC] dark:bg-[#090E1A] text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div className="min-h-[calc(100vh-4.5rem)] flex bg-[var(--ux-surface-2)] text-[var(--ux-ink)] rounded-2xl border border-[var(--ux-line)] shadow-[var(--ux-shadow)] overflow-hidden">
       <ChronosSidebar
         db={db}
         userId={userId}
@@ -444,12 +444,12 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Contextual Workspace Header (Clean 3-zone) */}
-        <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1424] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <header className="border-b border-[var(--ux-line)] bg-[var(--ux-surface)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-sans text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="font-sans text-base font-semibold tracking-tight text-[var(--ux-ink)]">
               {headerMeta.title}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{headerMeta.subtitle}</p>
+            <p className="text-xs text-[var(--ux-ink-2)]">{headerMeta.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -457,7 +457,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
               type="button"
               data-testid="chronos-guide-btn"
               onClick={() => setGuideOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-950/70 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-accent)]/30 bg-[var(--ux-accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent)] hover:border-[var(--ux-accent)] cursor-pointer transition-colors"
             >
               <BookOpen className="h-3.5 w-3.5" />
               <span>Sách hướng dẫn</span>
@@ -466,11 +466,11 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
               type="button"
               data-testid="chronos-quick-capture-btn"
               onClick={() => setQuickCaptureOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--ux-ink)] hover:border-[var(--ux-accent)] cursor-pointer transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Nhập nhanh</span>
-              <span className="font-mono text-[10px] text-slate-400">⌘K</span>
+              <span className="font-mono text-[10px] text-[var(--ux-ink-3)]">⌘K</span>
             </button>
             <button
               type="button"
@@ -483,7 +483,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
                 }));
                 setActiveSection('planner');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer shadow-[0_8px_18px_-8px_rgba(106,87,242,0.55)] transition-opacity"
             >
               <Wand2 className="h-3.5 w-3.5" />
               <span>Cân bằng lịch ngay</span>
@@ -500,9 +500,9 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
 
           {/* Shutdown Lock Notice */}
           {db.rituals.isShutdownLocked && (
-            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 text-indigo-950 dark:text-indigo-200">
-                <Lock className="h-4 w-4 text-indigo-600 shrink-0" />
+            <div className="rounded-xl border border-[var(--ux-accent)]/35 bg-[var(--ux-accent-soft)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5 text-[var(--ux-ink)]">
+                <Lock className="h-4 w-4 text-[var(--ux-accent)] shrink-0" />
                 <div>
                   <strong>Không gian làm việc đang ở chế độ Nghỉ ngơi (Shutdown).</strong> Các khối việc mềm còn dang dở đã được chuyển sang ngày mai để tránh kiệt sức.
                 </div>
@@ -515,7 +515,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
                     rituals: { ...prev.rituals, isShutdownLocked: false },
                   }))
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer"
               >
                 <Unlock className="h-3.5 w-3.5" />
                 <span>Mở khóa lại</span>
@@ -525,9 +525,9 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
 
           {/* MIT Strip when on Planner */}
           {activeSection === 'planner' && db.tasks.some((t) => t.isMit && t.status !== 'done') && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-300">
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--ux-accent)]">
                   <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                   <span>Top MIT hôm nay:</span>
                 </span>
@@ -537,7 +537,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
                   .map((t) => (
                     <span
                       key={t.id}
-                      className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-medium"
+                      className="rounded border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--ux-ink)]"
                     >
                       {t.title}
                     </span>
@@ -546,7 +546,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
               <button
                 type="button"
                 onClick={() => setActiveSection('rituals')}
-                className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-[11px] text-[var(--ux-accent)] hover:underline cursor-pointer"
               >
                 Điều chỉnh MIT
               </button>

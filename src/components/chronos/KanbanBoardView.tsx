@@ -218,7 +218,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
   return (
     <div className="space-y-4" data-testid="chronos-kanban-board">
       {/* Filter & Quick Actions Toolbar */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search
@@ -252,7 +252,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
           </select>
 
           <div
-            className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5"
+            className="inline-flex rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] p-0.5"
             role="group"
             aria-label="Bộ lọc nhanh công việc"
           >
@@ -270,8 +270,8 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                 onClick={() => setQuickFilter(opt.id)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   quickFilter === opt.id
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                    : 'text-[var(--ux-ink-muted)] hover:text-[var(--ux-ink)]'
                 }`}
               >
                 {opt.label}
@@ -293,7 +293,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
               setAddingColumn('todo');
               setDraftProjectId(db.projects[0]?.id ?? '');
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Thêm thẻ mới</span>
@@ -340,34 +340,34 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
               }}
               className={`rounded-xl border p-3.5 space-y-3 min-h-[360px] transition-colors ${
                 isDropZoneActive
-                  ? 'border-blue-500 bg-blue-50/40 dark:border-blue-400 dark:bg-blue-950/20'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0E1526]'
+                  ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                  : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)]/70'
               }`}
             >
               {/* Column Header */}
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--ux-line)]">
                 <div className="flex items-start gap-2 min-w-0">
                   <div className="mt-0.5">{getColumnIcon(col.id)}</div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h2 className="text-sm font-semibold text-[var(--ux-ink)]">
                         {col.title}
                       </h2>
                       <span
                         data-testid={`kanban-count-${col.id}`}
-                        className="font-mono text-xs tabular-nums font-semibold text-slate-600 dark:text-slate-300"
+                        className="font-mono text-xs tabular-nums font-semibold text-[var(--ux-ink-2)]"
                       >
                         {visibleTasks.length}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-[11px] text-[var(--ux-ink-muted)] truncate">
                       {col.subtitle}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--ux-ink-muted)]">
                     {formatDurationVi(totalMin)}
                   </span>
                   <button
@@ -378,7 +378,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                       setAddingColumn((curr) => (curr === col.id ? null : col.id));
                       setDraftProjectId(db.projects[0]?.id ?? '');
                     }}
-                    className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                    className="rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] p-1 text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] cursor-pointer"
                     title={`Thêm thẻ vào ${col.title}`}
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -391,7 +391,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                 <form
                   onSubmit={(e) => handleCreateCardInColumn(col.id, e)}
                   data-testid={`kanban-create-form-${col.id}`}
-                  className="rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-[#111827] p-3 space-y-2.5"
+                  className="rounded-lg border border-[var(--ux-accent)]/40 bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3 space-y-2.5"
                 >
                   <input
                     type="text"
@@ -400,7 +400,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
                     placeholder={`Nhập tên việc cho cột ${col.title}...`}
-                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-2.5 py-1.5 text-xs text-[var(--ux-ink)] focus:border-[var(--ux-accent)] focus:outline-none"
                   />
 
                   <div className="grid grid-cols-2 gap-1.5">
@@ -408,7 +408,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                       aria-label="Dự án cho thẻ mới"
                       value={draftProjectId}
                       onChange={(e) => setDraftProjectId(e.target.value)}
-                      className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200"
+                      className="rounded border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-2 py-1 text-[11px] text-[var(--ux-ink)]"
                     >
                       <option value="">Độc lập (Inbox)</option>
                       {db.projects.map((p) => (
@@ -422,7 +422,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                         aria-label="Thời lượng dự kiến"
                         value={draftMinutes}
                         onChange={(e) => setDraftMinutes(Number(e.target.value))}
-                        className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-1 text-[11px] font-mono tabular-nums"
+                        className="rounded border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-1.5 py-1 text-[11px] font-mono tabular-nums"
                       >
                         <option value={15}>15p</option>
                         <option value={30}>30p</option>
@@ -434,7 +434,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                         aria-label="Mức trí lực"
                         value={draftLoad}
                         onChange={(e) => setDraftLoad(e.target.value as CognitiveLoad)}
-                        className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-1 text-[11px]"
+                        className="rounded border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-1.5 py-1 text-[11px]"
                       >
                         <option value="high">Cao</option>
                         <option value="medium">TB</option>
@@ -444,13 +444,13 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <div className="flex items-center gap-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[var(--ux-ink-2)]">
                       <label className="inline-flex items-center gap-1 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={draftUrgent}
                           onChange={(e) => setDraftUrgent(e.target.checked)}
-                          className="rounded border-slate-300"
+                          className="rounded border-[var(--ux-line-strong)] accent-[var(--ux-accent)]"
                         />
                         <span>Khẩn</span>
                       </label>
@@ -459,7 +459,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                           type="checkbox"
                           checked={draftImportant}
                           onChange={(e) => setDraftImportant(e.target.checked)}
-                          className="rounded border-slate-300"
+                          className="rounded border-[var(--ux-line-strong)] accent-[var(--ux-accent)]"
                         />
                         <span>Q.trọng</span>
                       </label>
@@ -471,14 +471,14 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                           setAddingColumn(null);
                           setDraftTitle('');
                         }}
-                        className="rounded-md border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="rounded-md border border-[var(--ux-line)] px-2.5 py-1 text-[11px] text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                       >
                         Hủy
                       </button>
                       <button
                         type="submit"
                         data-testid={`kanban-create-submit-${col.id}`}
-                        className="rounded-md bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700 cursor-pointer"
+                        className="rounded-md bg-[var(--ux-accent)] hover:bg-[var(--ux-accent-hover)] px-2.5 py-1 text-[11px] font-medium text-[var(--ux-accent-ink)] cursor-pointer"
                       >
                         Lưu thẻ
                       </button>
@@ -494,8 +494,8 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                     data-testid={`kanban-empty-${col.id}`}
                     className={`rounded-lg border border-dashed p-5 text-center space-y-2 ${
                       isDropZoneActive
-                        ? 'border-blue-400 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-300/80 dark:border-slate-700/80 text-slate-500 dark:text-slate-400'
+                        ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] text-[var(--ux-accent)]'
+                        : 'border-[var(--ux-line-strong)] text-[var(--ux-ink-muted)]'
                     }`}
                   >
                     <p className="text-xs">
@@ -516,7 +516,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                           setAddingColumn('todo');
                           setDraftProjectId(db.projects[0]?.id ?? '');
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-blue-400 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--ux-ink)] hover:border-[var(--ux-accent)] cursor-pointer"
                       >
                         <Plus className="h-3 w-3" aria-hidden="true" />
                         <span>Tạo công việc đầu tiên</span>
@@ -541,7 +541,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                     return (
                       <div key={task.id} className="space-y-1">
                         {showInsertBefore && (
-                          <div className="h-1 rounded-full bg-blue-500 transition-all" aria-hidden="true" />
+                          <div className="h-1 rounded-full bg-[var(--ux-accent)] transition-all" aria-hidden="true" />
                         )}
                         <article
                           data-testid={`kanban-card-${task.id}`}
@@ -581,17 +581,17 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                             setDraggingTaskId(null);
                             setDropTarget(null);
                           }}
-                          className={`group rounded-lg border bg-white dark:bg-[#111827] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
+                          className={`group rounded-lg border bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
                             isDragging
-                              ? 'opacity-50 border-blue-500 ring-2 ring-blue-500/30'
-                              : 'border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-600'
+                              ? 'opacity-50 border-[var(--ux-accent)] ring-2 ring-[var(--ux-accent)]/30'
+                              : 'border-[var(--ux-line)] hover:border-[var(--ux-accent)]/55'
                           }`}
                         >
                           {/* Top Row: Grip + Title + Priority Score */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-start gap-1.5 min-w-0">
                               <GripVertical
-                                className="h-4 w-4 text-slate-300 dark:text-slate-600 group-hover:text-slate-500 shrink-0 mt-0.5"
+                                className="h-4 w-4 text-[var(--ux-ink-muted)]/60 group-hover:text-[var(--ux-ink-muted)] shrink-0 mt-0.5"
                                 aria-hidden="true"
                               />
                               <button
@@ -607,8 +607,8 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                                 <span
                                   className={`text-xs sm:text-[13px] font-medium leading-snug block ${
                                     isDone
-                                      ? 'line-through text-slate-500 dark:text-slate-400'
-                                      : 'text-slate-900 dark:text-slate-100'
+                                      ? 'line-through text-[var(--ux-ink-muted)]'
+                                      : 'text-[var(--ux-ink)]'
                                   }`}
                                 >
                                   {task.title}
@@ -617,7 +617,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                             </div>
 
                             <span
-                              className="shrink-0 font-mono text-[11px] tabular-nums font-semibold text-blue-700 dark:text-blue-300"
+                              className="shrink-0 font-mono text-[11px] tabular-nums font-semibold text-[var(--ux-accent)]"
                               title="Điểm ưu tiên tự động"
                             >
                               {score}đ
@@ -625,7 +625,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                           </div>
 
                           {/* Clean Unboxed Metadata Line (Zero-Pill Rule) */}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-5 text-[11px] text-[var(--ux-ink-muted)]">
                             <span>{project ? project.name : 'Độc lập'}</span>
                             <span aria-hidden="true">·</span>
                             <span
@@ -633,7 +633,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                                 qMeta.tone === 'crimson'
                                   ? 'text-red-600 dark:text-red-400 font-medium'
                                   : qMeta.tone === 'cobalt'
-                                  ? 'text-blue-600 dark:text-blue-400'
+                                  ? 'text-[var(--ux-accent)]'
                                   : ''
                               }
                             >
@@ -646,7 +646,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                             {task.status === 'scheduled' && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-blue-600 dark:text-blue-400">Đã xếp lịch</span>
+                                <span className="text-[var(--ux-accent)]">Đã xếp lịch</span>
                               </>
                             )}
                             {task.subtasks.length > 0 && (
@@ -661,19 +661,19 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
 
                           {/* Expandable Subtasks Checklist */}
                           {isExpanded && (
-                            <div className="pl-5 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                            <div className="pl-5 pt-2 border-t border-[var(--ux-line)] space-y-1.5">
                               {task.subtasks.map((sub) => (
                                 <label
                                   key={sub.id}
-                                  className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer"
+                                  className="flex items-center gap-2 text-[11px] text-[var(--ux-ink-2)] cursor-pointer"
                                 >
                                   <input
                                     type="checkbox"
                                     checked={sub.done}
                                     onChange={() => handleToggleSubtask(task.id, sub.id)}
-                                    className="rounded border-slate-300 text-blue-600"
+                                    className="rounded border-[var(--ux-line-strong)] accent-[var(--ux-accent)]"
                                   />
-                                  <span className={sub.done ? 'line-through text-slate-400' : ''}>
+                                  <span className={sub.done ? 'line-through text-[var(--ux-ink-muted)]' : ''}>
                                     {sub.title}
                                   </span>
                                 </label>
@@ -695,14 +695,14 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                                     }
                                   }}
                                   placeholder="+ Thêm việc nhỏ (Enter)..."
-                                  className="flex-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-[11px]"
+                                  className="flex-1 rounded border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-2 py-1 text-[11px]"
                                 />
                               </div>
                             </div>
                           )}
 
                           {/* Action Footer: Quick Transition Arrows + Subtask Toggle + Focus + Delete */}
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--ux-line)]">
                             <div className="flex items-center gap-1">
                               {prevCol && (
                                 <button
@@ -710,7 +710,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                                   aria-label={`Chuyển "${task.title}" về ${prevCol.title}`}
                                   data-testid={`kanban-move-prev-${task.id}`}
                                   onClick={() => handleMoveTask(task.id, prevCol.id)}
-                                  className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded border border-[var(--ux-line)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] whitespace-nowrap cursor-pointer"
                                   title={`Chuyển về ${prevCol.title}`}
                                 >
                                   <ArrowLeft className="h-3 w-3" aria-hidden="true" />
@@ -723,7 +723,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                                   aria-label={`Chuyển "${task.title}" sang ${nextCol.title}`}
                                   data-testid={`kanban-move-next-${task.id}`}
                                   onClick={() => handleMoveTask(task.id, nextCol.id)}
-                                  className="inline-flex items-center gap-1 rounded border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/60 whitespace-nowrap cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded border border-[var(--ux-accent)]/35 bg-[var(--ux-accent-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ux-accent)] hover:opacity-85 whitespace-nowrap cursor-pointer"
                                   title={`Chuyển sang ${nextCol.title}`}
                                 >
                                   <span>{nextCol.title}</span>

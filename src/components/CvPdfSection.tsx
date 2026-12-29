@@ -172,10 +172,10 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
       : cvTemplate === 'retro'
       ? 'max-w-4xl mx-auto rounded-2xl border-2 border-dashed border-[#A67B5B] dark:border-[#785535] bg-[#F4ECD8] dark:bg-[#16120E] shadow-[0_24px_64px_-24px_rgba(67,40,24,0.28)] overflow-hidden'
       : cvTemplate === 'introvert'
-      ? 'max-w-3xl mx-auto rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0D1117] shadow-xs overflow-hidden'
+      ? 'max-w-3xl mx-auto rounded-2xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] overflow-hidden'
       : cvTemplate === 'youthful'
-      ? 'max-w-4xl mx-auto rounded-3xl border-2 border-[#0F172A] dark:border-[#2DD4BF]/50 bg-white dark:bg-[#0B1220] shadow-[8px_8px_0px_#2563EB] dark:shadow-[8px_8px_0px_#0D9488] overflow-hidden'
-      : 'max-w-4xl mx-auto rounded-3xl border border-[#DCE6F2] dark:border-[#182740] bg-white dark:bg-[#0B1220] shadow-[0_24px_64px_-24px_rgba(10,25,47,0.18)] dark:shadow-[0_28px_64px_-20px_rgba(0,0,0,0.75)] overflow-hidden';
+      ? 'max-w-4xl mx-auto rounded-3xl border-2 border-[#0F172A] dark:border-[#2DD4BF]/50 bg-[var(--ux-surface)] shadow-[8px_8px_0px_#2563EB] dark:shadow-[8px_8px_0px_#0D9488] overflow-hidden'
+      : 'max-w-4xl mx-auto rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_26px_64px_-24px_var(--ux-shadow-strong)] overflow-hidden';
 
   const headingAccentClass =
     cvTemplate === 'classical'
@@ -185,13 +185,13 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
       : cvTemplate === 'youthful'
       ? 'text-[#0D9488] dark:text-[#2DD4BF] border-[#CCFBF1] dark:border-[#134E4A]'
       : cvTemplate === 'introvert'
-      ? 'text-[#475569] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#1E293B]'
-      : 'text-[#0369A1] dark:text-[#38BDF8] border-[#E9F0F8] dark:border-[#152339]';
+      ? 'text-[var(--ux-ink-2)] border-[var(--ux-line)]'
+      : 'text-[var(--ux-accent)] border-[var(--ux-line)]';
 
   return (
     <section id="cv-section" className="pt-8 sm:pt-12 pb-6 space-y-10">
       {/* Top utility bar & Action toolbar (hidden when printing) */}
-      <div className="no-print space-y-6 border-b border-[#DCE6F2] dark:border-[#182740] pb-8">
+      <div className="no-print space-y-6 border-b border-[var(--ux-line)] pb-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <a
             href="/"
@@ -199,7 +199,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               e.preventDefault();
               onNavigate('profile', 'overview');
             }}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0369A1] dark:hover:text-[#38BDF8] transition-colors"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Quay Lại Hồ Sơ Kỹ Sư</span>
@@ -210,12 +210,12 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
             type="button"
             onClick={onToggleTheme}
             aria-label="Chuyển đổi giao diện Sáng / Tối"
-            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#DCE6F2] dark:border-[#1E3250] bg-white/90 dark:bg-[#0B1220]/90 text-xs font-medium text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] dark:hover:border-[#38BDF8] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-xs font-medium text-[var(--ux-ink)] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
-              <Moon className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             ) : (
-              <Sun className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+              <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             )}
             <span id="theme-text">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
           </button>
@@ -223,14 +223,14 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
+            <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] font-semibold text-[var(--ux-accent)]">
               <FileText className="w-4 h-4" aria-hidden="true" />
               <span>Bản CV Chuẩn A4 · Đồng Bộ Từ Dữ Liệu Website</span>
             </p>
-            <h1 className="font-display font-semibold text-4xl sm:text-5xl tracking-[-0.02em] text-[#070B14] dark:text-[#F1F5F9] leading-[1.1] text-balance">
+            <h1 className="font-display font-semibold text-4xl sm:text-5xl tracking-[-0.025em] text-[var(--ux-ink)] leading-[1.08] text-balance">
               CV Kỹ Sư Senior .NET &amp; Kiến Trúc Hệ Thống
             </h1>
-            <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed text-pretty">
+            <p className="text-sm sm:text-base text-[var(--ux-ink-2)] leading-relaxed text-pretty">
               Chọn 1 trong 6 phong cách CV đặc sắc bên dưới — từ Hiện Đại, Cổ Trang, Hướng Nội,
               Hướng Ngoại đến Trẻ Trung hay Hoài Cổ — rồi tải file PDF chuẩn A4 đồng bộ.
             </p>
@@ -242,7 +242,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               type="button"
               onClick={handleDownloadPdf}
               disabled={isExporting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] disabled:opacity-60 text-white font-semibold text-sm shadow-[0_10px_24px_-8px_rgba(10,25,47,0.4)] dark:shadow-[0_10px_24px_-8px_rgba(2,132,199,0.5)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] disabled:opacity-60 text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isExporting ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -256,9 +256,9 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               id="print-cv-btn"
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#CBD8E6] dark:border-[#1E3250] bg-white/90 dark:bg-[#0B1220]/90 hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-[#070B14] dark:text-[#F1F5F9] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-[var(--ux-ink)] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+              <Printer className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
               <span>In / Lưu PDF</span>
             </button>
 
@@ -266,12 +266,12 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               id="copy-cv-text-btn"
               type="button"
               onClick={handleCopyPlainText}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#CBD8E6] dark:border-[#1E3250] bg-white/90 dark:bg-[#0B1220]/90 hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-[#070B14] dark:text-[#F1F5F9] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-[var(--ux-ink)] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copied ? (
-                <Check className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+                <Check className="w-4 h-4 text-[var(--ux-mint)]" aria-hidden="true" />
               ) : (
-                <Copy className="w-4 h-4 text-[#475569] dark:text-[#94A3B8]" aria-hidden="true" />
+                <Copy className="w-4 h-4 text-[var(--ux-ink-2)]" aria-hidden="true" />
               )}
               <span>{copied ? 'Đã Sao Chép CV' : 'Sao Chép Nội Dung'}</span>
             </button>
@@ -291,10 +291,10 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
           <div
             role="status"
             aria-live="polite"
-            className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium ${
+            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium shadow-[0_0_0_1px_var(--ux-line)] ${
               exportStatus.type === 'success'
-                ? 'bg-[#E6EEF7]/85 dark:bg-[#0E1B31] border-[#0284C7]/40 text-[#0A192F] dark:text-[#38BDF8]'
-                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-ink)]'
+                : 'bg-rose-500/10 text-[var(--ux-danger)]'
             }`}
           >
             {exportStatus.message}
@@ -312,12 +312,12 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
         {/* 1. HIỆN ĐẠI — 2 Cột Navy Studio */}
         {cvTemplate === 'modern' ? (
           <>
-            <div className="h-2 bg-gradient-to-r from-[#05080F] via-[#0A192F] to-[#0284C7]" />
+            <div className="h-1.5" style={{ background: 'var(--ux-grad)' }} />
             <div className="grid grid-cols-1 md:grid-cols-12">
-              <aside className="md:col-span-4 bg-[#0A192F] text-white p-6 sm:p-8 space-y-7 flex flex-col justify-between">
+              <aside className="md:col-span-4 bg-[#0D0E16] text-[#F4F0E8] p-6 sm:p-8 space-y-7 flex flex-col justify-between">
                 <div className="space-y-6">
                   <div className="flex flex-col items-center sm:items-start gap-4">
-                    <div className="w-28 h-36 rounded-2xl overflow-hidden border border-white/20 bg-[#05080F] shadow-md">
+                    <div className="w-28 h-36 rounded-2xl overflow-hidden border border-white/15 bg-[#07080D] shadow-md">
                       <img
                         src={CV_ID_PORTRAIT_SRC}
                         alt={`Ảnh thẻ chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -330,45 +330,45 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 border-t border-white/15 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8] font-semibold">
+                  <div className="space-y-2.5 border-t border-white/10 pt-5">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
                       Liên Hệ
                     </h3>
-                    <div className="space-y-2 text-xs text-slate-200">
+                    <div className="space-y-2 text-xs text-[#F4F0E8]/85">
                       <a
                         href={PORTFOLIO_PROFILE.phoneHref}
-                        className="flex items-center gap-2 hover:text-[#38BDF8] transition-colors"
+                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors"
                       >
-                        <Phone className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                        <Phone className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
                         <span className="font-mono tabular-nums">
                           {PORTFOLIO_PROFILE.phoneFormatted}
                         </span>
                       </a>
                       <a
                         href={PORTFOLIO_PROFILE.emailHref}
-                        className="flex items-center gap-2 hover:text-[#38BDF8] transition-colors break-all"
+                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors break-all"
                       >
-                        <Mail className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                        <Mail className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
                         <span>{PORTFOLIO_PROFILE.email}</span>
                       </a>
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
                         <span>{PORTFOLIO_PROFILE.location}</span>
                       </div>
                       <a
                         href={PORTFOLIO_PROFILE.githubUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 hover:text-[#38BDF8] transition-colors break-all"
+                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors break-all"
                       >
-                        <Github className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                        <Github className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
                         <span>github.com/thuanlevan72</span>
                       </a>
                     </div>
                   </div>
 
-                  <div className="space-y-3 border-t border-white/15 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8] font-semibold">
+                  <div className="space-y-3 border-t border-white/10 pt-5">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
                       Chỉ Số Nổi Bật
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
@@ -377,21 +377,21 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                           <p className="font-mono font-semibold text-base text-white tabular-nums">
                             {metric.value}
                           </p>
-                          <p className="text-[11px] text-slate-300 leading-snug">{metric.label}</p>
+                          <p className="text-[11px] text-[#F4F0E8]/65 leading-snug">{metric.label}</p>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="space-y-3.5 border-t border-white/15 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8] font-semibold">
+                  <div className="space-y-3.5 border-t border-white/10 pt-5">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
                       Kỹ Năng Cốt Lõi
                     </h3>
                     <div className="space-y-3">
                       {SKILL_GROUPS.map((group) => (
                         <div key={group.id} className="space-y-1">
                           <h4 className="text-xs font-semibold text-white">{group.title}</h4>
-                          <p className="text-[11px] font-mono text-slate-300 leading-relaxed">
+                          <p className="text-[11px] font-mono text-[#F4F0E8]/70 leading-relaxed">
                             {group.items.join(' · ')}
                           </p>
                         </div>
@@ -400,7 +400,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                   </div>
                 </div>
 
-                <div className="pt-5 border-t border-white/15 text-[11px] text-slate-300">
+                <div className="pt-5 border-t border-white/10 text-[11px] text-[#F4F0E8]/70">
                   <div className="inline-flex items-center gap-2">
                     <BrandLogo size={18} className="rounded" />
                     <span className="font-mono">thuanlevan.vercel.app</span>
@@ -409,57 +409,57 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               </aside>
 
               <div className="md:col-span-8 p-6 sm:p-9 space-y-7">
-                <header className="space-y-1.5 border-b border-[#DCE6F2] dark:border-[#182740] pb-5">
-                  <div className="inline-flex items-center gap-2 text-xs font-mono text-[#0369A1] dark:text-[#38BDF8]">
+                <header className="space-y-1.5 border-b border-[var(--ux-line)] pb-5">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--ux-accent)]">
                     <span>HỒ SƠ ỨNG VIÊN · {PORTFOLIO_PROFILE.birthInfo.toUpperCase()}</span>
                   </div>
-                  <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[#070B14] dark:text-[#F1F5F9] leading-tight">
+                  <h2 className="font-display font-semibold text-3xl sm:text-4xl text-[var(--ux-ink)] leading-tight">
                     {PORTFOLIO_PROFILE.fullLegalName}
                   </h2>
-                  <p className="text-sm sm:text-base font-semibold text-[#1D4ED8] dark:text-[#38BDF8]">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--ux-accent)]">
                     {PORTFOLIO_PROFILE.role}
                   </p>
                 </header>
 
                 <section className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[#0369A1] dark:text-[#38BDF8] border-b border-[#E9F0F8] dark:border-[#152339] pb-1.5">
+                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ux-accent)] border-b border-[var(--ux-line)] pb-1.5">
                     Tóm Tắt Chuyên Môn
                   </h3>
-                  <p className="text-sm text-[#070B14] dark:text-[#CBD5E1] leading-relaxed text-pretty">
+                  <p className="text-sm text-[var(--ux-ink-2)] leading-relaxed text-pretty">
                     {CV_SUMMARY_PARAGRAPH}
                   </p>
                 </section>
 
                 <section className="space-y-3">
-                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[#0369A1] dark:text-[#38BDF8] border-b border-[#E9F0F8] dark:border-[#152339] pb-1.5">
+                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ux-accent)] border-b border-[var(--ux-line)] pb-1.5">
                     Kinh Nghiệm &amp; Hệ Thống Production
                   </h3>
 
-                  <div className="divide-y divide-[#E9F0F8] dark:divide-[#152339]">
+                  <div className="divide-y divide-[var(--ux-line)]">
                     {PORTFOLIO_PROJECTS.map((project) => (
                       <div key={project.id} className="py-3.5 first:pt-1 space-y-2 cv-avoid-break">
                         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-                          <h4 className="font-display font-semibold text-xl text-[#070B14] dark:text-[#F1F5F9]">
+                          <h4 className="font-display font-semibold text-xl text-[var(--ux-ink)]">
                             {project.title}
                           </h4>
-                          <span className="text-xs font-mono text-[#0369A1] dark:text-[#38BDF8] shrink-0">
+                          <span className="text-xs font-mono text-[var(--ux-accent)] shrink-0">
                             {project.orgBadge} · {project.meta}
                           </span>
                         </div>
-                        <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] font-medium">
+                        <p className="text-xs sm:text-sm text-[var(--ux-ink)] font-medium">
                           {project.summary}
                         </p>
-                        <ul className="space-y-1 pl-4 list-disc text-xs text-[#475569] dark:text-[#94A3B8]">
+                        <ul className="space-y-1 pl-4 list-disc text-xs text-[var(--ux-ink-2)]">
                           {project.highlights.map((item) => (
                             <li key={item.title} className="leading-relaxed">
-                              <strong className="text-[#070B14] dark:text-[#F1F5F9] font-semibold">
+                              <strong className="text-[var(--ux-ink)] font-semibold">
                                 {item.title}
                               </strong>{' '}
                               {item.description}
                             </li>
                           ))}
                         </ul>
-                        <p className="text-[11px] font-mono text-[#0A192F] dark:text-[#93C5FD]">
+                        <p className="text-[11px] font-mono text-[var(--ux-accent)]">
                           Công nghệ: {project.tags.join(' · ')}
                         </p>
                       </div>
@@ -468,21 +468,21 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                 </section>
 
                 <section className="space-y-3 cv-avoid-break">
-                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[#0369A1] dark:text-[#38BDF8] border-b border-[#E9F0F8] dark:border-[#152339] pb-1.5">
+                  <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ux-accent)] border-b border-[var(--ux-line)] pb-1.5">
                     Kinh Nghiệm Sử Dụng AI Agent
                   </h3>
                   <div className="space-y-2.5">
                     {AI_AGENT_EXPERIENCE.map((agent) => (
                       <div key={agent.id} className="space-y-0.5">
                         <div className="flex flex-wrap items-baseline gap-2">
-                          <h4 className="font-semibold text-sm text-[#070B14] dark:text-[#F1F5F9]">
+                          <h4 className="font-semibold text-sm text-[var(--ux-ink)]">
                             {agent.name}
                           </h4>
-                          <span className="text-xs font-mono text-[#0369A1] dark:text-[#38BDF8]">
+                          <span className="text-xs font-mono text-[var(--ux-accent)]">
                             {agent.roleSummary}
                           </span>
                         </div>
-                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+                        <p className="text-xs text-[var(--ux-ink-2)] leading-relaxed">
                           {agent.simpleUsage}
                         </p>
                       </div>
@@ -490,9 +490,9 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                   </div>
                 </section>
 
-                <div className="pt-4 border-t border-[#DCE6F2] dark:border-[#182740] flex flex-wrap items-center justify-between gap-3 text-xs text-[#475569] dark:text-[#94A3B8]">
+                <div className="pt-4 border-t border-[var(--ux-line)] flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ux-ink-2)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+                    <Globe className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
                     <span>Cập nhật 2026</span>
                   </span>
                   <a
@@ -501,7 +501,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                       e.preventDefault();
                       onNavigate('gallery');
                     }}
-                    className="no-print inline-flex items-center gap-1.5 font-medium text-[#0369A1] dark:text-[#38BDF8] hover:underline underline-offset-4"
+                    className="no-print inline-flex items-center gap-1.5 font-medium text-[var(--ux-accent)] hover:underline underline-offset-4"
                   >
                     <Images className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Xem Triển Lãm Ảnh ({GALLERY_ARTWORKS.length} tác phẩm)</span>

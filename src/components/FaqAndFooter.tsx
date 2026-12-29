@@ -1,94 +1,117 @@
-import { ChevronDown, Mail, Moon, Phone, RefreshCw, Sun } from 'lucide-react';
-import { useState } from 'react';
+// Lucian UX/UI Prompt #424 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#424
+// Lucian UX/UI Prompt #425 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#425
+// Lucian UX/UI Prompt #418 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#418
+// Lucian UX/UI Prompt #450 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#450
+import { ArrowUp, Mail, Moon, Phone, RefreshCw, Sun } from 'lucide-react';
+import { type MouseEvent, useState } from 'react';
 import { FAQ_ITEMS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
 import { AppRoute, ThemeMode } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
 export function FaqAndCta() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [spotlightPos, setSpotlightPos] = useState<{ x: string; y: string }>({
+    x: '70%',
+    y: '25%',
+  });
+
+  const handleCtaPointerMove = (e: MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100);
+    const y = Math.round(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100);
+    setSpotlightPos({ x: `${x}%`, y: `${y}%` });
+  };
 
   return (
     <>
-      {/* FAQ Section matching Schema.org FAQPage JSON-LD */}
+      {/* Lucian #424 Single-Surface FAQ Accordion matching Schema.org FAQPage JSON-LD */}
       <section id="faq" className="cv-auto-section scroll-mt-24 space-y-8 pt-6">
-        <div className="border-b border-[#DCE6F2] dark:border-[#182740] pb-6 space-y-2 max-w-2xl">
-          <p className="text-xs font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
+        <div className="border-b border-[var(--ux-line)] pb-6 space-y-2 max-w-2xl">
+          <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">
             Câu Hỏi Thường Gặp
           </p>
-          <h2 className="font-display font-semibold text-3xl sm:text-4xl tracking-[-0.015em] text-[#070B14] dark:text-[#F1F5F9]">
+          <h2 className="font-display font-semibold text-3xl sm:text-4xl tracking-[-0.02em] text-[var(--ux-ink)]">
             Thông Tin Hợp Tác &amp; Quy Trình Làm Việc
           </h2>
         </div>
 
-        <div className="space-y-3">
+        <div className="rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-28px_var(--ux-shadow-strong)] divide-y divide-[var(--ux-line)] overflow-hidden">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openFaqIndex === idx;
             return (
               <div
                 key={item.question}
-                className={`rounded-2xl border transition-colors duration-200 ${
-                  isOpen
-                    ? 'bg-white/95 dark:bg-[#0B1220]/95 border-[#CBD8E6] dark:border-[#1F3557] shadow-[0_10px_28px_-18px_rgba(10,25,47,0.12)]'
-                    : 'bg-white/60 dark:bg-[#080E1A]/75 border-[#DCE6F2] dark:border-[#16243B] hover:border-[#0284C7]/45 dark:hover:border-[#38BDF8]/45'
-                }`}
+                data-open={isOpen ? 'true' : 'false'}
+                className="ux-faq-item transition-colors duration-200 hover:bg-[var(--ux-surface-2)]/55"
               >
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                  className="ux-faq-btn w-full px-6 sm:px-8 py-5 sm:py-6 flex items-center justify-between gap-4 text-left cursor-pointer group"
                 >
-                  <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#070B14] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#38BDF8] transition-colors">
+                  <h3 className="font-display text-lg sm:text-2xl font-semibold tracking-[-0.01em] text-[var(--ux-ink)] group-hover:text-[var(--ux-accent)] transition-colors">
                     {item.question}
                   </h3>
-                  <ChevronDown
-                    className={`w-5 h-5 shrink-0 text-[#475569] dark:text-[#94A3B8] transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-[#0284C7] dark:text-[#38BDF8]' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
+                  <span className="ux-faq-pm" aria-hidden="true" />
                 </button>
-                {isOpen && (
-                  <div className="px-6 pb-5 pt-0">
-                    <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-3xl border-t border-[#E9F0F8] dark:border-[#152339] pt-4">
-                      {item.answer}
-                    </p>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-6 sm:px-8 pb-6 pt-0">
+                      <p className="text-sm sm:text-base text-[var(--ux-ink-2)] leading-relaxed max-w-3xl border-t border-[var(--ux-line)] pt-4">
+                        {item.answer}
+                      </p>
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* Editorial Contact Call-To-Action */}
+      {/* Lucian #425 Aurora Gradient Spotlight CTA */}
       <section
         id="contact"
-        className="scroll-mt-24 relative overflow-hidden p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-[#05080F] via-[#0A192F] to-[#0F294D] text-[#F1F5F9] border border-[#1B3358] shadow-[0_28px_60px_-24px_rgba(5,8,15,0.55)]"
+        onMouseMove={handleCtaPointerMove}
+        style={{
+          backgroundImage: `radial-gradient(520px circle at ${spotlightPos.x} ${spotlightPos.y}, rgba(123, 97, 255, 0.24), transparent 62%)`,
+        }}
+        className="scroll-mt-24 relative overflow-hidden p-8 sm:p-12 rounded-3xl bg-[#0D0E16] text-[#F4F0E8] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_32px_68px_-24px_rgba(12,10,32,0.68)]"
       >
         <div
           aria-hidden="true"
-          className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#0284C7]/15 blur-3xl pointer-events-none"
+          className="ux-aurora-orb absolute -top-24 -right-20 w-80 h-80 rounded-full bg-[#6A57F2]/25 blur-3xl pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="ux-aurora-orb absolute -bottom-28 -left-16 w-72 h-72 rounded-full bg-[#2F8FE0]/20 blur-3xl pointer-events-none"
+          style={{ animationDelay: '-5s' }}
         />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-4">
-            <p className="text-xs font-medium text-[#38BDF8] tracking-wide">
+            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#B7A4FF] font-semibold">
               Sẵn Sàng Cho Dự Án Mới · Hà Nội &amp; Remote
             </p>
-            <h2 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] text-white leading-[1.15] text-balance">
+            <h2 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] text-[#F4F0E8] leading-[1.12] tracking-[-0.02em] text-balance">
               Kết Nối Cho Dự Án Phần Mềm .NET Hoặc Sáng Tạo Thị Giác AI
             </h2>
-            <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-base text-[#F4F0E8]/75 max-w-2xl leading-relaxed">
               Dù bạn đang tìm kiếm kỹ sư backend xây dựng hệ thống chịu tải cao hay giải pháp tạo
               nội dung hình ảnh – video AI mang đậm bản sắc thẩm mỹ Á Đông, hãy liên hệ trực tiếp
               với tôi.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <a
                 href={PORTFOLIO_PROFILE.phoneHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold text-sm shadow-[0_10px_24px_-8px_rgba(2,132,199,0.55)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(106,87,242,0.6)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <Phone className="w-4 h-4" aria-hidden="true" />
                 <span>Gọi Điện: {PORTFOLIO_PROFILE.phoneFormatted}</span>
@@ -96,9 +119,9 @@ export function FaqAndCta() {
 
               <a
                 href={PORTFOLIO_PROFILE.emailHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#14294A]/70 hover:bg-[#1B3660] border border-[#38BDF8]/30 text-white font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[#F4F0E8] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
-                <Mail className="w-4 h-4" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#7DB4FF]" aria-hidden="true" />
                 <span>{PORTFOLIO_PROFILE.email}</span>
               </a>
 
@@ -106,7 +129,7 @@ export function FaqAndCta() {
                 href={PORTFOLIO_PROFILE.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/20 hover:border-[#38BDF8] text-slate-200 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-[#B7A4FF]/60 text-[#F4F0E8]/85 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <span>Facebook</span>
               </a>
@@ -114,7 +137,7 @@ export function FaqAndCta() {
           </div>
 
           <div className="lg:col-span-4 flex lg:justify-end">
-            <div className="w-40 h-52 sm:w-48 sm:h-60 rounded-2xl overflow-hidden border border-[#38BDF8]/25 bg-[#05080F] shadow-xl shrink-0">
+            <div className="w-40 h-52 sm:w-48 sm:h-60 rounded-2xl overflow-hidden shadow-[0_0_0_1px_rgba(255,255,255,0.18),0_24px_48px_-16px_rgba(0,0,0,0.65)] bg-[#07080D] shrink-0">
               <img
                 src={PORTFOLIO_PROFILE.realPortraitSrc}
                 alt={`Chân dung đời thực kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -148,90 +171,120 @@ export function GlobalFooter({
   hasWebUpdate = false,
   onOpenWebUpdate,
 }: GlobalFooterProps) {
+  const handleScrollTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <footer className="border-t border-[#DCE6F2] dark:border-[#182740] py-8 mt-10 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#475569] dark:text-[#94A3B8]">
+    <footer className="border-t border-[var(--ux-line)] bg-[var(--ux-surface)]/45 py-8 mt-10 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[var(--ux-ink-2)]">
         <div className="inline-flex items-center gap-2.5 text-center sm:text-left">
           <BrandLogo size={22} className="rounded-md shadow-xs" />
           <span>
             © 2026{' '}
-            <strong className="text-[#070B14] dark:text-[#F1F5F9] font-semibold">
+            <strong className="text-[var(--ux-ink)] font-semibold">
               {PORTFOLIO_PROFILE.fullLegalName}
             </strong>{' '}
             ({PORTFOLIO_PROFILE.birthInfo}) · {PORTFOLIO_PROFILE.location}
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-4">
+
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <a
             href="/cv"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('cv');
             }}
-            className="hover:text-[#0369A1] dark:hover:text-[#38BDF8] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
           >
             CV PDF
           </a>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <a
             href="/trien-lam"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('gallery');
             }}
-            className="hover:text-[#0369A1] dark:hover:text-[#38BDF8] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
           >
             Triển Lãm Ảnh
           </a>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <a
             href="/studio"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('studio');
             }}
-            className="hover:text-[#0369A1] dark:hover:text-[#38BDF8] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
           >
             Sáng Tác Nhạc
           </a>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
+          <a
+            href="/chronos"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('chronos');
+            }}
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
+          >
+            ChronosFlow
+          </a>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <a
             href="/game"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('game');
             }}
-            className="hover:text-[#0369A1] dark:hover:text-[#38BDF8] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
           >
             Game
           </a>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <a
             href={PORTFOLIO_PROFILE.githubUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[#070B14] dark:hover:text-[#F1F5F9] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-ink)] hover:underline underline-offset-4 transition-colors"
           >
-            GitHub Repositories
+            GitHub
           </a>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <a
             href="/sitemap.xml"
-            className="hover:text-[#070B14] dark:hover:text-[#F1F5F9] hover:underline underline-offset-4 transition-colors"
+            className="hover:text-[var(--ux-ink)] hover:underline underline-offset-4 transition-colors"
           >
             Sitemap XML
           </a>
           {onOpenWebUpdate && (
             <>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+                ·
+              </span>
               <button
                 id="footer-web-update-btn"
                 type="button"
                 onClick={onOpenWebUpdate}
                 className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   hasWebUpdate
-                    ? 'text-[#0284C7] dark:text-[#38BDF8] font-semibold'
-                    : 'hover:text-[#070B14] dark:hover:text-[#F1F5F9]'
+                    ? 'text-[var(--ux-accent)] font-semibold'
+                    : 'hover:text-[var(--ux-ink)]'
                 }`}
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -239,19 +292,36 @@ export function GlobalFooter({
               </button>
             </>
           )}
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
           <button
             id="footer-theme-toggle"
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex items-center gap-1.5 hover:text-[#070B14] dark:hover:text-[#F1F5F9] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 hover:text-[var(--ux-ink)] transition-colors cursor-pointer"
           >
             {theme === 'dark' ? (
-              <Moon className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             ) : (
-              <Sun className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+              <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             )}
             <span>{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
+          </button>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={handleScrollTop}
+            aria-label="Cuộn về đầu trang"
+            className="inline-flex items-center gap-1 text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] transition-colors cursor-pointer group"
+          >
+            <ArrowUp
+              className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-y-0.5"
+              aria-hidden="true"
+            />
+            <span>Đầu trang</span>
           </button>
         </div>
       </div>

@@ -173,7 +173,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Left: Timer, Task Binding, Soundscapes */}
         <div className="xl:col-span-7 space-y-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-5">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-5">
             {/* Cycle Preset Switcher */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(['pomodoro', 'deep50', 'ultradian90'] as FocusPresetId[]).map((pid) => {
@@ -186,7 +186,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
                     onClick={() => onChangePreset(pid)}
                     className={`rounded-lg border p-2.5 text-left transition-colors ${
                       active
-                        ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/15'
+                        ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
                         : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900'
                     }`}
                   >
@@ -242,15 +242,15 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
                     className={`transition-all duration-500 ${
-                      timerRunning ? 'text-emerald-500' : 'text-blue-600 dark:text-blue-400'
+                      timerRunning ? 'text-emerald-500' : 'text-[var(--ux-accent)]'
                     }`}
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <div className="font-mono text-4xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
+                  <div className="font-mono text-4xl font-semibold tabular-nums tracking-tight text-[var(--ux-ink)]">
                     {mm}:{ss}
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-[11px] text-[var(--ux-ink-2)]">
                     {timerRunning ? 'Focus Shield đang kích hoạt' : presetMeta.label}
                   </div>
                 </div>
@@ -260,8 +260,8 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
                 <button
                   type="button"
                   onClick={onToggleRunning}
-                  className={`inline-flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold text-white transition-colors ${
-                    timerRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'
+                  className={`inline-flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold text-white transition-all cursor-pointer ${
+                    timerRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[var(--ux-accent)] hover:opacity-90'
                   }`}
                 >
                   {timerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -299,7 +299,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
           </div>
 
           {/* Built-in Web Audio Focus Soundscapes */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {soundMode === 'none' ? (
@@ -336,7 +336,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
                     onClick={() => handleSelectSound(s.id)}
                     className={`rounded-lg border p-2 text-left transition-colors ${
                       active
-                        ? 'border-blue-500 bg-blue-50/80 dark:bg-blue-500/15'
+                        ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
                         : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900'
                     }`}
                   >
@@ -352,7 +352,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
         {/* Right: Focus Shield + Constructive Focus RPG Studio */}
         <div className="xl:col-span-5 space-y-4">
           {/* Constructive Focus RPG Workspace */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -507,7 +507,7 @@ export const DeepWorkStudioView: React.FC<DeepWorkStudioViewProps> = ({
           </div>
 
           {/* Focus Shield & Auto DND */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Shield className={`h-4 w-4 ${db.focusShield.enabled ? 'text-emerald-600' : 'text-slate-400'}`} />

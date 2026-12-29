@@ -9,29 +9,90 @@
   --font-sans: "Plus Jakarta Sans", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Noto Sans", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-paper: #F5F8FC;
+  --color-paper: #F4F2EE;
   --color-paper-card: #FFFFFF;
-  --color-paper-muted: #E9F0F8;
-  --color-paper-border: #DCE6F2;
-  --color-ink: #070B14;
-  --color-ink-muted: #475569;
+  --color-paper-muted: #F5F3EF;
+  --color-paper-border: #E5E1D9;
+  --color-ink: #16151B;
+  --color-ink-muted: #57535F;
 
-  --color-lacquer: #05080F;
-  --color-lacquer-card: #0B1220;
-  --color-lacquer-border: #182740;
-  --color-ivory: #F1F5F9;
-  --color-ivory-muted: #94A3B8;
+  --color-lacquer: #07080D;
+  --color-lacquer-card: #13141C;
+  --color-lacquer-border: #252632;
+  --color-ivory: #F4F0E8;
+  --color-ivory-muted: #B0AAB8;
 
-  --color-navy-deep: #0A192F;
-  --color-cobalt: #1D4ED8;
-  --color-ocean: #0284C7;
-  --color-ocean-bright: #38BDF8;
+  --color-navy-deep: #16151B;
+  --color-cobalt: #6A57F2;
+  --color-ocean: #2F8FE0;
+  --color-ocean-bright: #7DB4FF;
+}
+
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+:root {
+  color-scheme: light;
+  --ux-page: #F4F2EE;
+  --ux-surface: #FFFFFF;
+  --ux-surface-2: #F5F3EF;
+  --ux-surface-3: #EAE7E1;
+  --ux-ink: #16151B;
+  --ux-ink-2: #57535F;
+  --ux-ink-3: #8E8A97;
+  --ux-ink-muted: #57535F;
+  --ux-line: rgba(22, 21, 27, 0.09);
+  --ux-line-2: rgba(22, 21, 27, 0.17);
+  --ux-line-strong: rgba(22, 21, 27, 0.17);
+  --ux-accent: #6A57F2;
+  --ux-accent-hover: #5846DE;
+  --ux-accent-2: #2F8FE0;
+  --ux-accent-soft: rgba(106, 87, 242, 0.11);
+  --ux-accent-ink: #FFFFFF;
+  --ux-mint: #119C72;
+  --ux-warn: #D6731E;
+  --ux-danger: #D93A55;
+  --ux-glass: rgba(255, 255, 255, 0.68);
+  --ux-glass-line: rgba(255, 255, 255, 0.88);
+  --ux-shadow: rgba(40, 30, 80, 0.08);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.22);
+  --ux-grad: linear-gradient(120deg, #7B61FF, #3D8BFF 55%, #1FB89A);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --ux-page: #07080D;
+  --ux-surface: #13141C;
+  --ux-surface-2: #1A1B25;
+  --ux-surface-3: #252632;
+  --ux-ink: #F4F0E8;
+  --ux-ink-2: rgba(244, 240, 232, 0.72);
+  --ux-ink-3: rgba(244, 240, 232, 0.45);
+  --ux-ink-muted: rgba(244, 240, 232, 0.65);
+  --ux-line: rgba(255, 255, 255, 0.09);
+  --ux-line-2: rgba(255, 255, 255, 0.17);
+  --ux-line-strong: rgba(255, 255, 255, 0.17);
+  --ux-accent: #B7A4FF;
+  --ux-accent-hover: #C8B9FF;
+  --ux-accent-2: #7DB4FF;
+  --ux-accent-soft: rgba(183, 164, 255, 0.16);
+  --ux-accent-ink: #0B0C12;
+  --ux-mint: #7EE8C0;
+  --ux-warn: #FFB26B;
+  --ux-danger: #FF7D8C;
+  --ux-glass: rgba(19, 20, 28, 0.68);
+  --ux-glass-line: rgba(255, 255, 255, 0.16);
+  --ux-shadow: rgba(0, 0, 0, 0.42);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #B7A4FF, #7DB4FF 55%, #A5F2D3);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: var(--ux-page);
+    color: var(--ux-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -44,57 +105,160 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--ux-accent);
+    outline-offset: 2px;
+  }
 }
 
-/* Soft, refined atmospheric backdrop instead of harsh wireframe grid */
+/* Warm gallery-paper / deep-lacquer canvas inspired by Lucian UX/UI Prompt */
 .editorial-grid-bg {
-  background-color: #F5F8FC;
+  background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 80% 50% at 15% -5%, rgba(2, 132, 199, 0.08), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 88% 8%, rgba(29, 78, 216, 0.06), transparent 55%),
-    linear-gradient(to right, rgba(10, 25, 47, 0.018) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 25, 47, 0.018) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+    radial-gradient(ellipse 72% 44% at 14% -6%, rgba(106, 87, 242, 0.065), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 86% 4%, rgba(47, 143, 224, 0.055), transparent 58%);
+  background-attachment: scroll;
 }
 
 .dark .editorial-grid-bg {
-  background-color: #05080F;
+  background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 75% 48% at 18% -5%, rgba(56, 189, 248, 0.09), transparent 62%),
-    radial-gradient(ellipse 60% 42% at 85% 6%, rgba(37, 99, 235, 0.08), transparent 58%),
-    linear-gradient(to right, rgba(56, 189, 248, 0.02) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.02) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+    radial-gradient(ellipse 72% 44% at 16% -6%, rgba(183, 164, 255, 0.09), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 84% 4%, rgba(125, 180, 255, 0.07), transparent 58%);
 }
 
-/* Soft, single-elevation sculpted card feel */
-.soft-card {
+/* Lucian single-elevation layered shadow + 1px hairline ring */
+.soft-card,
+.ux-surface-card {
+  background-color: var(--ux-surface);
   box-shadow:
-    0 1px 2px rgba(10, 25, 47, 0.03),
-    0 10px 28px -18px rgba(10, 25, 47, 0.14);
+    0 0 0 1px var(--ux-line),
+    0 1px 2px var(--ux-shadow),
+    0 20px 40px -26px var(--ux-shadow-strong);
   transition:
-    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 320ms var(--ux-ease),
+    box-shadow 320ms var(--ux-ease),
+    border-color 240ms var(--ux-ease);
 }
 
-.soft-card:hover {
+.soft-card:hover,
+.ux-surface-card:hover {
   transform: translateY(-2px);
   box-shadow:
-    0 2px 4px rgba(10, 25, 47, 0.04),
-    0 18px 36px -18px rgba(2, 132, 199, 0.2);
+    0 0 0 1px var(--ux-line-2),
+    0 4px 10px var(--ux-shadow),
+    0 26px 48px -24px var(--ux-shadow-strong);
 }
 
-.dark .soft-card {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    0 14px 32px -20px rgba(0, 0, 0, 0.7);
+/* Lucian #373 Sliding Underline Link */
+.ux-nav-underline {
+  position: relative;
 }
 
-.dark .soft-card:hover {
-  box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.35),
-    0 20px 42px -20px rgba(56, 189, 248, 0.16);
+.ux-nav-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ux-grad);
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform 320ms cubic-bezier(0.6, 0, 0.2, 1);
+  pointer-events: none;
+}
+
+.ux-nav-underline:hover::after,
+.ux-nav-underline:focus-visible::after,
+.ux-nav-underline[aria-current="page"]::after {
+  transform: scaleX(1);
+  transform-origin: 0 50%;
+}
+
+/* Lucian #424 Spring Plus-Minus Indicator */
+.ux-faq-pm {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--ux-surface-2);
+  transition: background-color 280ms var(--ux-ease), transform 460ms var(--ux-spring);
+}
+
+.ux-faq-btn:hover .ux-faq-pm {
+  transform: scale(1.08);
+}
+
+.ux-faq-pm::before,
+.ux-faq-pm::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 1.75px;
+  margin: -0.875px 0 0 -5.5px;
+  border-radius: 2px;
+  background: var(--ux-ink);
+  transition: transform 520ms cubic-bezier(0.3, 1.6, 0.5, 1), background-color 280ms var(--ux-ease);
+}
+
+.ux-faq-pm::after {
+  transform: rotate(90deg);
+}
+
+.ux-faq-item[data-open="true"] .ux-faq-pm {
+  background: var(--ux-ink);
+}
+
+.ux-faq-item[data-open="true"] .ux-faq-pm::before,
+.ux-faq-item[data-open="true"] .ux-faq-pm::after {
+  background: var(--ux-surface);
+}
+
+.ux-faq-item[data-open="true"] .ux-faq-pm::after {
+  transform: rotate(180deg);
+}
+
+/* Lucian #425 Aurora Gradient Blobs */
+@keyframes ux-aurora-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(18px, 14px, 0) scale(1.08); }
+}
+
+.ux-aurora-orb {
+  animation: ux-aurora-drift 12s ease-in-out infinite alternate;
+}
+
+/* Lucian #474 Equalizer Bars */
+@keyframes ux-eq-bar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.ux-eq-bar {
+  transform-origin: 50% 100%;
+  transform: scaleY(0.32);
+  animation: ux-eq-bar 0.9s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.ux-eq-bar:nth-child(2) {
+  animation-delay: -0.3s;
+  animation-duration: 0.75s;
+}
+
+.ux-eq-bar:nth-child(3) {
+  animation-delay: -0.55s;
+  animation-duration: 1.05s;
+}
+
+[data-playing="true"] .ux-eq-bar {
+  animation-play-state: running;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -105,7 +269,8 @@
     scroll-behavior: auto !important;
   }
 
-  .soft-card:hover {
+  .soft-card:hover,
+  .ux-surface-card:hover {
     transform: none;
   }
 }

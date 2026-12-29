@@ -172,7 +172,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
       <div className="space-y-4">
         {/* Top KPI Row */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4">
             <div className="text-[11px] font-medium text-slate-500 uppercase">Tỷ lệ Deep Work</div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {ratioStats.deepRatioPct}%
@@ -182,7 +182,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4">
             <div className="text-[11px] font-medium text-slate-500 uppercase">Shallow &amp; Admin</div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               {formatDurationVi(ratioStats.shallowMinutes)}
@@ -190,7 +190,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
             <div className="mt-1 text-xs text-slate-500">Đã gom vào trũng năng lượng</div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4">
             <div className="text-[11px] font-medium text-slate-500 uppercase">Họp &amp; Lịch ngoài</div>
             <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {formatDurationVi(ratioStats.meetingMinutes)}
@@ -198,7 +198,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
             <div className="mt-1 text-xs text-slate-500">Đồng bộ Google / Outlook / Apple</div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-col justify-between">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 flex flex-col justify-between">
             <div>
               <div className="text-[11px] font-medium text-slate-500 uppercase">Xuất Timesheet</div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -208,7 +208,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
             <a
               href={`/api/export/csv?userId=${encodeURIComponent(userId)}`}
               download
-              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 transition-opacity"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Tải Timesheet CSV</span>
@@ -217,7 +217,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
         </div>
 
         {/* Estimation Accuracy Chart */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+        <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -263,7 +263,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
                       </div>
                       <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div
-                          className={`h-full ${over ? 'bg-red-500' : 'bg-blue-600'}`}
+                          className={`h-full ${over ? 'bg-red-500' : 'bg-[var(--ux-accent)]'}`}
                           style={{ width: `${actPct}%` }}
                         />
                       </div>
@@ -276,7 +276,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
         </div>
 
         {/* Focus Session Logs */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+        <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3">
           <h3 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100">
             Lịch sử Phiên Deep Work Gần Đây
           </h3>
@@ -341,7 +341,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
       )}
 
       {/* Team Workload Heatmap */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -368,7 +368,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md bg-[var(--ux-accent)] px-2.5 py-1 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Thêm thành viên</span>
@@ -435,7 +435,7 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
       </div>
 
       {/* Smart Meeting Finder */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-4">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-4">
         <div>
           <h3 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <CalendarCheck2 className="h-4 w-4 text-emerald-600" />

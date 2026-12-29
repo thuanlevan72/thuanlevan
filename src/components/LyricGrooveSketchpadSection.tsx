@@ -1586,10 +1586,10 @@ export function LyricGrooveSketchpadSection({
       data-playing={isPlaying ? 'true' : 'false'}
     >
       {/* Compact Studio Masthead */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#DCE6F2] dark:border-[#182740] pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--ux-line)] pb-4">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8]">
-            <span className="font-semibold text-[#0369A1] dark:text-[#38BDF8]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ux-ink-2)]">
+            <span className="font-semibold text-[var(--ux-accent)]">
               Phòng Sáng Tác Acoustic Studio
             </span>
             <span aria-hidden="true">·</span>
@@ -1604,7 +1604,7 @@ export function LyricGrooveSketchpadSection({
               {hasUnsavedChanges ? 'Có chỉnh sửa chưa lưu' : saveNotice}
             </span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#070B14] dark:text-[#F1F5F9]">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--ux-ink)]">
             Lyric &amp; Groove Sketchpad
           </h1>
         </div>
@@ -1623,7 +1623,7 @@ export function LyricGrooveSketchpadSection({
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               hasUnsavedChanges
                 ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm cursor-pointer'
-                : 'border border-[#DCE6F2] dark:border-[#1E314E] bg-[#F8FAFC] dark:bg-[#0B1220] text-[#94A3B8] cursor-default'
+                : 'border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink-3)] cursor-default'
             }`}
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1653,7 +1653,7 @@ export function LyricGrooveSketchpadSection({
                 setShowIdeaMenu((v) => !v);
                 setShowExportMenu(false);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[#0284C7]/45 bg-sky-50/75 dark:bg-sky-950/45 text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--ux-accent)]/35 bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] hover:border-[var(--ux-accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Ý tưởng 1 chạm</span>
@@ -1661,8 +1661,8 @@ export function LyricGrooveSketchpadSection({
             </button>
 
             {showIdeaMenu && (
-              <div className="absolute right-0 mt-1.5 w-72 rounded-xl border border-[#DCE6F2] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] shadow-xl p-2 z-40 space-y-1">
-                <div className="px-2 py-1 text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8]">
+              <div className="absolute right-0 mt-1.5 w-72 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-xl p-2 z-40 space-y-1">
+                <div className="px-2 py-1 text-[11px] font-semibold text-[var(--ux-ink-2)]">
                   Chọn phong cách để nạp hợp âm + giai điệu mẫu
                 </div>
                 {SONG_IDEA_TEMPLATES.map((tpl) => (
@@ -1671,12 +1671,12 @@ export function LyricGrooveSketchpadSection({
                     type="button"
                     data-testid={`idea-template-${tpl.id}`}
                     onClick={() => handleApplySongIdeaTemplate(tpl)}
-                    className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-sky-50 dark:hover:bg-[#132238] transition-colors cursor-pointer"
+                    className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--ux-accent-soft)] transition-colors cursor-pointer"
                   >
-                    <div className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                    <div className="text-xs font-semibold text-[var(--ux-ink)]">
                       {tpl.label}
                     </div>
-                    <div className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                    <div className="text-[11px] text-[var(--ux-ink-2)]">
                       {tpl.subtitle}
                     </div>
                   </button>
@@ -1694,7 +1694,7 @@ export function LyricGrooveSketchpadSection({
                 setShowExportMenu((v) => !v);
                 setShowIdeaMenu(false);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-[0_8px_18px_-8px_rgba(106,87,242,0.55)]"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isExportingWav ? 'Đang xuất WAV...' : 'Xuất bản'}</span>
@@ -1702,14 +1702,14 @@ export function LyricGrooveSketchpadSection({
             </button>
 
             {showExportMenu && (
-              <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-[#DCE6F2] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] shadow-xl p-1.5 z-40 space-y-1">
+              <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-xl p-1.5 z-40 space-y-1">
                 <button
                   type="button"
                   disabled={isExportingWav}
                   onClick={() => void handleExportWav()}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#EFF4FA] dark:hover:bg-[#132238] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <FileAudio className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+                  <FileAudio className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
                   <span>Audio Demo (.WAV)</span>
                 </button>
                 <button
@@ -1719,9 +1719,9 @@ export function LyricGrooveSketchpadSection({
                     setExportStatus('Đã xuất file MIDI (.mid)');
                     setShowExportMenu(false);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#EFF4FA] dark:hover:bg-[#132238] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+                  <Download className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
                   <span>Track MIDI (.MID)</span>
                 </button>
                 <button
@@ -1731,9 +1731,9 @@ export function LyricGrooveSketchpadSection({
                     setExportStatus('Đã xuất bản nhạc PDF Lead Sheet');
                     setShowExportMenu(false);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#EFF4FA] dark:hover:bg-[#132238] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
                   <span>Lead Sheet (.PDF)</span>
                 </button>
                 <button
@@ -1743,9 +1743,9 @@ export function LyricGrooveSketchpadSection({
                     setExportStatus('Đã xuất ảnh PNG Lead Sheet');
                     setShowExportMenu(false);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#EFF4FA] dark:hover:bg-[#132238] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
-                  <ImageIcon className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
                   <span>Ảnh bản nhạc (.PNG)</span>
                 </button>
               </div>
@@ -1756,7 +1756,7 @@ export function LyricGrooveSketchpadSection({
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
-            className="px-2.5 py-2 rounded-lg text-xs font-medium border border-[#DCE6F2] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-2 rounded-lg text-xs font-medium border border-[var(--ux-line)] bg-[var(--ux-surface)] text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? 'Nền Sáng' : 'Nền Tối'}
           </button>
@@ -1821,7 +1821,7 @@ export function LyricGrooveSketchpadSection({
       )}
 
       {/* Unified DAW Transport & Sound Bar */}
-      <div className="rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-3.5 space-y-2.5">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 space-y-2.5">
         {/* Row 1: Song + Primary Transport Playhead */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
@@ -1832,7 +1832,7 @@ export function LyricGrooveSketchpadSection({
               id="draft-selector"
               value={activeDraft.id}
               onChange={(e) => handleRequestSelectDraft(e.target.value)}
-              className="max-w-[215px] truncate rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] px-2.5 py-1.5 text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0]"
+              className="max-w-[215px] truncate rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-2.5 py-1.5 text-xs font-medium text-[var(--ux-ink)]"
             >
               {drafts.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -1852,7 +1852,7 @@ export function LyricGrooveSketchpadSection({
                 updateActiveDraft((d) => ({ ...d, title: e.target.value }))
               }
               placeholder="Tên bài hát..."
-              className="flex-1 min-w-[180px] rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] bg-white dark:bg-[#08101E] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9]"
+              className="flex-1 min-w-[180px] rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[var(--ux-ink)]"
             />
 
             <button
@@ -1860,9 +1860,9 @@ export function LyricGrooveSketchpadSection({
               data-testid="studio-history-btn"
               onClick={() => setShowHistoryModal(true)}
               title="Xem lịch sử các phiên bản đã lưu & quay về phiên bản cũ"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <History className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+              <History className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
               <span>Lịch sử ({draftVersions.length})</span>
             </button>
 
@@ -1871,7 +1871,7 @@ export function LyricGrooveSketchpadSection({
               onClick={handleCreateNewDraft}
               title="Tạo bản nháp mới"
               aria-label="Tạo bản nháp mới"
-              className="p-1.5 rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] hover:border-[#0284C7] text-[#0F172A] dark:text-[#E2E8F0] transition-colors shrink-0 cursor-pointer"
+              className="p-1.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] hover:border-[var(--ux-accent)] text-[var(--ux-ink)] transition-colors shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -1882,7 +1882,7 @@ export function LyricGrooveSketchpadSection({
                 onClick={handleDeleteCurrentDraft}
                 title="Xóa bản nháp này"
                 aria-label="Xóa bản nháp này"
-                className="p-1.5 rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] hover:border-rose-500 text-[#475569] hover:text-rose-600 dark:text-[#94A3B8] transition-colors shrink-0 cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] hover:border-rose-500 text-[var(--ux-ink-2)] hover:text-rose-600 transition-colors shrink-0 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1891,18 +1891,18 @@ export function LyricGrooveSketchpadSection({
 
           {/* Transport Play + Beat Readout + Full-Song Controls */}
           <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            <span className="px-2.5 py-1 rounded-md border border-[#DCE6F2] dark:border-[#1B2B46] bg-[#F8FAFC] dark:bg-[#08101E] font-mono text-xs font-semibold tabular-nums text-[#0369A1] dark:text-[#38BDF8] whitespace-nowrap">
+            <span className="px-2.5 py-1 rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] font-mono text-xs font-semibold tabular-nums text-[var(--ux-accent)] whitespace-nowrap">
               {liveBeatIndicator}
             </span>
 
-            <div className="flex items-center p-0.5 rounded-lg bg-[#EFF4FA] dark:bg-[#08101E] border border-[#DCE6F2] dark:border-[#1B2B46]">
+            <div className="flex items-center p-0.5 rounded-lg bg-[var(--ux-surface-2)] border border-[var(--ux-line)]">
               <button
                 type="button"
                 onClick={() => setLoopScope('section')}
                 className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   loopScope === 'section'
-                    ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white shadow-xs'
-                    : 'text-[#475569] dark:text-[#94A3B8]'
+                    ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                    : 'text-[var(--ux-ink-2)]'
                 }`}
               >
                 Đoạn này
@@ -1912,8 +1912,8 @@ export function LyricGrooveSketchpadSection({
                 onClick={() => setLoopScope('song')}
                 className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   loopScope === 'song'
-                    ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white shadow-xs'
-                    : 'text-[#475569] dark:text-[#94A3B8]'
+                    ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                    : 'text-[var(--ux-ink-2)]'
                 }`}
               >
                 Cả bài
@@ -1926,8 +1926,8 @@ export function LyricGrooveSketchpadSection({
               title={repeatLoop ? 'Đang lặp vô hạn — bấm để phát 1 lượt' : 'Đang phát 1 lượt — bấm để lặp lại'}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 repeatLoop
-                  ? 'border-[#0284C7]/60 bg-sky-50 dark:bg-sky-950/50 text-[#0369A1] dark:text-[#38BDF8]'
-                  : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8]'
+                  ? 'border-[var(--ux-accent)]/40 bg-[var(--ux-accent-soft)] text-[var(--ux-accent)]'
+                  : 'border-[var(--ux-line)] text-[var(--ux-ink-2)]'
               }`}
             >
               <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1964,7 +1964,7 @@ export function LyricGrooveSketchpadSection({
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isPlaying
                   ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-[#0284C7] hover:bg-[#0369A1]'
+                  : 'bg-[var(--ux-accent)] hover:opacity-90'
               }`}
             >
               {isPlaying ? (
@@ -1983,11 +1983,11 @@ export function LyricGrooveSketchpadSection({
         </div>
 
         {/* Row 2: Compact Key/BPM + Sound & Pattern Controls */}
-        <div className="pt-2.5 border-t border-[#E9F0F8] dark:border-[#152339] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="pt-2.5 border-t border-[var(--ux-line)] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {/* Key + Transpose */}
             <div className="flex items-center gap-1">
-              <label htmlFor="key-root-select" className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+              <label htmlFor="key-root-select" className="text-[11px] font-medium text-[var(--ux-ink-2)]">
                 Tông
               </label>
               <select
@@ -1995,7 +1995,7 @@ export function LyricGrooveSketchpadSection({
                 data-testid="key-root-select"
                 value={normalizeKeyRoot(activeDraft.keyRoot)}
                 onChange={(e) => handleChangeKeyRoot(e.target.value)}
-                className="rounded-md border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] px-1.5 py-1 text-xs font-mono font-semibold text-[#0F172A] dark:text-[#F1F5F9]"
+                className="rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-1.5 py-1 text-xs font-mono font-semibold text-[var(--ux-ink)]"
               >
                 {KEY_ROOT_OPTIONS.map((k) => (
                   <option key={k} value={k}>
@@ -2219,8 +2219,8 @@ export function LyricGrooveSketchpadSection({
               }
               className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSustainPedal
-                  ? 'border-[#0284C7] bg-sky-50 dark:bg-sky-950/55 text-[#0369A1] dark:text-[#38BDF8]'
-                  : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8]'
+                  ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] text-[var(--ux-accent)]'
+                  : 'border-[var(--ux-line)] text-[var(--ux-ink-muted)] hover:text-[var(--ux-ink)]'
               }`}
             >
               Pedal: {activeSustainPedal ? 'Ngân' : 'Khô'}
@@ -2238,7 +2238,7 @@ export function LyricGrooveSketchpadSection({
               className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeMetronome
                   ? 'border-amber-500/80 bg-amber-50 dark:bg-amber-950/45 text-amber-800 dark:text-amber-300'
-                  : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8]'
+                  : 'border-[var(--ux-line)] text-[var(--ux-ink-muted)] hover:text-[var(--ux-ink)]'
               }`}
             >
               Nhịp đếm: {activeMetronome ? 'BẬT' : 'TẮT'}
@@ -2250,15 +2250,15 @@ export function LyricGrooveSketchpadSection({
               onClick={() => setShowGrooveLibrary((v) => !v)}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showGrooveLibrary
-                  ? 'border-[#0284C7] bg-[#0284C7] text-white'
-                  : 'border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7]'
+                  ? 'border-[var(--ux-accent)] bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
+                  : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-accent)] hover:border-[var(--ux-accent)]'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>10 Rải · {RHYTHM_STYLE_META.length} Điệu</span>
             </button>
 
-            <div className="flex items-center gap-1.5 pl-1 border-l border-[#E2E8F0] dark:border-[#1E314E]">
+            <div className="flex items-center gap-1.5 pl-1 border-l border-[var(--ux-line)]">
               <input
                 id="bpm-slider"
                 aria-label="Tốc độ BPM"
@@ -2269,9 +2269,9 @@ export function LyricGrooveSketchpadSection({
                 onChange={(e) =>
                   updateActiveDraft((d) => ({ ...d, bpm: Number(e.target.value) }))
                 }
-                className="w-20 sm:w-24 accent-[#0284C7] cursor-pointer"
+                className="w-20 sm:w-24 accent-[var(--ux-accent)] cursor-pointer"
               />
-              <span className="font-mono text-xs font-semibold tabular-nums text-[#070B14] dark:text-[#F1F5F9] min-w-[54px] text-right">
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ux-ink)] min-w-[54px] text-right">
                 {activeDraft.bpm} BPM
               </span>
             </div>
@@ -2282,21 +2282,21 @@ export function LyricGrooveSketchpadSection({
         {showGrooveLibrary && (
           <div
             data-testid="groove-library-panel"
-            className="pt-3 border-t border-[#E9F0F8] dark:border-[#152339] space-y-4"
+            className="pt-3 border-t border-[var(--ux-line)] space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-sans text-xs font-bold uppercase tracking-wider text-[#0369A1] dark:text-[#38BDF8]">
+                <h3 className="font-sans text-xs font-bold uppercase tracking-wider text-[var(--ux-accent)]">
                   Thư viện 10 Kiểu Rải Hợp Âm &amp; {RHYTHM_STYLE_META.length} Điệu Đệm Hát Phổ Thông
                 </h3>
-                <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                <p className="text-[11px] text-[var(--ux-ink-muted)]">
                   Ký hiệu dây guitar: B = Bass 4/5/6; 3, 2, 1 = ba dây dưới (Piano: tay trái Bass, tay phải rải hợp âm). Bấm để nghe thử &amp; áp dụng ngay.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowGrooveLibrary(false)}
-                className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white cursor-pointer"
+                className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-[var(--ux-line)] text-[var(--ux-ink-muted)] hover:text-[var(--ux-ink)] cursor-pointer"
               >
                 Thu gọn
               </button>
@@ -2304,12 +2304,12 @@ export function LyricGrooveSketchpadSection({
 
             {/* I. 10 Core Arpeggio Patterns */}
             <div className="space-y-2.5">
-              <div className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+              <div className="text-xs font-semibold text-[var(--ux-ink)]">
                 I. 10 kiểu rải hợp âm cốt lõi (Arpeggio)
               </div>
               {(['Nhóm 4/4', 'Nhóm 3/4 & 6/8'] as const).map((arpGroup) => (
                 <div key={arpGroup} className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8]">
+                  <div className="text-[11px] font-semibold text-[var(--ux-ink-muted)]">
                     {arpGroup === 'Nhóm 4/4'
                       ? '1. Nhóm rải nhịp 4/4 (Phổ biến nhất)'
                       : '2. Nhóm rải nhịp 3/4 và 6/8 (Trữ tình, sâu lắng)'}
@@ -2322,25 +2322,25 @@ export function LyricGrooveSketchpadSection({
                           key={pat.id}
                           className={`rounded-lg border p-2.5 flex flex-col justify-between gap-1.5 transition-colors ${
                             isSelected
-                              ? 'border-[#0284C7] bg-sky-50/80 dark:bg-sky-950/45'
-                              : 'border-[#DCE6F2] dark:border-[#1B2B46] bg-[#FAFBFD] dark:bg-[#070D19]'
+                              ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                              : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)]'
                           }`}
                         >
                           <div className="space-y-0.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                              <span className="text-xs font-semibold text-[var(--ux-ink)]">
                                 {pat.label}
                               </span>
-                              <span className="font-mono text-[10px] text-[#0369A1] dark:text-[#38BDF8]">
+                              <span className="font-mono text-[10px] text-[var(--ux-accent)]">
                                 {pat.recommendedMeter ?? '4/4'}
                               </span>
                             </div>
                             {pat.formula && (
-                              <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#7DD3FC]">
+                              <div className="font-mono text-[11px] font-bold text-[var(--ux-accent)]">
                                 {pat.formula}
                               </div>
                             )}
-                            <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] leading-snug">
+                            <p className="text-[11px] text-[var(--ux-ink-muted)] leading-snug">
                               {pat.desc}
                             </p>
                           </div>
@@ -2361,8 +2361,8 @@ export function LyricGrooveSketchpadSection({
                             }}
                             className={`w-full py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#0284C7] text-white'
-                                : 'border border-[#CBD8E6] dark:border-[#1F3557] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                                ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
+                                : 'border border-[var(--ux-line)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
                             }`}
                           >
                             {isSelected ? 'Đang dùng · Nghe lại' : 'Áp dụng & Nghe'}
@@ -2376,8 +2376,8 @@ export function LyricGrooveSketchpadSection({
             </div>
 
             {/* II. 20 Accompaniment Rhythm Styles */}
-            <div className="space-y-2.5 pt-2 border-t border-[#E9F0F8] dark:border-[#152339]">
-              <div className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+            <div className="space-y-2.5 pt-2 border-t border-[var(--ux-line)]">
+              <div className="text-xs font-semibold text-[var(--ux-ink)]">
                 II. {RHYTHM_STYLE_META.length} điệu nhạc đệm hát phổ biến nhất
               </div>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
@@ -2389,31 +2389,31 @@ export function LyricGrooveSketchpadSection({
                 ].map((grp) => (
                   <div
                     key={grp}
-                    className="rounded-lg border border-[#DCE6F2] dark:border-[#1B2B46] bg-[#FAFBFD] dark:bg-[#070D19] overflow-hidden"
+                    className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] overflow-hidden"
                   >
-                    <div className="px-3 py-1.5 bg-[#EFF4FA] dark:bg-[#0E192E] border-b border-[#DCE6F2] dark:border-[#1B2B46] text-[11px] font-semibold text-[#0369A1] dark:text-[#38BDF8]">
+                    <div className="px-3 py-1.5 bg-[var(--ux-surface-3)] border-b border-[var(--ux-line)] text-[11px] font-semibold text-[var(--ux-accent)]">
                       {grp}
                     </div>
-                    <div className="divide-y divide-[#E9F0F8] dark:divide-[#152339]">
+                    <div className="divide-y divide-[var(--ux-line)]">
                       {RHYTHM_STYLE_META.filter((s) => s.group === grp).map((st) => {
                         const isSelected = activeDraft.drumPattern === st.id;
                         return (
                           <div
                             key={st.id}
                             className={`px-3 py-2 flex items-center justify-between gap-2.5 text-xs ${
-                              isSelected ? 'bg-sky-50/75 dark:bg-sky-950/35' : ''
+                              isSelected ? 'bg-[var(--ux-accent-soft)]' : ''
                             }`}
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                                <span className="font-semibold text-[var(--ux-ink)]">
                                   {st.label}
                                 </span>
-                                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-white dark:bg-[#0B1220] border border-[#DCE6F2] dark:border-[#1E314E] text-[#0284C7] dark:text-[#38BDF8]">
+                                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-[var(--ux-surface)] border border-[var(--ux-line)] text-[var(--ux-accent)]">
                                   {st.meter} · {st.recommendedBpm} BPM
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#475569] dark:text-[#94A3B8] leading-snug">
+                              <div className="text-[11px] text-[var(--ux-ink-muted)] leading-snug">
                                 {st.characteristic} — <span className="italic">{st.genres}</span>
                               </div>
                             </div>
@@ -2436,8 +2436,8 @@ export function LyricGrooveSketchpadSection({
                               }}
                               className={`px-2.5 py-1 rounded text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                                 isSelected
-                                  ? 'bg-[#0284C7] text-white'
-                                  : 'border border-[#CBD8E6] dark:border-[#1F3557] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                                  ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
+                                  : 'border border-[var(--ux-line)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
                               }`}
                             >
                               {isSelected ? 'Đang bật' : 'Áp dụng'}
@@ -2457,7 +2457,7 @@ export function LyricGrooveSketchpadSection({
       {/* Live Synchronized Song Stage: Timeline + Active Chord/Note + Karaoke Teleprompter */}
       <div
         data-testid="live-song-stage"
-        className="rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-gradient-to-br from-white via-[#F8FBFF] to-[#EFF6FF] dark:from-[#0B1220] dark:via-[#0D172B] dark:to-[#0A1324] p-4 space-y-3"
+        className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -2465,33 +2465,33 @@ export function LyricGrooveSketchpadSection({
               <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                 {isPlaying ? 'Đang phát trực tiếp' : 'Sân khấu trình diễn'}
               </div>
-              <div className="font-sans text-sm font-bold text-[#070B14] dark:text-[#F1F5F9]">
+              <div className="font-sans text-sm font-bold text-[var(--ux-ink)]">
                 {activeSection.label}
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="px-3 py-1.5 rounded-lg border border-[#DCE6F2] dark:border-[#1E314E] bg-white/80 dark:bg-[#08101E]">
-                <div className="text-[10px] font-medium text-[#475569] dark:text-[#94A3B8]">
+              <div className="px-3 py-1.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)]">
+                <div className="text-[10px] font-medium text-[var(--ux-ink-2)]">
                   Hợp âm đang vang
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span
                     data-testid="stage-active-chord"
-                    className="font-mono text-lg font-bold text-[#0284C7] dark:text-[#38BDF8]"
+                    className="font-mono text-lg font-bold text-[var(--ux-accent)]"
                   >
                     {liveChordInfo?.symbol ?? barSlots[0]?.primaryChord ?? '—'}
                   </span>
                   {liveChordInfo?.nextSymbol && (
-                    <span className="font-mono text-xs text-[#475569] dark:text-[#94A3B8]">
+                    <span className="font-mono text-xs text-[var(--ux-ink-2)]">
                       → {liveChordInfo.nextSymbol}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="px-3 py-1.5 rounded-lg border border-[#DCE6F2] dark:border-[#1E314E] bg-white/80 dark:bg-[#08101E] min-w-[96px]">
-                <div className="text-[10px] font-medium text-[#475569] dark:text-[#94A3B8]">
+              <div className="px-3 py-1.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] min-w-[96px]">
+                <div className="text-[10px] font-medium text-[var(--ux-ink-2)]">
                   Nốt giai điệu
                 </div>
                 <div
@@ -2509,11 +2509,11 @@ export function LyricGrooveSketchpadSection({
             <canvas
               ref={spectrumCanvasRef}
               aria-label="Phổ tần âm thanh trực tiếp"
-              className="w-44 sm:w-56 h-10 rounded-lg border border-[#DCE6F2] dark:border-[#1B2B46] bg-white/85 dark:bg-[#070D19] px-1.5 py-1"
+              className="w-44 sm:w-56 h-10 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-1.5 py-1"
             />
-            <div className="text-right font-mono text-xs tabular-nums text-[#0F172A] dark:text-[#E2E8F0] whitespace-nowrap">
+            <div className="text-right font-mono text-xs tabular-nums text-[var(--ux-ink)] whitespace-nowrap">
               <div className="font-bold">{liveBeatIndicator}</div>
-              <div className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+              <div className="text-[11px] text-[var(--ux-ink-2)]">
                 {Math.floor(((loopScope === 'song' ? songBeatPos : sectionBeatLocal) * (60 / activeDraft.bpm)) / 60)}:
                 {String(
                   Math.floor(((loopScope === 'song' ? songBeatPos : sectionBeatLocal) * (60 / activeDraft.bpm)) % 60)
@@ -2563,8 +2563,8 @@ export function LyricGrooveSketchpadSection({
                   title={`Nhảy tới ${span.label} (${span.bars} ô)`}
                   className={`relative h-7 rounded-md border text-left px-2 overflow-hidden transition-colors cursor-pointer ${
                     isActiveSec
-                      ? 'border-[#0284C7] bg-sky-100/80 dark:bg-sky-950/60 text-[#0369A1] dark:text-[#38BDF8]'
-                      : 'border-[#DCE6F2] dark:border-[#1B2B46] bg-white/80 dark:bg-[#08101E] text-[#475569] dark:text-[#94A3B8] hover:border-[#0284C7]'
+                      ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] text-[var(--ux-accent)]'
+                      : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)]'
                   }`}
                 >
                   <div
@@ -2719,11 +2719,11 @@ export function LyricGrooveSketchpadSection({
       </div>
 
       {/* Clean Song Structure Bar + Interactive 4-Bar Visual Chord Track */}
-      <div className="rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-3.5 space-y-3">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 space-y-3">
         {/* Clean Section Tabs + Active Section Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Layers className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] mr-1" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-[var(--ux-accent)] mr-1" aria-hidden="true" />
             {activeDraft.sections.map((sec, idx) => {
               const isSelected = sec.id === activeSection.id;
               const isCurrentlyPlaying = isPlaying && playingSectionId === sec.id;
@@ -2768,8 +2768,8 @@ export function LyricGrooveSketchpadSection({
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
-                      ? 'border-[#0284C7] bg-[#0284C7] text-white'
-                      : 'border-[#DCE6F2] dark:border-[#1B2B46] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                      ? 'border-transparent bg-[var(--ux-ink)] dark:bg-[var(--ux-accent)] text-[var(--ux-surface)] dark:text-[var(--ux-accent-ink)]'
+                      : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
                   }`}
                 >
                   {idx + 1}. {sec.kind} · {sec.bars} ô
@@ -2784,7 +2784,7 @@ export function LyricGrooveSketchpadSection({
                 aria-label="Chọn loại đoạn mới"
                 value={newSectionKind}
                 onChange={(e) => setNewSectionKind(e.target.value as SectionKind)}
-                className="rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] px-2 py-1 text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0]"
+                className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-2 py-1 text-xs font-medium text-[var(--ux-ink)]"
               >
                 {SECTION_KIND_OPTIONS.map((k) => (
                   <option key={k} value={k}>
@@ -2795,7 +2795,7 @@ export function LyricGrooveSketchpadSection({
               <button
                 type="button"
                 onClick={handleAddSection}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EFF4FA] dark:bg-[#132238] text-[#0369A1] dark:text-[#38BDF8] hover:bg-[#DCE6F2] dark:hover:bg-[#1C3152] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] hover:opacity-85 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Thêm</span>
@@ -2810,7 +2810,7 @@ export function LyricGrooveSketchpadSection({
               disabled={activeSectionIndex <= 0}
               aria-label={`Đẩy ${activeSection.label} sang trái`}
               onClick={() => handleMoveSection(activeSectionIndex, -1)}
-              className="p-1.5 rounded-md border border-[#DCE6F2] dark:border-[#1B2B46] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white disabled:opacity-30 cursor-pointer"
+              className="p-1.5 rounded-md border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] disabled:opacity-30 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -2819,7 +2819,7 @@ export function LyricGrooveSketchpadSection({
               disabled={activeSectionIndex >= activeDraft.sections.length - 1}
               aria-label={`Đẩy ${activeSection.label} sang phải`}
               onClick={() => handleMoveSection(activeSectionIndex, 1)}
-              className="p-1.5 rounded-md border border-[#DCE6F2] dark:border-[#1B2B46] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white disabled:opacity-30 cursor-pointer"
+              className="p-1.5 rounded-md border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] disabled:opacity-30 cursor-pointer"
             >
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -2827,7 +2827,7 @@ export function LyricGrooveSketchpadSection({
               type="button"
               aria-label={`Nhân đôi ${activeSection.label}`}
               onClick={() => handleDuplicateSection(activeSection)}
-              className="p-1.5 rounded-md border border-[#DCE6F2] dark:border-[#1B2B46] text-[#475569] dark:text-[#94A3B8] hover:text-[#0284C7] cursor-pointer"
+              className="p-1.5 rounded-md border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -2836,7 +2836,7 @@ export function LyricGrooveSketchpadSection({
                 type="button"
                 aria-label={`Xóa ${activeSection.label}`}
                 onClick={() => handleDeleteSection(activeSection.id)}
-                className="p-1.5 rounded-md border border-[#DCE6F2] dark:border-[#1B2B46] text-[#475569] dark:text-[#94A3B8] hover:text-rose-600 cursor-pointer"
+                className="p-1.5 rounded-md border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-rose-600 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -2847,14 +2847,14 @@ export function LyricGrooveSketchpadSection({
         {/* Visual Bar-by-Bar Chord Track (Swap Any Bar's Chord in 1 Click!) */}
         <div
           data-testid="bar-chord-track"
-          className="pt-2.5 border-t border-[#E9F0F8] dark:border-[#152339] space-y-2"
+          className="pt-2.5 border-t border-[var(--ux-line)] space-y-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+            <span className="font-semibold text-[var(--ux-ink)]">
               Lưới Hợp Âm {activeSection.bars} Ô Nhịp (Bấm vào ô để nghe hoặc đổi hợp âm ngay)
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+              <span className="text-[11px] text-[var(--ux-ink-2)]">
                 Đổi nhanh cho Ô {selectedBarIndex + 1}:
               </span>
               {diatonicPalette.map((sym) => (
@@ -2864,8 +2864,8 @@ export function LyricGrooveSketchpadSection({
                   onClick={() => handleSetBarChord(selectedBarIndex, sym)}
                   className={`px-2 py-0.5 rounded font-mono text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     barSlots[selectedBarIndex]?.primaryChord === sym
-                      ? 'border-[#0284C7] bg-[#0284C7] text-white'
-                      : 'border-[#DCE6F2] dark:border-[#1E314E] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                      ? 'border-transparent bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
+                      : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
                   }`}
                 >
                   {sym}
@@ -2907,19 +2907,19 @@ export function LyricGrooveSketchpadSection({
                   }}
                   className={`rounded-lg border px-2.5 py-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1 ${
                     isSelectedBar
-                      ? 'border-[#0284C7] bg-sky-50/80 dark:bg-sky-950/45 shadow-xs'
-                      : 'border-[#DCE6F2] dark:border-[#1B2B46] bg-[#FAFBFD] dark:bg-[#070D19] hover:border-[#0284C7]/60'
+                      ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] shadow-xs'
+                      : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)] hover:border-[var(--ux-accent)]/60'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#475569] dark:text-[#94A3B8]">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-[var(--ux-ink-2)]">
                     <span>Ô {slot.barIndex + 1}</span>
                     {slot.secondaryChord && (
-                      <span className="text-[#0369A1] dark:text-[#38BDF8]">
+                      <span className="text-[var(--ux-accent)]">
                         → {slot.secondaryChord}
                       </span>
                     )}
                   </div>
-                  <div className="font-mono text-base font-bold text-[#070B14] dark:text-[#F1F5F9]">
+                  <div className="font-mono text-base font-bold text-[var(--ux-ink)]">
                     {slot.primaryChord}
                   </div>
                   <button
@@ -2935,7 +2935,7 @@ export function LyricGrooveSketchpadSection({
                         slot.arpPattern
                       );
                     }}
-                    className="w-full text-left px-1.5 py-0.5 rounded bg-[#EFF4FA] dark:bg-[#0D182D] hover:bg-sky-100 dark:hover:bg-sky-900/50 text-[10px] font-medium text-[#0369A1] dark:text-[#7DD3FC] border border-[#DCE6F2] dark:border-[#1F3557] transition-colors truncate cursor-pointer"
+                    className="w-full text-left px-1.5 py-0.5 rounded bg-[var(--ux-surface)] hover:bg-[var(--ux-accent-soft)] text-[10px] font-medium text-[var(--ux-accent)] border border-[var(--ux-line)] transition-colors truncate cursor-pointer"
                   >
                     Rải: {arpMeta?.shortLabel ?? slot.arpPattern}
                   </button>
@@ -2951,8 +2951,8 @@ export function LyricGrooveSketchpadSection({
         {/* LEFT COLUMN (7 cols): Distraction-Free Lyric Writer + Tabbed Rhyme/Harmony Studio */}
         <div className="lg:col-span-7 space-y-4">
           {/* Clean Editorial Lyric Pad */}
-          <div className="rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-4 sm:p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E9F0F8] dark:border-[#152339] pb-2.5">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ux-line)] pb-2.5">
               <input
                 type="text"
                 aria-label="Tên đoạn nhạc đang soạn"
@@ -2967,14 +2967,14 @@ export function LyricGrooveSketchpadSection({
                     ),
                   }))
                 }
-                className="font-sans text-base font-semibold bg-transparent text-[#070B14] dark:text-[#F1F5F9] border-b border-transparent focus:border-[#0284C7] outline-none flex-1 min-w-[180px]"
+                className="font-sans text-base font-semibold bg-transparent text-[var(--ux-ink)] border-b border-transparent focus:border-[var(--ux-accent)] outline-none flex-1 min-w-[180px]"
               />
 
               <div className="flex items-center gap-2.5">
-                <span className="text-xs text-[#475569] dark:text-[#94A3B8] tabular-nums whitespace-nowrap">
+                <span className="text-xs text-[var(--ux-ink-muted)] tabular-nums whitespace-nowrap">
                   {sectionAnalysis.totalSyllables} tiếng · {sectionAnalysis.totalChords} hợp âm
                 </span>
-                <div className="flex items-center p-0.5 rounded-md bg-[#EFF4FA] dark:bg-[#08101E] border border-[#DCE6F2] dark:border-[#1B2B46]">
+                <div className="flex items-center p-0.5 rounded-md bg-[var(--ux-surface-2)] border border-[var(--ux-line)]">
                   {([2, 4, 8] as const).map((barOpt) => (
                     <button
                       key={barOpt}
@@ -2991,8 +2991,8 @@ export function LyricGrooveSketchpadSection({
                       }
                       className={`px-2 py-0.5 text-[11px] font-mono rounded transition-colors cursor-pointer ${
                         activeSection.bars === barOpt
-                          ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white font-semibold'
-                          : 'text-[#475569] dark:text-[#94A3B8]'
+                          ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] font-semibold shadow-xs'
+                          : 'text-[var(--ux-ink-muted)]'
                       }`}
                     >
                       {barOpt} ô
@@ -3004,7 +3004,7 @@ export function LyricGrooveSketchpadSection({
 
             {/* 1-Click Chord Insert Bar */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] mr-1">
+              <span className="text-[11px] font-medium text-[var(--ux-ink-muted)] mr-1">
                 Chèn vào con trỏ:
               </span>
               {diatonicPalette.map((chordName) => (
@@ -3012,7 +3012,7 @@ export function LyricGrooveSketchpadSection({
                   key={chordName}
                   type="button"
                   onClick={() => handleInsertChordAtCursor(chordName)}
-                  className="px-2 py-1 rounded-md font-mono text-[11px] font-semibold border border-[#DCE6F2] dark:border-[#1E314E] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-2 py-1 rounded-md font-mono text-[11px] font-semibold border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-accent)] hover:border-[var(--ux-accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   +{chordName}
                 </button>
@@ -3040,22 +3040,22 @@ export function LyricGrooveSketchpadSection({
                 }));
               }}
               placeholder="Gõ lời tự do hoặc bấm +HợpÂm phía trên để chèn..."
-              className="w-full rounded-lg border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#070D19] px-3.5 py-3 font-mono text-sm leading-relaxed text-[#070B14] dark:text-[#F1F5F9] focus:border-[#0284C7] dark:focus:border-[#38BDF8] outline-none resize-y"
+              className="w-full rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-3.5 py-3 font-mono text-sm leading-relaxed text-[var(--ux-ink)] focus:border-[var(--ux-accent)] outline-none resize-y"
             />
           </div>
 
           {/* Focused Lower Card: Switch Cleanly Between Harmony Explorer & Lyric Rhyme Sheet */}
-          <div className="rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E9F0F8] dark:border-[#152339] pb-3">
-              <div className="flex items-center p-0.5 rounded-lg bg-[#EFF4FA] dark:bg-[#08101E] border border-[#DCE6F2] dark:border-[#1B2B46]">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ux-line)] pb-3">
+              <div className="flex items-center p-0.5 rounded-lg bg-[var(--ux-surface-2)] border border-[var(--ux-line)]">
                 <button
                   type="button"
                   data-testid="tab-harmony-btn"
                   onClick={() => setLeftSubTab('harmony')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     leftSubTab === 'harmony'
-                      ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white shadow-xs'
-                      : 'text-[#475569] dark:text-[#94A3B8]'
+                      ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                      : 'text-[var(--ux-ink-2)]'
                   }`}
                 >
                   Hợp Âm &amp; Vòng Mẫu
@@ -3066,8 +3066,8 @@ export function LyricGrooveSketchpadSection({
                   onClick={() => setLeftSubTab('rhyme')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     leftSubTab === 'rhyme'
-                      ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white shadow-xs'
-                      : 'text-[#475569] dark:text-[#94A3B8]'
+                      ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                      : 'text-[var(--ux-ink-2)]'
                   }`}
                 >
                   Soi Vần &amp; Âm Tiết ({sectionAnalysis.lines.length} dòng)
@@ -3075,7 +3075,7 @@ export function LyricGrooveSketchpadSection({
               </div>
 
               {leftSubTab === 'harmony' ? (
-                <span className="font-mono text-xs font-semibold text-[#0369A1] dark:text-[#38BDF8]">
+                <span className="font-mono text-xs font-semibold text-[var(--ux-accent)]">
                   Đang nối từ: {selectedAnchorChord}
                 </span>
               ) : (
@@ -3084,8 +3084,8 @@ export function LyricGrooveSketchpadSection({
                   onClick={() => setShowToneMarkers((v) => !v)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     showToneMarkers
-                      ? 'border-[#0284C7] bg-sky-50 dark:bg-sky-950/60 text-[#0369A1] dark:text-[#38BDF8]'
-                      : 'border-[#DCE6F2] dark:border-[#1B2B46] text-[#475569] dark:text-[#94A3B8]'
+                      ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] text-[var(--ux-accent)]'
+                      : 'border-[var(--ux-line)] text-[var(--ux-ink-2)]'
                   }`}
                 >
                   {showToneMarkers ? 'Ẩn ký hiệu Bằng/Trắc' : 'Hiện ký hiệu Bằng/Trắc'}
@@ -3103,18 +3103,18 @@ export function LyricGrooveSketchpadSection({
                   {chordSuggestions.map((s) => (
                     <div
                       key={s.symbol}
-                      className="rounded-lg border border-[#DCE6F2] dark:border-[#1B2B46] bg-[#FAFBFD] dark:bg-[#070D19] p-3 flex flex-col justify-between gap-2"
+                      className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] p-3 flex flex-col justify-between gap-2"
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-                          <span className="font-mono text-base font-bold text-[#070B14] dark:text-[#F1F5F9]">
+                          <span className="font-mono text-base font-bold text-[var(--ux-ink)]">
                             {s.symbol}
                           </span>
-                          <span className="text-[11px] font-medium text-[#0369A1] dark:text-[#38BDF8]">
+                          <span className="text-[11px] font-medium text-[var(--ux-accent)]">
                             {s.roleLabel}
                           </span>
                         </div>
-                        <p className="text-xs text-[#475569] dark:text-[#94A3B8] leading-snug">
+                        <p className="text-xs text-[var(--ux-ink-2)] leading-snug">
                           {s.reason}
                         </p>
                       </div>
@@ -3124,7 +3124,7 @@ export function LyricGrooveSketchpadSection({
                           type="button"
                           aria-label={`Nghe thử ${s.symbol}`}
                           onClick={() => auditionAndHighlightChord(s.symbol, 0)}
-                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded border border-[#CBD8E6] dark:border-[#1F3557] text-xs font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7] cursor-pointer"
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded border border-[var(--ux-line)] text-xs font-medium text-[var(--ux-ink)] hover:border-[var(--ux-accent)] cursor-pointer"
                         >
                           <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Nghe</span>
@@ -3133,7 +3133,7 @@ export function LyricGrooveSketchpadSection({
                           type="button"
                           aria-label={`Đổi vào Ô ${selectedBarIndex + 1}: ${s.symbol}`}
                           onClick={() => handleSetBarChord(selectedBarIndex, s.symbol)}
-                          className="flex-1 inline-flex items-center justify-center gap-0.5 py-1.5 rounded bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-xs font-semibold cursor-pointer"
+                          className="flex-1 inline-flex items-center justify-center gap-0.5 py-1.5 rounded bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] text-xs font-semibold cursor-pointer"
                         >
                           <span>Đặt Ô {selectedBarIndex + 1}</span>
                         </button>
@@ -3145,14 +3145,14 @@ export function LyricGrooveSketchpadSection({
                 {/* 1-Click Grand Piano Chord Progression Presets */}
                 <div
                   data-testid="progression-presets-dock"
-                  className="pt-3 border-t border-[#E9F0F8] dark:border-[#152339] space-y-2.5"
+                  className="pt-3 border-t border-[var(--ux-line)] space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-sans text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                    <h3 className="font-sans text-xs font-semibold text-[var(--ux-ink)]">
                       Vòng Hòa Âm Mẫu ({activeDraft.keyRoot}{' '}
                       {activeDraft.scaleMode === 'major' ? 'Trưởng' : 'Thứ'})
                     </h3>
-                    <span className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                    <span className="text-[11px] text-[var(--ux-ink-muted)]">
                       Dẫn tiếng tay phải mượt tự động (Voice Leading)
                     </span>
                   </div>
@@ -3169,15 +3169,15 @@ export function LyricGrooveSketchpadSection({
                           key={preset.id}
                           className={`rounded-lg border p-2.5 flex flex-col justify-between gap-2 transition-colors ${
                             isPreviewing
-                              ? 'border-[#0284C7] bg-sky-50/70 dark:bg-sky-950/35'
-                              : 'border-[#DCE6F2] dark:border-[#1B2B46] bg-[#FAFBFD] dark:bg-[#070D19]'
+                              ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                              : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)]'
                           }`}
                         >
                           <div className="space-y-0.5">
-                            <div className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                            <div className="text-xs font-semibold text-[var(--ux-ink)]">
                               {preset.label}
                             </div>
-                            <div className="font-mono text-[11px] text-[#0369A1] dark:text-[#38BDF8] leading-snug break-words">
+                            <div className="font-mono text-[11px] text-[var(--ux-accent)] leading-snug break-words">
                               {chords.join(' → ')}
                             </div>
                           </div>
@@ -3188,7 +3188,7 @@ export function LyricGrooveSketchpadSection({
                               className={`flex-1 inline-flex items-center justify-center gap-1 py-1 rounded border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                 isPreviewing
                                   ? 'border-rose-500 bg-rose-600 text-white'
-                                  : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                                  : 'border-[var(--ux-line)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
                               }`}
                             >
                               <Volume2 className="w-3 h-3" aria-hidden="true" />
@@ -3197,7 +3197,7 @@ export function LyricGrooveSketchpadSection({
                             <button
                               type="button"
                               onClick={() => handleInsertProgressionPreset(chords)}
-                              className="flex-1 inline-flex items-center justify-center gap-0.5 py-1 rounded bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                              className="flex-1 inline-flex items-center justify-center gap-0.5 py-1 rounded bg-[var(--ux-accent)] hover:bg-[var(--ux-accent-hover)] text-[var(--ux-accent-ink)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               <span>+ Chèn vòng</span>
                             </button>
@@ -3212,7 +3212,7 @@ export function LyricGrooveSketchpadSection({
               <div className="space-y-3">
                 <div
                   data-testid="rhyme-analysis-view"
-                  className="rounded-lg border border-[#E9F0F8] dark:border-[#152339] bg-[#FAFBFD] dark:bg-[#070D19]/80 divide-y divide-[#E9F0F8] dark:divide-[#152339]"
+                  className="rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] divide-y divide-[var(--ux-line)]"
                 >
                   {sectionAnalysis.lines.map((line) => (
                     <div
@@ -3231,7 +3231,7 @@ export function LyricGrooveSketchpadSection({
                                   type="button"
                                   onClick={() => handleCycleChordVoicing(ch.symbol, keyId)}
                                   title="Bấm để nghe thử và đổi thế bấm (Voicing)"
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100/80 dark:bg-sky-900/50 text-[#0369A1] dark:text-[#38BDF8] font-mono text-xs font-bold hover:bg-sky-200 dark:hover:bg-sky-800/70 transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] font-mono text-xs font-bold hover:opacity-85 transition-opacity cursor-pointer"
                                 >
                                   <span>{ch.symbol}</span>
                                   {shift > 0 && (
@@ -3247,7 +3247,7 @@ export function LyricGrooveSketchpadSection({
 
                         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm leading-relaxed">
                           {line.words.length === 0 ? (
-                            <span className="text-xs italic text-[#94A3B8]">
+                            <span className="text-xs italic text-[var(--ux-ink-muted)]">
                               (Dòng trống)
                             </span>
                           ) : (
@@ -3263,7 +3263,7 @@ export function LyricGrooveSketchpadSection({
                                   className={`inline-flex items-baseline gap-0.5 rounded px-0.5 ${
                                     rStyle
                                       ? `${rStyle.bg} underline underline-offset-4 decoration-2 ${rStyle.underline} font-medium`
-                                      : 'text-[#0F172A] dark:text-[#E2E8F0]'
+                                      : 'text-[var(--ux-ink)]'
                                   } ${w.isDoubleRhyme ? 'italic' : ''}`}
                                 >
                                   <span>{w.raw}</span>
@@ -3271,7 +3271,7 @@ export function LyricGrooveSketchpadSection({
                                     <sup
                                       className={`text-[9px] font-mono leading-none ${
                                         w.toneClass === 'bang'
-                                          ? 'text-sky-600 dark:text-sky-400'
+                                          ? 'text-[var(--ux-accent)]'
                                           : 'text-amber-600 dark:text-amber-400'
                                       }`}
                                     >
@@ -3287,7 +3287,7 @@ export function LyricGrooveSketchpadSection({
 
                       <div
                         data-testid={`line-syllables-${line.lineIndex}`}
-                        className="shrink-0 font-mono text-xs tabular-nums text-[#475569] dark:text-[#94A3B8] whitespace-nowrap"
+                        className="shrink-0 font-mono text-xs tabular-nums text-[var(--ux-ink-muted)] whitespace-nowrap"
                       >
                         {line.syllableCount} tiếng
                       </div>
@@ -3296,8 +3296,8 @@ export function LyricGrooveSketchpadSection({
                 </div>
 
                 {sectionAnalysis.rhymeFamilies.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
-                    <span className="font-medium text-[#070B14] dark:text-[#E2E8F0]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ux-ink-muted)]">
+                    <span className="font-medium text-[var(--ux-ink)]">
                       Nhóm vần bắt được:
                     </span>
                     {sectionAnalysis.rhymeFamilies.map((rf) => {
@@ -3322,10 +3322,10 @@ export function LyricGrooveSketchpadSection({
         </div>
 
         {/* RIGHT COLUMN (5 cols): Melody Studio + Piano Roll + Interactive Concert Grand Piano */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E9F0F8] dark:border-[#152339] pb-2.5">
-            <h2 className="font-sans text-base font-semibold text-[#070B14] dark:text-[#F1F5F9] flex items-center gap-1.5">
-              <Music2 className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
+        <div className="lg:col-span-5 lg:sticky lg:top-20 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ux-line)] pb-2.5">
+            <h2 className="font-sans text-base font-semibold text-[var(--ux-ink)] flex items-center gap-1.5">
+              <Music2 className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
               <span>Giai Điệu &amp; Đàn Grand Piano</span>
             </h2>
 
@@ -3395,7 +3395,7 @@ export function LyricGrooveSketchpadSection({
                 className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActiveSectionMuted
                     ? 'border-amber-500/80 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
-                    : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8] hover:border-[#0284C7]'
+                    : 'border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)]'
                 }`}
               >
                 {isActiveSectionMuted ? 'Đoạn này: Chỉ hợp âm' : 'Đoạn này: Bật nốt'}
@@ -3409,7 +3409,7 @@ export function LyricGrooveSketchpadSection({
                 className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeDraft.scaleSnap
                     ? 'border-emerald-500/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                    : 'border-[#CBD8E6] dark:border-[#1F3557] text-[#475569] dark:text-[#94A3B8]'
+                    : 'border-[var(--ux-line)] text-[var(--ux-ink-2)]'
                 }`}
               >
                 Khóa tông: {activeDraft.scaleSnap ? 'BẬT' : 'TẮT'}
@@ -3423,7 +3423,7 @@ export function LyricGrooveSketchpadSection({
               type="button"
               data-testid="auto-melody-btn"
               onClick={handleGenerateHarmonicMelody}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Gợi ý giai điệu</span>
@@ -3436,7 +3436,7 @@ export function LyricGrooveSketchpadSection({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isRecording
                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7]'
+                  : 'border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)]'
               }`}
             >
               {isRecording ? (
@@ -3455,19 +3455,19 @@ export function LyricGrooveSketchpadSection({
             <button
               type="button"
               onClick={handleSimulateHumPhrase}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#CBD8E6] dark:border-[#1F3557] bg-[#F8FAFC] dark:bg-[#08101E] text-[#475569] dark:text-[#94A3B8] hover:border-[#0284C7] whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)] whitespace-nowrap shrink-0 cursor-pointer"
             >
               Câu mẫu
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-[#070D19] border border-[#E9F0F8] dark:border-[#152339] text-[11px]">
-            <span className="font-mono text-[#0F172A] dark:text-[#E2E8F0] tabular-nums truncate">
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[var(--ux-surface-2)] border border-[var(--ux-line)] text-[11px]">
+            <span className="font-mono text-[var(--ux-ink)] tabular-nums truncate">
               {livePitchLabel}
             </span>
-            <div className="w-20 h-1.5 rounded-full bg-[#DCE6F2] dark:bg-[#16243B] overflow-hidden shrink-0">
+            <div className="w-20 h-1.5 rounded-full bg-[var(--ux-surface-3)] overflow-hidden shrink-0">
               <div
-                className="h-full bg-[#0284C7] dark:bg-[#38BDF8] transition-all duration-75"
+                className="h-full bg-[var(--ux-accent)] transition-all duration-75"
                 style={{ width: `${liveRmsPercent}%` }}
               />
             </div>
@@ -3484,7 +3484,7 @@ export function LyricGrooveSketchpadSection({
 
           {/* Melody Sound & Clear */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center p-0.5 rounded-lg bg-[#EFF4FA] dark:bg-[#08101E] border border-[#DCE6F2] dark:border-[#1B2B46]">
+            <div className="flex items-center p-0.5 rounded-lg bg-[var(--ux-surface-2)] border border-[var(--ux-line)]">
               {(
                 [
                   { id: 'piano', label: 'Grand Piano' },
@@ -3511,8 +3511,8 @@ export function LyricGrooveSketchpadSection({
                   }
                   className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     activeDraft.melodyInstrument === timbre.id
-                      ? 'bg-white dark:bg-[#162640] text-[#070B14] dark:text-white shadow-xs'
-                      : 'text-[#475569] dark:text-[#94A3B8]'
+                      ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-xs'
+                      : 'text-[var(--ux-ink-muted)]'
                   }`}
                 >
                   {timbre.label}
@@ -3603,19 +3603,19 @@ export function LyricGrooveSketchpadSection({
           data-testid="save-confirm-dialog"
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="max-w-md w-full rounded-xl border border-[#CBD8E6] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] p-5 space-y-4 shadow-2xl">
+          <div className="max-w-md w-full rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] p-5 space-y-4 shadow-2xl">
             {confirmModal.kind === 'delete-draft' ? (
               <>
                 <div className="space-y-1.5">
                   <h2
                     id="studio-confirm-modal-title"
-                    className="font-display text-lg font-semibold text-[#070B14] dark:text-[#F1F5F9]"
+                    className="font-display text-lg font-semibold text-[var(--ux-ink)]"
                   >
                     Xác nhận xóa bản nhạc?
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--ux-ink-2)] leading-relaxed">
                     Bạn có chắc muốn xóa bản nhạc{' '}
-                    <strong className="text-[#070B14] dark:text-white">
+                    <strong className="text-[var(--ux-ink)]">
                       “{activeDraft.title}”
                     </strong>{' '}
                     không? Nếu không xác nhận, bản nhạc sẽ được giữ nguyên như cũ.
@@ -3627,7 +3627,7 @@ export function LyricGrooveSketchpadSection({
                     type="button"
                     data-testid="confirm-save-cancel-btn"
                     onClick={() => setConfirmModal(null)}
-                    className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD8E6] dark:border-[#1F3557] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7] cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--ux-line)] text-[var(--ux-ink)] hover:border-[var(--ux-accent)] cursor-pointer"
                   >
                     Không, giữ nguyên
                   </button>
@@ -3649,7 +3649,7 @@ export function LyricGrooveSketchpadSection({
                 <div className="space-y-2">
                   <h2
                     id="studio-confirm-modal-title"
-                    className="font-display text-lg font-semibold text-[#070B14] dark:text-[#F1F5F9]"
+                    className="font-display text-lg font-semibold text-[var(--ux-ink)]"
                   >
                     {confirmModal.kind === 'save-changes'
                       ? 'Xác nhận lưu chỉnh sửa?'
@@ -3775,16 +3775,16 @@ export function LyricGrooveSketchpadSection({
             }
           }}
         >
-          <div className="max-w-2xl w-full max-h-[85vh] flex flex-col rounded-xl border border-[#CBD8E6] dark:border-[#1E314E] bg-white dark:bg-[#0B1220] shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E2ECF5] dark:border-[#182740]">
+          <div className="max-w-2xl w-full max-h-[85vh] flex flex-col rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--ux-line)]">
               <div className="min-w-0">
                 <h2
                   id="studio-history-modal-title"
-                  className="font-display text-base sm:text-lg font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate"
+                  className="font-display text-base sm:text-lg font-semibold text-[var(--ux-ink)] truncate"
                 >
                   Lịch sử phiên bản lưu — {activeDraft.title}
                 </h2>
-                <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+                <p className="text-xs text-[var(--ux-ink-2)]">
                   Mỗi lần xác nhận sửa đều lưu thành một phiên bản riêng để bạn quay lại bất cứ lúc nào.
                 </p>
               </div>
@@ -3793,7 +3793,7 @@ export function LyricGrooveSketchpadSection({
                 aria-label="Đóng lịch sử phiên bản"
                 data-testid="close-history-modal-btn"
                 onClick={() => setShowHistoryModal(false)}
-                className="p-1.5 rounded-lg border border-[#DCE6F2] dark:border-[#1E314E] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -3801,7 +3801,7 @@ export function LyricGrooveSketchpadSection({
 
             <div className="flex-1 overflow-y-auto p-5 space-y-2.5">
               {draftVersions.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#CBD8E6] dark:border-[#1E314E] p-6 text-center text-xs text-[#475569] dark:text-[#94A3B8]">
+                <div className="rounded-lg border border-dashed border-[var(--ux-line-2)] p-6 text-center text-xs text-[var(--ux-ink-2)]">
                   Chưa có phiên bản lưu nào. Hãy bấm Lưu chỉnh sửa để ghi nhận phiên bản đầu tiên.
                 </div>
               ) : (
@@ -3824,23 +3824,23 @@ export function LyricGrooveSketchpadSection({
                       data-testid={`version-item-v${ver.versionNumber}`}
                       className={`rounded-lg border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                         matchesSaved
-                          ? 'border-sky-400/60 dark:border-sky-700/70 bg-sky-50/45 dark:bg-sky-950/20'
-                          : 'border-[#DCE6F2] dark:border-[#182740] bg-[#F8FAFC]/65 dark:bg-[#08101E]/70'
+                          ? 'border-[var(--ux-accent)]/45 bg-[var(--ux-accent-soft)]'
+                          : 'border-[var(--ux-line)] bg-[var(--ux-surface-2)]'
                       }`}
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono font-bold text-[#0369A1] dark:text-[#38BDF8] tabular-nums">
+                          <span className="font-mono font-bold text-[var(--ux-accent)] tabular-nums">
                             v{ver.versionNumber}
                           </span>
-                          <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-[#475569] dark:text-[#94A3B8]">
+                          <span aria-hidden="true" className="text-[var(--ux-ink-3)]">·</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-[var(--ux-ink-2)]">
                             <Clock className="w-3 h-3" aria-hidden="true" />
                             {formattedTime}
                           </span>
                           {idx === 0 && (
                             <>
-                              <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                              <span aria-hidden="true" className="text-[var(--ux-ink-3)]">·</span>
                               <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                                 Mới nhất
                               </span>
@@ -3848,19 +3848,19 @@ export function LyricGrooveSketchpadSection({
                           )}
                           {matchesSaved && (
                             <>
-                              <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                              <span className="text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                              <span aria-hidden="true" className="text-[var(--ux-ink-3)]">·</span>
+                              <span className="text-[11px] font-semibold text-[var(--ux-accent)]">
                                 Đang lưu hiện tại
                               </span>
                             </>
                           )}
                         </div>
 
-                        <div className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+                        <div className="text-xs font-semibold text-[var(--ux-ink)]">
                           {ver.note}
                         </div>
 
-                        <div className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
+                        <div className="text-[11px] text-[var(--ux-ink-2)] truncate">
                           {ver.snapshot.title} · {ver.snapshot.keyRoot} {ver.snapshot.scaleMode === 'minor' ? 'Thứ' : 'Trưởng'} ·{' '}
                           <span className="font-mono tabular-nums">{ver.snapshot.bpm} BPM</span> ·{' '}
                           <span className="font-mono tabular-nums">{ver.snapshot.sections.length} đoạn</span> ·{' '}
@@ -3873,7 +3873,7 @@ export function LyricGrooveSketchpadSection({
                           type="button"
                           data-testid={`restore-version-btn-v${ver.versionNumber}`}
                           onClick={() => handleRestoreVersion(ver)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white transition-colors whitespace-nowrap cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ux-accent)] hover:opacity-90 text-[var(--ux-accent-ink)] transition-opacity whitespace-nowrap cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Quay về bản này</span>
@@ -3885,7 +3885,7 @@ export function LyricGrooveSketchpadSection({
                             data-testid={`delete-version-btn-v${ver.versionNumber}`}
                             aria-label={`Xóa phiên bản v${ver.versionNumber}`}
                             onClick={() => void handleDeleteVersion(ver.id)}
-                            className="p-1.5 rounded-lg border border-[#DCE6F2] dark:border-[#1E314E] text-[#64748B] hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg border border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>

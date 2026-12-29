@@ -1,3 +1,4 @@
+// Lucian UX/UI Prompt #426 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#426
 import { ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
 import { GALLERY_ARTWORKS, HERO_METRICS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
 import {
@@ -26,12 +27,12 @@ export function HeroSection({
     <section
       id="overview"
       data-template={template}
-      className="scroll-mt-24 pt-6 sm:pt-10 pb-6 space-y-10 sm:space-y-12"
+      className="scroll-mt-24 pt-3 sm:pt-5 pb-4 space-y-5 sm:space-y-6"
     >
       {/* Top Utility Strip: Identity Note + Multi-Template Switcher + Theme Switch */}
-      <div className="space-y-4 border-b border-[#DCE6F2]/75 dark:border-[#182740]/80 pb-5">
+      <div className="space-y-3 border-b border-[var(--ux-line)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
+          <p className="text-xs sm:text-sm font-medium text-[var(--ux-accent)] tracking-wide">
             {PORTFOLIO_PROFILE.fullLegalName} · {PORTFOLIO_PROFILE.birthInfo} ·{' '}
             {PORTFOLIO_PROFILE.location}
           </p>
@@ -41,12 +42,12 @@ export function HeroSection({
             type="button"
             onClick={onToggleTheme}
             aria-label="Chuyển đổi giao diện Sáng / Tối"
-            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#DCE6F2] dark:border-[#1E3250] bg-white/90 dark:bg-[#0B1220]/90 text-xs font-medium text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] dark:hover:border-[#38BDF8] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-xs font-medium text-[var(--ux-ink)] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
-              <Moon className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             ) : (
-              <Sun className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+              <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
             )}
             <span id="theme-text">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
           </button>
@@ -62,47 +63,47 @@ export function HeroSection({
         />
       </div>
 
-      {/* 1. HIỆN ĐẠI — Bento Kỹ Thuật Sắc Nét */}
+      {/* 1. HIỆN ĐẠI — Lucian Editorial Bento & Unified #426 Stats Band */}
       {template === 'modern' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-            <div className="lg:col-span-8 rounded-3xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-6 sm:p-9 lg:p-10 flex flex-col justify-between gap-8 soft-card">
-              <div className="space-y-4">
-                <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1] dark:text-[#38BDF8]">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8 rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-4 soft-card">
+              <div className="space-y-3">
+                <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">
                   Kiến Trúc Hệ Thống &amp; Tích Hợp AI · MISA SJC
                 </p>
-                <h1 className="font-display font-semibold text-4xl sm:text-5xl leading-[1.08] tracking-[-0.02em] text-[#070B14] dark:text-[#F1F5F9] text-balance">
+                <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] leading-[1.08] tracking-[-0.025em] text-[var(--ux-ink)] text-balance">
                   Xây Dựng Nền Tảng .NET Chịu Tải Cao &amp; Luồng AI Thực Chiến.
                 </h1>
-                <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-2xl text-pretty">
+                <p className="text-sm sm:text-base text-[var(--ux-ink-2)] leading-relaxed max-w-2xl text-pretty">
                   Gần 4 năm làm chủ C# .NET Core 8, Clean Architecture, Oracle/PostgreSQL dưới
                   50ms và điều phối hệ sinh thái AI Agent (Claude, Gemini, Codex, Grok) trong môi
                   trường ngân hàng, bệnh viện thông minh và AI Media.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-[#E9F0F8] dark:border-[#152339]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-4 border-t border-[var(--ux-line)]">
                 <div>
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
                     Trọng Tâm Backend
                   </p>
-                  <p className="text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] mt-0.5">
+                  <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     C# .NET 8 · CQRS · Kafka
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
                     Cơ Sở Dữ Liệu
                   </p>
-                  <p className="text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] mt-0.5">
+                  <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     Oracle · PostgreSQL · Redis
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--ux-ink-3)]">
                     Điều Phối AI Agent
                   </p>
-                  <p className="text-sm font-semibold text-[#070B14] dark:text-[#F1F5F9] mt-0.5">
+                  <p className="text-sm font-semibold text-[var(--ux-ink)] mt-0.5">
                     Claude · Gemini · Codex · Grok
                   </p>
                 </div>
@@ -111,7 +112,7 @@ export function HeroSection({
               <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="#systems"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white font-semibold text-sm transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm transition-all duration-200 whitespace-nowrap"
                 >
                   <span>Khám Phá Hệ Thống</span>
                   <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -122,15 +123,15 @@ export function HeroSection({
                     e.preventDefault();
                     onOpenGalleryScreen();
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#CBD8E6] dark:border-[#1E3250] bg-[#F5F8FC] dark:bg-[#0E1729] hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-[#070B14] dark:text-[#F1F5F9] font-medium text-sm transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-[var(--ux-ink)] font-medium text-sm transition-all duration-200 whitespace-nowrap"
                 >
                   <span>Triển Lãm Ảnh ({GALLERY_ARTWORKS.length})</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowUpRight className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
                 </a>
               </div>
             </div>
 
-            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#1B2B44] bg-[#060B14] min-h-[340px] lg:min-h-0">
+            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-24px_var(--ux-shadow-strong)] bg-[#07080D] min-h-[280px] lg:h-[385px] lg:max-h-[385px] group">
               <img
                 src={PORTFOLIO_PROFILE.realPortraitSrc}
                 alt={`Chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -140,29 +141,30 @@ export function HeroSection({
                 decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-[50%_18%]"
+                className="w-full h-full object-cover object-[50%_18%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#030712]/95 via-[#061224]/65 to-transparent pointer-events-none" />
-              <figcaption className="absolute inset-x-0 bottom-0 p-6 text-white space-y-1">
-                <p className="text-xs font-mono text-[#38BDF8]">Hà Nội · 0352 988 596</p>
-                <p className="font-display text-2xl font-semibold text-white">
+              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/70 to-transparent pointer-events-none" />
+              <figcaption className="absolute inset-x-0 bottom-0 p-4 text-[#F4F0E8] space-y-0.5">
+                <p className="text-[11px] font-mono text-[#B7A4FF]">Hà Nội · 0352 988 596</p>
+                <p className="font-display text-lg sm:text-xl font-semibold text-white">
                   {PORTFOLIO_PROFILE.fullLegalName}
                 </p>
-                <p className="text-xs text-slate-300">{PORTFOLIO_PROFILE.role}</p>
+                <p className="text-xs text-[#F4F0E8]/75">{PORTFOLIO_PROFILE.role}</p>
               </figcaption>
             </figure>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {/* Lucian #426 Unified Stats Bar with Hairline Dividers */}
+          <div className="rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-28px_var(--ux-shadow-strong)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--ux-line)]">
             {HERO_METRICS.map((metric) => (
               <div
                 key={metric.id}
-                className="soft-card p-5 rounded-2xl bg-white/90 dark:bg-[#0B1220]/90 border border-[#DCE6F2] dark:border-[#182740] space-y-1.5"
+                className="p-3.5 sm:p-4 space-y-0.5 transition-colors hover:bg-[var(--ux-surface-2)]/55"
               >
-                <div className="font-mono tabular-nums text-2xl sm:text-[28px] font-medium text-[#0A192F] dark:text-[#F1F5F9]">
+                <div className="font-mono tabular-nums text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] text-[var(--ux-ink)]">
                   {metric.value}
                 </div>
-                <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-snug">
+                <p className="text-xs sm:text-sm text-[var(--ux-ink-2)] leading-snug">
                   {metric.label}
                 </p>
               </div>
@@ -175,7 +177,6 @@ export function HeroSection({
       {template === 'classical' && (
         <div className="rounded-3xl border-2 border-[#CBB58D] dark:border-[#4F3B24] bg-[#FBF6EC] dark:bg-[#120E0B] p-2 sm:p-3 shadow-[0_24px_60px_-24px_rgba(92,61,32,0.22)]">
           <div className="rounded-2xl border border-[#DFCDAE] dark:border-[#3A2B1B] p-6 sm:p-10 lg:p-12 space-y-9 text-center">
-            {/* Symmetrical Red Seal Header */}
             <div className="flex flex-col items-center gap-3">
               <div className="inline-flex items-center gap-3">
                 <span aria-hidden="true" className="h-px w-10 bg-[#B48332] dark:bg-[#D4A359]" />
@@ -199,7 +200,6 @@ export function HeroSection({
               </p>
             </div>
 
-            {/* Framed Ceremonial Portrait + flanking motto */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center max-w-5xl mx-auto">
               <div className="lg:col-span-4 text-left lg:text-right space-y-4 order-2 lg:order-1">
                 <div className="p-4 border border-[#DFCDAE] dark:border-[#3A2B1B] bg-[#F5ECDA]/75 dark:bg-[#19130F] rounded-xl space-y-1">
@@ -282,7 +282,6 @@ export function HeroSection({
               </a>
             </div>
 
-            {/* 4 Classical Plaque Metrics */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-[#DFCDAE] dark:border-[#3A2B1B]">
               {HERO_METRICS.map((metric) => (
                 <div
@@ -307,7 +306,7 @@ export function HeroSection({
         <div className="max-w-3xl mx-auto py-4 sm:py-8 space-y-10">
           <div className="space-y-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-[#CBD5E1] dark:border-[#243041] bg-[#0B1220] shrink-0">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line)] bg-[#0B0C14] shrink-0">
                 <img
                   src={PORTFOLIO_PROFILE.realPortraitSrc}
                   alt={`Chân dung tĩnh lặng của ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -321,20 +320,20 @@ export function HeroSection({
                 />
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-mono text-[#64748B] dark:text-[#94A3B8]">
+                <p className="text-xs font-mono text-[var(--ux-ink-3)]">
                   Nhật Ký Tĩnh Lặng · {PORTFOLIO_PROFILE.fullLegalName}
                 </p>
-                <p className="text-sm font-medium text-[#334155] dark:text-[#CBD5E1]">
+                <p className="text-sm font-medium text-[var(--ux-ink-2)]">
                   {PORTFOLIO_PROFILE.role}
                 </p>
               </div>
             </div>
 
-            <h1 className="font-display font-medium text-3xl sm:text-5xl leading-[1.18] tracking-[-0.015em] text-[#1E293B] dark:text-[#E2E8F0] text-balance">
+            <h1 className="font-display font-medium text-3xl sm:text-5xl leading-[1.18] tracking-[-0.015em] text-[var(--ux-ink)] text-balance">
               Viết những dòng code sạch, ít ồn ào và bền bỉ theo năm tháng.
             </h1>
 
-            <p className="text-base sm:text-lg text-[#475569] dark:text-[#94A3B8] leading-[1.85] text-pretty">
+            <p className="text-base sm:text-lg text-[var(--ux-ink-2)] leading-[1.85] text-pretty">
               Tôi thích sự tĩnh lặng khi đào sâu vào một truy vấn Oracle hay kiến trúc CQRS — nơi
               mọi vấn đề phức tạp đều được tách nhỏ gọn ghẽ. Từ Agribank, Phenikaa MEC đến MISA
               OneAI, sự tập trung thầm lặng luôn tạo nên hệ thống đáng tin cậy nhất.
@@ -343,11 +342,11 @@ export function HeroSection({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <a
                 href="#systems"
-                className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9] underline underline-offset-8 decoration-[#94A3B8] hover:decoration-[#0284C7] transition-colors whitespace-nowrap"
+                className="text-sm font-semibold text-[var(--ux-ink)] underline underline-offset-8 decoration-[var(--ux-line-2)] hover:decoration-[var(--ux-accent)] transition-colors whitespace-nowrap"
               >
                 Đọc ghi chép 06 hệ thống ↓
               </a>
-              <span aria-hidden="true" className="text-[#CBD5E1] dark:text-[#334155]">
+              <span aria-hidden="true" className="text-[var(--ux-line-2)]">
                 ·
               </span>
               <a
@@ -356,20 +355,20 @@ export function HeroSection({
                   e.preventDefault();
                   onOpenGalleryScreen();
                 }}
-                className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-colors whitespace-nowrap"
+                className="text-sm font-medium text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] transition-colors whitespace-nowrap"
               >
                 Ghé phòng tranh yên tĩnh ({GALLERY_ARTWORKS.length}) →
               </a>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-6 border-y border-[#E2E8F0] dark:border-[#1E293B]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-6 border-y border-[var(--ux-line)]">
             {HERO_METRICS.map((metric) => (
               <div key={metric.id} className="space-y-1">
-                <div className="font-mono text-xl sm:text-2xl font-medium text-[#0F172A] dark:text-[#E2E8F0]">
+                <div className="font-mono text-xl sm:text-2xl font-medium text-[var(--ux-ink)]">
                   {metric.value}
                 </div>
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-snug">
+                <p className="text-xs text-[var(--ux-ink-2)] leading-snug">
                   {metric.label}
                 </p>
               </div>
@@ -381,20 +380,20 @@ export function HeroSection({
       {/* 4. HƯỚNG NGOẠI — Sân Khấu Đậm Nét & Kết Nối Mạnh Mẽ */}
       {template === 'extrovert' && (
         <div className="space-y-6">
-          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#061124] via-[#0B234A] to-[#0369A1] text-white p-6 sm:p-10 lg:p-12 shadow-[0_28px_64px_-22px_rgba(2,132,199,0.55)]">
+          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0B0C16] via-[#18173A] to-[#2F4AC7] text-white p-6 sm:p-10 lg:p-12 shadow-[0_28px_64px_-22px_rgba(106,87,242,0.45)]">
             <div
               aria-hidden="true"
-              className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-[#38BDF8]/15 blur-3xl pointer-events-none"
+              className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-[#B7A4FF]/20 blur-3xl pointer-events-none"
             />
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-6">
-                <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#7DD3FC]">
+                <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#B7A4FF]">
                   OPEN TO COLLABORATE · TEAM SCALE UP TO 60 ENGINEERS
                 </p>
                 <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[60px] leading-[1.04] tracking-[-0.025em] text-white text-balance">
                   Kết Nối Đội Ngũ, Dẫn Nhịp Sản Phẩm &amp; Bứt Tốc Với AI!
                 </h1>
-                <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl text-pretty">
+                <p className="text-base sm:text-lg text-white/80 leading-relaxed max-w-2xl text-pretty">
                   Từ bàn tiệc hackathon cùng đồng đội MISA đến những sprint 60 nhân sự tại Phenikaa
                   MEC — tôi luôn tràn đầy năng lượng khi đồng hành cùng team giải quyết những bài
                   toán nghiệp vụ khó nhất.
@@ -403,14 +402,14 @@ export function HeroSection({
                 <div className="flex flex-wrap items-center gap-3.5 pt-1">
                   <a
                     href="#systems"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#0A192F] hover:bg-[#E0F2FE] font-bold text-sm shadow-lg transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#0D0E16] hover:bg-[#EAE7FF] font-bold text-sm shadow-lg transition-all whitespace-nowrap"
                   >
                     <span>Xem Thành Tích Dự Án</span>
                     <ChevronDown className="w-4 h-4" aria-hidden="true" />
                   </a>
                   <a
                     href="#contact"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white border border-white/25 font-semibold text-sm transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white border border-white/25 font-semibold text-sm transition-all whitespace-nowrap"
                   >
                     <span>Kết Nối &amp; Trò Chuyện Ngay</span>
                     <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -421,7 +420,7 @@ export function HeroSection({
                       e.preventDefault();
                       onOpenGalleryScreen();
                     }}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-white/30 hover:bg-white/10 text-white font-medium text-sm transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-white/25 hover:bg-white/10 text-white font-medium text-sm transition-colors whitespace-nowrap"
                   >
                     <span>Album Đồng Đội ({GALLERY_ARTWORKS.length})</span>
                   </a>
@@ -429,7 +428,7 @@ export function HeroSection({
               </div>
 
               <div className="lg:col-span-5">
-                <figure className="relative rounded-2xl overflow-hidden border-2 border-[#38BDF8]/45 bg-[#050C18] aspect-[4/4] sm:aspect-[5/4] lg:aspect-[4/5] max-w-sm mx-auto shadow-2xl">
+                <figure className="relative rounded-2xl overflow-hidden border border-white/25 bg-[#07080D] aspect-[4/4] sm:aspect-[5/4] lg:aspect-[4/5] max-w-sm mx-auto shadow-2xl">
                   <img
                     src={PORTFOLIO_PROFILE.realPortraitSrc}
                     alt={`Chân dung năng lượng của ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -441,9 +440,9 @@ export function HeroSection({
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-[50%_18%]"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712]/95 via-[#071426]/65 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/65 to-transparent" />
                   <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white">
-                    <p className="font-mono text-xs text-[#38BDF8]">LEVEL UP WITH AI · HẠ LONG</p>
+                    <p className="font-mono text-xs text-[#B7A4FF]">LEVEL UP WITH AI · HẠ LONG</p>
                     <p className="font-display text-2xl font-bold">{PORTFOLIO_PROFILE.fullLegalName}</p>
                   </figcaption>
                 </figure>
@@ -451,16 +450,13 @@ export function HeroSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--ux-line)]">
             {HERO_METRICS.map((metric) => (
-              <div
-                key={metric.id}
-                className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-white to-[#F0F7FF] dark:from-[#0D192E] dark:to-[#091221] border border-[#BFDBFE] dark:border-[#1E3A5F] space-y-1.5"
-              >
-                <div className="font-mono tabular-nums text-3xl font-bold text-[#1D4ED8] dark:text-[#38BDF8]">
+              <div key={metric.id} className="p-5 sm:p-6 space-y-1.5">
+                <div className="font-mono tabular-nums text-3xl font-bold text-[var(--ux-accent)]">
                   {metric.value}
                 </div>
-                <p className="text-xs sm:text-sm font-medium text-[#334155] dark:text-[#CBD5E1]">
+                <p className="text-xs sm:text-sm font-medium text-[var(--ux-ink-2)]">
                   {metric.label}
                 </p>
               </div>
@@ -479,22 +475,21 @@ export function HeroSection({
               <span className="text-[#2563EB] dark:text-[#60A5FA]">BUILD FAST &amp; SHIP CLEAN</span>
             </div>
 
-            <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[58px] leading-[1.06] tracking-[-0.025em] text-[#0F172A] dark:text-white text-balance">
+            <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[58px] leading-[1.06] tracking-[-0.025em] text-[var(--ux-ink)] text-balance">
               Code Chắc Tay, Bắt Nhịp Công Nghệ Nhanh &amp; Không Ngại Thử Thách!
             </h1>
 
-            <p className="text-base sm:text-[17px] text-[#334155] dark:text-[#CBD5E1] leading-relaxed max-w-2xl text-pretty">
+            <p className="text-base sm:text-[17px] text-[var(--ux-ink-2)] leading-relaxed max-w-2xl text-pretty">
               Sinh năm 2002 nhưng đã chinh chiến qua Agribank, Phenikaa MEC 60 devs và MISA OneAI
               — kết hợp tốc độ của thế hệ trẻ cùng tư duy hệ thống bài bản, biến ý tưởng phức tạp
               thành sản phẩm chạy thật cực mượt.
             </p>
 
-            {/* Compact 2x2 Vibrant KPI Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {HERO_METRICS.map((metric, idx) => (
                 <div
                   key={metric.id}
-                  className={`p-3.5 rounded-2xl border-2 bg-white dark:bg-[#0B1220] space-y-0.5 ${
+                  className={`p-3.5 rounded-2xl border-2 bg-[var(--ux-surface)] space-y-0.5 ${
                     idx % 2 === 0
                       ? 'border-[#2563EB]/40 dark:border-[#3B82F6]/50'
                       : 'border-[#0D9488]/40 dark:border-[#2DD4BF]/50'
@@ -509,7 +504,7 @@ export function HeroSection({
                   >
                     {metric.value}
                   </p>
-                  <p className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] leading-tight">
+                  <p className="text-[11px] font-medium text-[var(--ux-ink-2)] leading-tight">
                     {metric.label}
                   </p>
                 </div>
@@ -530,7 +525,7 @@ export function HeroSection({
                   e.preventDefault();
                   onOpenGalleryScreen();
                 }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border-2 border-[#0F172A] dark:border-[#38BDF8] bg-white dark:bg-[#0B1220] text-[#0F172A] dark:text-white font-bold text-sm transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border-2 border-[#0F172A] dark:border-[#38BDF8] bg-[var(--ux-surface)] text-[var(--ux-ink)] font-bold text-sm transition-colors whitespace-nowrap"
               >
                 <span>Check Album {GALLERY_ARTWORKS.length} Ảnh</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -538,14 +533,13 @@ export function HeroSection({
             </div>
           </div>
 
-          {/* Offset Layered Neo-Studio Portrait Frame (contained cleanly in padding) */}
           <div className="lg:col-span-5 px-3 py-2">
             <div className="relative max-w-[370px] mx-auto">
               <div
                 aria-hidden="true"
                 className="absolute inset-0 translate-x-3 translate-y-3 rounded-3xl bg-gradient-to-br from-[#2563EB] to-[#0D9488]"
               />
-              <figure className="relative rounded-3xl overflow-hidden border-2 border-[#0F172A] dark:border-white bg-[#060B14] aspect-[4/5]">
+              <figure className="relative rounded-3xl overflow-hidden border-2 border-[#0F172A] dark:border-white bg-[#07080D] aspect-[4/5]">
                 <img
                   src={PORTFOLIO_PROFILE.realPortraitSrc}
                   alt={`Chân dung năng động kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -571,7 +565,6 @@ export function HeroSection({
       {/* 6. HOÀI CỔ — Tạp Chí Giấy Cũ, Máy Chữ & Khung Ảnh Polaroid 35mm */}
       {template === 'retro' && (
         <div className="rounded-2xl border-2 border-dashed border-[#A67B5B] dark:border-[#785535] bg-[#F4ECD8] dark:bg-[#16120E] p-6 sm:p-9 lg:p-10 space-y-8 shadow-inner">
-          {/* Newspaper / Archival Masthead */}
           <div className="border-y-2 border-[#432818] dark:border-[#D6B89C] py-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#5C3D2E] dark:text-[#D6B89C]">
             <span className="font-bold tracking-wider uppercase">
               ẤN BẢN LƯU TRỮ SỐ 04 · HÀ NỘI (2022 – 2026)
@@ -613,7 +606,6 @@ export function HeroSection({
               </div>
             </div>
 
-            {/* Polaroid Printed Portrait Card */}
             <div className="lg:col-span-5 flex justify-center">
               <figure className="p-3.5 pb-7 bg-white dark:bg-[#231C15] border border-[#D4C3A3] dark:border-[#4A3B2C] shadow-[0_18px_36px_-16px_rgba(67,40,24,0.35)] max-w-[300px] w-full rounded-sm">
                 <div className="aspect-[4/4.6] overflow-hidden bg-[#16120E] border border-[#E5D7BF] dark:border-[#3A2D20]">

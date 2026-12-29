@@ -371,7 +371,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Auto-Rescheduler Control Bar */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* Day / Week toggle */}
@@ -409,10 +409,10 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                       key={offset}
                       type="button"
                       onClick={() => setSelectedDay(offset)}
-                      className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+                      className={`rounded-md border px-2 py-1 text-xs transition-colors cursor-pointer ${
                         selectedDay === offset
-                          ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] font-semibold'
+                          : 'border-[var(--ux-line)] text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)]'
                       }`}
                     >
                       {info.weekday} <span className="font-mono tabular-nums text-[11px]">{info.dateStr}</span>
@@ -451,7 +451,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                   runAutoReschedule(db.blocks, selectedDay, db.energyProfile, { optimizeEnergy: true })
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer"
             >
               <Wand2 className="h-3.5 w-3.5" />
               <span>Tối ưu theo Năng lượng</span>
@@ -609,7 +609,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Left Task Inbox & Sync Hub */}
         <div className="xl:col-span-4 space-y-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -752,7 +752,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           </div>
 
           {/* Multi-Calendar Sync Hub */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3.5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
@@ -889,7 +889,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
         </div>
 
         {/* Right Interactive Time-Blocking Calendar */}
-        <div className="xl:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden">
+        <div className="xl:col-span-8 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] overflow-hidden">
           {/* Energy Zone Legend Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-4">

@@ -107,8 +107,8 @@ export function GallerySection({
   return (
     <section id="gallery" className="pt-8 sm:pt-12 pb-8 space-y-10">
       {/* Exhibition Header & Controls with Subtle Sakura Backdrop */}
-      <div className="space-y-6 border-b border-[#DCE6F2] dark:border-[#182740] pb-8">
-        <div className="relative rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 p-6 sm:p-8 lg:p-10 space-y-6 soft-card">
+      <div className="space-y-6 border-b border-[var(--ux-line)] pb-8">
+        <div className="relative rounded-3xl overflow-hidden bg-[var(--ux-surface)] p-6 sm:p-8 lg:p-10 space-y-6 soft-card">
           {/* Atmospheric Background Artwork (strictly backdrop, never foreground focus) */}
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
             <img
@@ -116,10 +116,10 @@ export function GallerySection({
               alt=""
               loading="eager"
               decoding="async"
-              className="w-full h-full object-cover object-center opacity-[0.22] dark:opacity-[0.28]"
+              className="w-full h-full object-cover object-center opacity-[0.2] dark:opacity-[0.24]"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/40 dark:from-[#0B1220] dark:via-[#0B1220]/88 dark:to-[#0B1220]/35" />
-            <div className="absolute inset-0 bg-gradient-to-t from-white/80 via-transparent to-white/35 dark:from-[#0B1220]/85 dark:via-transparent dark:to-[#0B1220]/40" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[var(--ux-surface)] via-[var(--ux-surface)]/90 to-[var(--ux-surface)]/40" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[var(--ux-surface)]/85 via-transparent to-[var(--ux-surface)]/35" />
           </div>
 
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
@@ -129,7 +129,7 @@ export function GallerySection({
                 e.preventDefault();
                 onBackToProfile();
               }}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0369A1] dark:hover:text-[#38BDF8] transition-colors"
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Quay Lại Hồ Sơ Kỹ Sư</span>
@@ -140,12 +140,12 @@ export function GallerySection({
               type="button"
               onClick={onToggleTheme}
               aria-label="Chuyển đổi giao diện Sáng / Tối"
-              className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#DCE6F2] dark:border-[#1E3250] bg-white/90 dark:bg-[#0B1220]/90 text-xs font-medium text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] dark:hover:border-[#38BDF8] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-xs font-medium text-[var(--ux-ink)] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {theme === 'dark' ? (
-                <Moon className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
               ) : (
-                <Sun className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+                <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
               )}
               <span id="theme-text">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
             </button>
@@ -153,13 +153,13 @@ export function GallerySection({
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
-              <p className="text-xs sm:text-sm font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
+              <p className="text-xs font-mono uppercase tracking-[0.12em] font-semibold text-[var(--ux-accent)]">
                 Không Gian Trưng Bày Thị Giác · Thuận Lê
               </p>
-              <h1 className="font-display font-semibold text-4xl sm:text-5xl tracking-[-0.02em] text-[#070B14] dark:text-[#F1F5F9] leading-[1.08] text-balance">
+              <h1 className="font-display font-semibold text-4xl sm:text-5xl tracking-[-0.025em] text-[var(--ux-ink)] leading-[1.08] text-balance">
                 Triển Lãm Ảnh, Video &amp; Kỷ Niệm Đời Thường
               </h1>
-              <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed text-pretty">
+              <p className="text-sm sm:text-base text-[var(--ux-ink-2)] leading-relaxed text-pretty">
                 {counts.all} khoảnh khắc được tuyển chọn và nén chuẩn WebP / H.264 giữ trọn từng tỷ
                 lệ khung hình gốc — chọn ngay 1 trong 6 phong cách trưng bày bên dưới.
               </p>
@@ -170,7 +170,7 @@ export function GallerySection({
                 id="start-slideshow-btn"
                 type="button"
                 onClick={handleOpenSlideshow}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white font-semibold text-sm shadow-[0_10px_24px_-8px_rgba(10,25,47,0.4)] dark:shadow-[0_10px_24px_-8px_rgba(2,132,199,0.5)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Expand className="w-4 h-4" aria-hidden="true" />
                 <span>Xem Toàn Màn Hình ({visibleArtworks.length})</span>
@@ -179,25 +179,23 @@ export function GallerySection({
           </div>
         </div>
 
-        {/* Template Switcher Bar + Category Filter Tabs + Instant Search */}
+        {/* Template Switcher Bar + Category Filter Tabs + Instant Search (clean single-layer toolbar) */}
         <div className="space-y-4 pt-1">
-          <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#182740] bg-white/80 dark:bg-[#0B1220]/80 px-4 py-3">
-            <TemplateSwitcherBar
-              id="gallery-template-switcher"
-              label="Phong Cách Phòng Tranh"
-              ariaLabel="Chọn phong cách bố cục triển lãm ảnh"
-              options={GALLERY_TEMPLATE_OPTIONS}
-              activeId={galleryTemplate}
-              onChange={handleTemplateChange}
-            />
-          </div>
+          <TemplateSwitcherBar
+            id="gallery-template-switcher"
+            label="Phong Cách Phòng Tranh"
+            ariaLabel="Chọn phong cách bố cục triển lãm ảnh"
+            options={GALLERY_TEMPLATE_OPTIONS}
+            activeId={galleryTemplate}
+            onChange={handleTemplateChange}
+          />
 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
             <div
               id="gallery-filters"
               role="tablist"
               aria-label="Lọc bộ sưu tập ảnh theo chủ đề"
-              className="flex items-center gap-1 p-1.5 rounded-xl bg-[#E8F0F9] dark:bg-[#0B1426] border border-[#DCE6F2] dark:border-[#182740] overflow-x-auto max-w-full"
+              className="flex items-center gap-1 p-1.5 rounded-2xl bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] overflow-x-auto max-w-full"
             >
               {filterTabs.map((tab) => {
                 const isActive = selectedCategory === tab.id;
@@ -208,10 +206,10 @@ export function GallerySection({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setSelectedCategory(tab.id)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-3.5 py-2 rounded-xl text-xs transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-white dark:bg-[#14233E] text-[#070B14] dark:text-[#F1F5F9] shadow-[0_2px_8px_-2px_rgba(10,25,47,0.12)]'
-                        : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-[#F1F5F9]'
+                        ? 'bg-[var(--ux-surface)] text-[var(--ux-ink)] font-semibold shadow-[0_0_0_1px_var(--ux-line-2),0_4px_12px_-4px_var(--ux-shadow)]'
+                        : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] font-medium'
                     }`}
                   >
                     {tab.label}
@@ -223,7 +221,7 @@ export function GallerySection({
             {/* Instant Search */}
             <div className="relative w-full lg:w-80 shrink-0">
               <Search
-                className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[var(--ux-ink-3)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -233,14 +231,14 @@ export function GallerySection({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Tìm kiếm ảnh theo tiêu đề hoặc kỷ niệm"
                 placeholder="Tìm ảnh (hoa đào, MISA...)"
-                className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 text-xs sm:text-sm text-[#070B14] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0284C7] dark:focus:border-[#38BDF8] transition-colors"
+                className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] text-xs sm:text-sm text-[var(--ux-ink)] placeholder:text-[var(--ux-ink-3)] focus:outline-none focus:shadow-[0_0_0_1px_var(--ux-accent)] transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-[#64748B] hover:text-[#070B14] dark:hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-[var(--ux-ink-3)] hover:text-[var(--ux-ink)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -256,12 +254,12 @@ export function GallerySection({
           <figure
             id="timelapse-featured-stage"
             data-gallery-card="true"
-            className="lg:col-span-12 soft-card rounded-3xl overflow-hidden border border-[#1B3358]/70 dark:border-[#1E355A] bg-gradient-to-br from-[#060E1D] via-[#05080F] to-[#081529] text-white grid grid-cols-1 lg:grid-cols-12 items-stretch"
+            className="lg:col-span-12 rounded-3xl overflow-hidden shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_28px_60px_-24px_rgba(10,8,30,0.65)] bg-[#0B0C13] text-[#F4F0E8] grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
-            <div className="lg:col-span-7 relative min-h-[380px] sm:min-h-[470px] lg:min-h-[520px] bg-[#03060D] flex items-center justify-center overflow-hidden">
+            <div className="lg:col-span-7 relative min-h-[380px] sm:min-h-[470px] lg:min-h-[520px] bg-[#07080D] flex items-center justify-center overflow-hidden">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(2,132,199,0.16),transparent_68%)] pointer-events-none"
+                className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(106,87,242,0.18),transparent_68%)] pointer-events-none"
               />
 
               {inlinePlayingVideoId === videoSpotlight.id ? (
@@ -273,7 +271,7 @@ export function GallerySection({
                   loop
                   muted
                   playsInline
-                  className="relative z-10 w-full h-full max-h-[540px] object-contain bg-[#03060D]"
+                  className="relative z-10 w-full h-full max-h-[540px] object-contain bg-[#07080D]"
                 />
               ) : (
                 <button
@@ -291,8 +289,8 @@ export function GallerySection({
                     decoding="async"
                     className="w-full h-full max-h-[540px] object-cover object-[50%_58%] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#03060D]/80 via-[#03060D]/20 to-transparent flex flex-col items-center justify-center gap-3">
-                    <span className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#0284C7]/92 hover:bg-[#0284C7] text-white border border-white/40 flex items-center justify-center shadow-[0_18px_40px_-8px_rgba(2,132,199,0.85)] transition-transform duration-200 group-hover:scale-105">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07080D]/85 via-[#07080D]/20 to-transparent flex flex-col items-center justify-center gap-3">
+                    <span className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#6A57F2]/90 hover:bg-[#6A57F2] text-white border border-white/35 flex items-center justify-center shadow-[0_18px_40px_-8px_rgba(106,87,242,0.75)] transition-transform duration-200 group-hover:scale-105">
                       <Play className="w-7 h-7 ml-1" aria-hidden="true" />
                     </span>
                     <span className="text-xs sm:text-sm font-medium text-white/95 tracking-wide">
@@ -303,15 +301,15 @@ export function GallerySection({
               )}
             </div>
 
-            <figcaption className="lg:col-span-5 p-6 sm:p-9 lg:p-10 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-l border-[#182740]">
+            <figcaption className="lg:col-span-5 p-6 sm:p-9 lg:p-10 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-l border-white/10">
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#38BDF8] font-medium">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#B7A4FF] font-medium">
                   <Film className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Không Gian Tâm Điểm · Video Timelapse</span>
-                  <span aria-hidden="true" className="text-slate-500">
+                  <span aria-hidden="true" className="text-white/30">
                     ·
                   </span>
-                  <span className="font-mono tabular-nums text-slate-300">
+                  <span className="font-mono tabular-nums text-white/75">
                     {videoSpotlight.specs.aspect}
                   </span>
                 </div>
@@ -321,40 +319,40 @@ export function GallerySection({
                     <button
                       type="button"
                       onClick={() => onSelectArtwork(videoSpotlight, visibleArtworks)}
-                      className="text-left hover:text-[#38BDF8] transition-colors cursor-pointer"
+                      className="text-left hover:text-[#B7A4FF] transition-colors cursor-pointer"
                     >
                       {videoSpotlight.title}
                     </button>
                   </h2>
-                  <p className="text-xs sm:text-sm font-medium text-[#7DD3FC]">
+                  <p className="text-xs sm:text-sm font-medium text-[#7DB4FF]">
                     {videoSpotlight.subtitle}
                   </p>
                 </div>
 
-                <p className="text-sm sm:text-base text-slate-300 leading-relaxed text-pretty">
+                <p className="text-sm sm:text-base text-[#F4F0E8]/75 leading-relaxed text-pretty">
                   {videoSpotlight.story}
                 </p>
               </div>
 
-              <div className="space-y-5 pt-4 border-t border-[#182740]">
+              <div className="space-y-5 pt-4 border-t border-white/10">
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                   <div>
-                    <dt className="text-slate-400">Định dạng</dt>
+                    <dt className="text-white/50">Định dạng</dt>
                     <dd className="font-mono text-white mt-0.5">{videoSpotlight.specs.format}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">Tối ưu hóa</dt>
-                    <dd className="font-mono text-[#38BDF8] mt-0.5">
+                    <dt className="text-white/50">Tối ưu hóa</dt>
+                    <dd className="font-mono text-[#7EE8C0] mt-0.5">
                       {videoSpotlight.specs.fileSize}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">Ánh sáng</dt>
-                    <dd className="text-slate-200 mt-0.5">{videoSpotlight.specs.lighting}</dd>
+                    <dt className="text-white/50">Ánh sáng</dt>
+                    <dd className="text-[#F4F0E8]/85 mt-0.5">{videoSpotlight.specs.lighting}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">Chủ đề</dt>
-                    <dd className="text-slate-200 mt-0.5">{videoSpotlight.specs.concept}</dd>
+                    <dt className="text-white/50">Chủ đề</dt>
+                    <dd className="text-[#F4F0E8]/85 mt-0.5">{videoSpotlight.specs.concept}</dd>
                   </div>
                 </dl>
 
@@ -363,7 +361,7 @@ export function GallerySection({
                     <button
                       type="button"
                       onClick={() => setInlinePlayingVideoId(videoSpotlight.id)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-8px_rgba(2,132,199,0.65)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-8px_rgba(106,87,242,0.65)] transition-colors cursor-pointer"
                     >
                       <Play className="w-4 h-4" aria-hidden="true" />
                       <span>Phát Video Ngay</span>
@@ -372,7 +370,7 @@ export function GallerySection({
                   <button
                     type="button"
                     onClick={() => onSelectArtwork(videoSpotlight, visibleArtworks)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#243D63] hover:border-[#38BDF8] bg-[#0A162B]/60 text-slate-100 hover:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 hover:border-[#B7A4FF]/60 bg-white/5 text-[#F4F0E8] hover:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                   >
                     <Expand className="w-4 h-4" aria-hidden="true" />
                     <span>Mở Toàn Màn Hình</span>
@@ -441,18 +439,18 @@ export function GallerySection({
                 <figure
                   key={artwork.id}
                   data-gallery-card="true"
-                  className={`${spanClass} cv-gallery-card soft-card group rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 grid grid-cols-1 sm:grid-cols-12`}
+                  className={`${spanClass} cv-gallery-card soft-card group rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-12`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectArtwork(artwork, visibleArtworks)}
                     aria-label={`Xem chi tiết tác phẩm ${artwork.title}`}
-                    className="relative sm:col-span-6 min-h-[280px] sm:min-h-[360px] overflow-hidden bg-[#060C18] text-left cursor-pointer"
+                    className="relative sm:col-span-6 min-h-[280px] sm:min-h-[360px] overflow-hidden bg-[#07080D] text-left cursor-pointer"
                   >
                     {hasFailed ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#0A192F] to-[#05080F] text-[#F1F5F9]">
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#07080D] text-[#F4F0E8]">
                         <p className="font-display text-xl font-semibold">{artwork.title}</p>
-                        <p className="text-xs text-[#94A3B8] mt-1">{artwork.specs.format}</p>
+                        <p className="text-xs text-white/60 mt-1">{artwork.specs.format}</p>
                       </div>
                     ) : (
                       <img
@@ -469,7 +467,7 @@ export function GallerySection({
                         className={`w-full h-full object-cover ${objectPosClass} transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]`}
                       />
                     )}
-                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#05080F]/85 border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#07080D]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                       <Expand className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </button>
@@ -477,36 +475,36 @@ export function GallerySection({
                   <figcaption className="sm:col-span-6 p-6 sm:p-7 flex flex-col justify-between gap-4">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-[#0369A1] dark:text-[#38BDF8] truncate">
+                        <span className="font-medium text-[var(--ux-accent)] truncate">
                           {artwork.categoryLabel}
                         </span>
-                        <span className="font-mono tabular-nums text-[#64748B] dark:text-[#94A3B8] shrink-0">
+                        <span className="font-mono tabular-nums text-[var(--ux-ink-3)] shrink-0">
                           {artwork.year}
                         </span>
                       </div>
-                      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#070B14] dark:text-[#F1F5F9] leading-snug">
+                      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--ux-ink)] leading-snug">
                         <button
                           type="button"
                           onClick={() => onSelectArtwork(artwork, visibleArtworks)}
-                          className="text-left hover:text-[#0284C7] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+                          className="text-left hover:text-[var(--ux-accent)] transition-colors cursor-pointer"
                         >
                           {artwork.title}
                         </button>
                       </h2>
-                      <p className="text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
+                      <p className="text-xs font-medium text-[var(--ux-ink-2)]">
                         {artwork.subtitle}
                       </p>
-                      <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed line-clamp-4">
+                      <p className="text-xs sm:text-sm text-[var(--ux-ink-2)] leading-relaxed line-clamp-4">
                         {artwork.story}
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-[#E9F0F8] dark:border-[#152339] flex items-center justify-between gap-2 text-xs text-[#475569] dark:text-[#94A3B8]">
+                    <div className="pt-4 border-t border-[var(--ux-line)] flex items-center justify-between gap-2 text-xs text-[var(--ux-ink-2)]">
                       <span className="font-mono truncate">{artwork.specs.fileSize}</span>
                       <button
                         type="button"
                         onClick={() => onSelectArtwork(artwork, visibleArtworks)}
-                        className="font-semibold text-[#0369A1] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        className="font-semibold text-[var(--ux-accent)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Mở Khung Hình →
                       </button>
@@ -520,18 +518,18 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className={`${spanClass} cv-gallery-card group relative rounded-3xl overflow-hidden border border-[#DCE6F2] dark:border-[#182740] bg-[#060C18] shadow-[0_12px_30px_-18px_rgba(10,25,47,0.22)] hover:shadow-[0_20px_42px_-16px_rgba(2,132,199,0.28)] hover:border-[#0284C7]/60 dark:hover:border-[#38BDF8]/60 transition-all duration-300`}
+                className={`${spanClass} cv-gallery-card group relative rounded-3xl overflow-hidden bg-[#07080D] shadow-[0_0_0_1px_var(--ux-line),0_16px_38px_-20px_var(--ux-shadow-strong)] hover:shadow-[0_0_0_1px_var(--ux-accent),0_22px_48px_-18px_var(--ux-shadow-strong)] transition-all duration-300`}
               >
                 <button
                   type="button"
                   onClick={() => onSelectArtwork(artwork, visibleArtworks)}
                   aria-label={`Xem chi tiết tác phẩm ${artwork.title}`}
-                  className="relative w-full h-[300px] sm:h-[340px] lg:h-[360px] block text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                  className="relative w-full h-[300px] sm:h-[340px] lg:h-[360px] block text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ux-accent)]"
                 >
                   {hasFailed ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#0A192F] to-[#05080F] text-[#F1F5F9]">
+                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#07080D] text-[#F4F0E8]">
                       <p className="font-display text-xl font-semibold">{artwork.title}</p>
-                      <p className="text-xs text-[#94A3B8] mt-1">{artwork.specs.format}</p>
+                      <p className="text-xs text-white/60 mt-1">{artwork.specs.format}</p>
                     </div>
                   ) : (
                     <img
@@ -549,24 +547,24 @@ export function GallerySection({
                     />
                   )}
 
-                  <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#030712]/95 via-[#061224]/65 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/65 to-transparent pointer-events-none" />
 
                   <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
                     {isVideo && (
-                      <span className="w-8 h-8 rounded-full bg-[#0284C7]/90 text-white border border-white/30 flex items-center justify-center shadow-md">
+                      <span className="w-8 h-8 rounded-full bg-[#6A57F2]/90 text-white border border-white/30 flex items-center justify-center shadow-md">
                         <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
                       </span>
                     )}
-                    <span className="w-8 h-8 rounded-full bg-[#05080F]/85 border border-[#38BDF8]/35 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
+                    <span className="w-8 h-8 rounded-full bg-[#07080D]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
                       <Expand className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </div>
 
                   <figcaption className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-white space-y-1.5">
-                    <div className="flex items-center gap-2 text-[11px] text-[#7DD3FC] font-medium">
+                    <div className="flex items-center gap-2 text-[11px] text-[#B7A4FF] font-medium">
                       <span className="truncate">{artwork.categoryLabel}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums text-slate-300 shrink-0">
+                      <span className="font-mono tabular-nums text-white/75 shrink-0">
                         {artwork.specs.aspect}
                       </span>
                     </div>
@@ -578,7 +576,7 @@ export function GallerySection({
                       {artwork.title}
                     </h2>
                     {isLeadSlot && (
-                      <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 max-w-xl">
+                      <p className="text-xs sm:text-sm text-[#F4F0E8]/80 line-clamp-2 max-w-xl">
                         {artwork.story}
                       </p>
                     )}
@@ -991,12 +989,12 @@ export function GallerySection({
       )}
 
       {/* Exhibition Cross-Link Strip back to Profile */}
-      <div className="soft-card p-6 sm:p-8 rounded-3xl border border-[#DCE6F2] dark:border-[#182740] bg-white/95 dark:bg-[#0B1220]/95 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="soft-card p-6 sm:p-8 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#0369A1] dark:text-[#38BDF8] tracking-wide">
+          <p className="text-xs font-mono uppercase tracking-[0.12em] font-semibold text-[var(--ux-accent)]">
             Hồ Sơ Kỹ Thuật &amp; Kinh Nghiệm
           </p>
-          <p className="font-display text-2xl sm:text-[28px] font-semibold text-[#070B14] dark:text-[#F1F5F9]">
+          <p className="font-display text-2xl sm:text-[28px] font-semibold text-[var(--ux-ink)]">
             Xem Nền Tảng Backend .NET &amp; Dự Án Hệ Thống Doanh Nghiệp
           </p>
         </div>
@@ -1006,7 +1004,7 @@ export function GallerySection({
             e.preventDefault();
             onBackToProfile();
           }}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white font-semibold text-sm transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Về Trang Hồ Sơ</span>

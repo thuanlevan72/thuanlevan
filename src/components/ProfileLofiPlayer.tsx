@@ -1,3 +1,4 @@
+// Lucian UX/UI Prompt #474 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#474
 import {
   ChevronDown,
   ChevronUp,
@@ -35,7 +36,8 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
   );
   const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // Start collapsed into a sleek floating glass bar so hero text & portrait captions are never covered
+  const [isCollapsed, setIsCollapsed] = useState(true);
   const [volume, setVolume] = useState(0.42);
   const [activeChord, setActiveChord] = useState<string | null>(null);
   const [awaitingGesture, setAwaitingGesture] = useState(true);
@@ -139,7 +141,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
     };
   }, []);
 
-  // Mini spectrum visualizer (runs rAF only while playing)
+  // Mini spectrum visualizer (runs rAF only while playing & expanded)
   useEffect(() => {
     const canvas = spectrumCanvasRef.current;
     if (!canvas) return;
@@ -175,11 +177,11 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
         const bh = Math.max(3, level * (h - 2));
         ctx.fillStyle = isPlaying
           ? theme === 'dark'
-            ? '#34D399'
-            : '#0284C7'
+            ? '#B7A4FF'
+            : '#6A57F2'
           : theme === 'dark'
-          ? 'rgba(148, 163, 184, 0.3)'
-          : 'rgba(100, 116, 139, 0.3)';
+          ? 'rgba(244, 240, 232, 0.25)'
+          : 'rgba(22, 21, 27, 0.2)';
         ctx.beginPath();
         ctx.roundRect(i * (bw + gap), h - bh, bw, bh, 1.5);
         ctx.fill();
@@ -249,28 +251,47 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
   return (
     <aside
       data-testid="profile-lofi-player"
+      data-playing={isPlaying ? 'true' : 'false'}
       aria-label="Trình phát nhạc trên Hồ sơ"
-      className="fixed bottom-4 right-4 z-40 w-[300px] sm:w-[332px] rounded-xl border border-[#DCE6F2] dark:border-[#1E314E] bg-white/98 dark:bg-[#0B1220]/98 shadow-xl overflow-hidden transition-colors"
+      className={`fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 transition-all duration-300 ease-out rounded-2xl bg-[var(--ux-glass)] backdrop-blur-xl shadow-[0_0_0_1px_var(--ux-glass-line),0_18px_40px_-14px_var(--ux-shadow-strong)] overflow-hidden ${
+        isCollapsed ? 'w-[220px] sm:w-[252px]' : 'w-[300px] sm:w-[332px]'
+      }`}
     >
+      {/* Subtle Ambient Aura */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full blur-2xl transition-opacity duration-500 ${
+          isPlaying ? 'opacity-70 bg-[#6A57F2]/30' : 'opacity-25 bg-[#2F8FE0]/20'
+        }`}
+      />
+
       {/* Compact Header Bar */}
-      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-[#E9F0F8] dark:border-[#152339]">
-        <div className="flex items-center gap-2 min-w-0">
-          <Disc3
-            className={`w-4 h-4 shrink-0 text-[#0284C7] dark:text-[#34D399] ${
-              isPlaying ? 'animate-spin' : ''
-            }`}
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <div
-              data-testid="profile-track-meta"
-              className="text-[10px] font-mono uppercase tracking-wider text-[#0369A1] dark:text-[#38BDF8] font-semibold"
-            >
-              {styleLabel} · {currentTrack.bpm} BPM · {safeIdx + 1}/{playlist.length}
+      <div className="relative px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="relative w-7 h-7 rounded-lg bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] flex items-center justify-center shrink-0">
+            <Disc3
+              className={`w-4 h-4 ${isPlaying ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div
+                data-testid="profile-track-meta"
+                className="text-[10px] font-mono tabular-nums uppercase tracking-wider text-[var(--ux-accent)] font-semibold truncate min-w-0"
+              >
+                {styleLabel} · {currentTrack.bpm} BPM
+              </div>
+              <div className="inline-flex items-end gap-[2px] h-2.5 shrink-0" aria-hidden="true">
+                <span className="ux-eq-bar w-[2.5px] h-full rounded-full bg-[var(--ux-mint)]" />
+                <span className="ux-eq-bar w-[2.5px] h-full rounded-full bg-[var(--ux-accent)]" />
+                <span className="ux-eq-bar w-[2.5px] h-full rounded-full bg-[var(--ux-accent-2)]" />
+              </div>
             </div>
             <div
               data-testid="profile-track-title"
-              className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] truncate"
+              className="text-xs font-semibold text-[var(--ux-ink)] truncate"
             >
               {currentTrack.title}
             </div>
@@ -283,10 +304,10 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             data-testid="lofi-toggle-btn"
             onClick={() => void handleTogglePlay()}
             aria-label={isPlaying ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền'}
-            className={`w-7 h-7 rounded-lg flex items-center justify-center text-white transition-colors cursor-pointer ${
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
               isPlaying
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-[#0284C7] hover:bg-[#0369A1]'
+                ? 'bg-[var(--ux-mint)] text-[#07080D]'
+                : 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] hover:opacity-90'
             }`}
           >
             {isPlaying ? (
@@ -300,7 +321,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             type="button"
             onClick={() => setIsCollapsed((v) => !v)}
             aria-label={isCollapsed ? 'Mở rộng trình phát nhạc' : 'Thu gọn trình phát nhạc'}
-            className="p-1.5 rounded-lg text-[#475569] dark:text-[#94A3B8] hover:bg-[#EFF4FA] dark:hover:bg-[#162640] cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)]/70 transition-colors cursor-pointer"
           >
             {isCollapsed ? (
               <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -313,24 +334,22 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
 
       {/* Expandable Player Body */}
       {!isCollapsed && (
-        <div className="px-3.5 py-2.5 space-y-2">
+        <div className="relative px-3.5 pb-3 pt-2.5 space-y-2.5 border-t border-[var(--ux-line)]">
           <div className="flex items-center justify-between gap-2">
             <canvas
               ref={spectrumCanvasRef}
               aria-hidden="true"
-              className="w-20 h-6 rounded bg-[#F8FAFC] dark:bg-[#070D19] border border-[#E9F0F8] dark:border-[#152339] px-1 py-0.5"
+              className="w-20 h-6 rounded-md bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] px-1 py-0.5"
             />
             <div className="flex-1 min-w-0 text-right">
               {isPlaying ? (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[var(--ux-mint)]">
                   <span>Hợp âm:</span>
                   <span>{activeChord ?? '…'}</span>
                 </span>
               ) : (
-                <span className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                  {awaitingGesture
-                    ? 'Bấm Phát để bật nhạc nền'
-                    : 'Đang tạm dừng'}
+                <span className="text-[11px] text-[var(--ux-ink-2)]">
+                  {awaitingGesture ? 'Bấm Phát để bật nhạc nền' : 'Đang tạm dừng'}
                 </span>
               )}
             </div>
@@ -351,7 +370,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
                   void selectAndPlayIndex(nextIdx);
                 }
               }}
-              className="w-full px-2 py-1 rounded-md border border-[#DCE6F2] dark:border-[#1E314E] bg-[#F8FAFC] dark:bg-[#0C1628] text-[11px] font-medium text-[#0F172A] dark:text-[#E2E8F0] focus:outline-none focus:border-[#0284C7] cursor-pointer truncate"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] text-[11px] font-medium text-[var(--ux-ink)] focus:outline-none focus:shadow-[0_0_0_1px_var(--ux-accent)] cursor-pointer truncate"
             >
               {playlist.map((track, idx) => (
                 <option key={track.id} value={track.id}>
@@ -367,7 +386,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
                 type="button"
                 onClick={() => handleVolumeChange(volume > 0 ? 0 : 0.42)}
                 aria-label={volume > 0 ? 'Tắt tiếng' : 'Bật âm lượng'}
-                className="text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white cursor-pointer"
+                className="text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer"
               >
                 {volume === 0 ? (
                   <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
@@ -383,7 +402,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
                 step={0.02}
                 value={volume}
                 onChange={(e) => handleVolumeChange(Number(e.target.value))}
-                className="w-20 accent-[#0284C7] cursor-pointer"
+                className="w-20 accent-[var(--ux-accent)] cursor-pointer"
               />
             </div>
 
@@ -394,7 +413,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
                 onClick={() => void selectAndPlayIndex(safeIdx - 1)}
                 title="Bài trước"
                 aria-label="Bài trước"
-                className="p-1.5 rounded-md border border-[#DCE6F2] dark:border-[#1E314E] text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7] cursor-pointer"
+                className="p-1.5 rounded-lg bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] text-[var(--ux-ink)] hover:shadow-[0_0_0_1px_var(--ux-accent)] cursor-pointer"
               >
                 <SkipBack className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -403,7 +422,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
                 data-testid="lofi-next-btn"
                 onClick={() => void selectAndPlayIndex(safeIdx + 1)}
                 title="Đổi bài tiếp theo"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE6F2] dark:border-[#1E314E] text-[11px] font-medium text-[#0F172A] dark:text-[#E2E8F0] hover:border-[#0284C7] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] text-[11px] font-medium text-[var(--ux-ink)] hover:shadow-[0_0_0_1px_var(--ux-accent)] cursor-pointer"
               >
                 <SkipForward className="w-3 h-3" aria-hidden="true" />
                 <span>Bài sau</span>
@@ -411,7 +430,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
               <button
                 type="button"
                 onClick={onOpenStudio}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 dark:bg-sky-950/60 border border-[#0284C7]/35 text-[11px] font-semibold text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--ux-accent-soft)] text-[11px] font-semibold text-[var(--ux-accent)] hover:opacity-90 cursor-pointer"
               >
                 <Music2 className="w-3 h-3" aria-hidden="true" />
                 <span>Studio</span>

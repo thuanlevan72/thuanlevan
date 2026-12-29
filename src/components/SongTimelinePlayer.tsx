@@ -915,7 +915,7 @@ export function SongTimelinePlayer({
 
   return (
     <div className="space-y-1.5">
-      <div className="relative rounded-xl overflow-hidden border border-[#CBD8E6] dark:border-[#1E314E] bg-[#060C18] shadow-xs">
+      <div className="relative rounded-xl overflow-hidden border border-[var(--ux-line)] bg-[#F8FAFC] dark:bg-[#060C18] shadow-xs">
         <canvas
           ref={canvasRef}
           data-testid="song-timeline-canvas"
@@ -924,7 +924,7 @@ export function SongTimelinePlayer({
           aria-label="Khung timeline đa track hiển thị ô nhịp, hợp âm, nốt giai điệu, lời bài hát và phím piano đang đánh"
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569] dark:text-[#94A3B8]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ux-ink-2)]">
         <span>
           Bấm lên timeline để nhảy tới đúng phách · Bấm phím Piano bên dưới để nghe thử nốt
         </span>

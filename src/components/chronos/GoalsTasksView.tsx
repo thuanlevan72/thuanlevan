@@ -181,7 +181,7 @@ export const GoalsTasksView: React.FC<GoalsTasksViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header Controls & Quick Add Task Bar */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-4">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5">
             <button
@@ -225,21 +225,21 @@ export const GoalsTasksView: React.FC<GoalsTasksViewProps> = ({
             onClick={() => setAddingOkr((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
-            <Target className="h-3.5 w-3.5 text-blue-600" />
+            <Target className="h-3.5 w-3.5 text-[var(--ux-accent)]" />
             <span>Thêm OKR Quý</span>
           </button>
         </div>
 
         {addingOkr && (
-          <form onSubmit={handleCreateOkr} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <form onSubmit={handleCreateOkr} className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--ux-line)]">
             <input
               type="text"
               value={newOkrTitle}
               onChange={(e) => setNewOkrTitle(e.target.value)}
               placeholder="Tên Mục tiêu Quý mới (tự động tạo kèm Dự án triển khai)..."
-              className="flex-1 min-w-[220px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs"
+              className="flex-1 min-w-[220px] rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] px-3 py-1.5 text-xs text-[var(--ux-ink)]"
             />
-            <button type="submit" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
+            <button type="submit" className="rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer">
               Lưu OKR
             </button>
           </form>
@@ -351,7 +351,7 @@ export const GoalsTasksView: React.FC<GoalsTasksViewProps> = ({
             return (
               <div
                 key={okr.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden"
+                className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] overflow-hidden"
               >
                 {/* Tier 1: OKR */}
                 <div
@@ -548,7 +548,7 @@ export const GoalsTasksView: React.FC<GoalsTasksViewProps> = ({
             return (
               <div
                 data-testid="goals-inbox-tasks"
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5"
+                className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-2.5"
               >
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                   <div className="flex items-center gap-2">
@@ -644,7 +644,7 @@ export const GoalsTasksView: React.FC<GoalsTasksViewProps> = ({
             return (
               <div
                 key={q}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3"
+                className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-3"
               >
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                   <h3 className="font-sans text-xs font-semibold text-slate-900 dark:text-slate-100">

@@ -81,13 +81,13 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
       <div className="space-y-4">
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {/* Energy Curve Configurator */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-4">
             <div>
-              <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-[var(--ux-ink)] flex items-center gap-2">
                 <Sun className="h-4 w-4 text-amber-500" />
                 <span>Cấu hình Nhịp Năng Lượng Sinh Học (Energy-Aware)</span>
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--ux-ink-muted)]">
                 Thuật toán Auto-Rescheduler tự động đưa việc trí lực cao vào giờ Đỉnh cao và gom họp/email vào giờ Trũng
               </p>
             </div>
@@ -116,14 +116,14 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                       },
                     }))
                   }
-                  className={`rounded-lg border p-2.5 text-left text-xs ${
+                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors cursor-pointer ${
                     db.energyProfile.chronotype === preset.id
-                      ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/15'
-                      : 'border-slate-200 dark:border-slate-800'
+                      ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                      : 'border-[var(--ux-line)] hover:border-[var(--ux-line-strong)]'
                   }`}
                 >
-                  <div className="font-semibold">{preset.label}</div>
-                  <div className="font-mono text-[11px] text-slate-500">
+                  <div className="font-semibold text-[var(--ux-ink)]">{preset.label}</div>
+                  <div className="font-mono text-[11px] text-[var(--ux-ink-muted)]">
                     Đỉnh {formatMinToHHMM(preset.peak[0])}–{formatMinToHHMM(preset.peak[1])}
                   </div>
                 </button>
@@ -132,7 +132,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Đỉnh cao trí tuệ (Bắt đầu)</label>
+                <label className="block text-[11px] text-[var(--ux-ink-muted)] mb-1">Đỉnh cao trí tuệ (Bắt đầu)</label>
                 <select
                   value={db.energyProfile.peakStartMin}
                   onChange={(e) =>
@@ -141,7 +141,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                       energyProfile: { ...prev.energyProfile, peakStartMin: Number(e.target.value) },
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono"
+                  className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-2.5 py-1.5 font-mono"
                 >
                   {[7, 8, 8.5, 9, 9.5, 10].map((h) => (
                     <option key={h} value={h * 60}>{formatMinToHHMM(h * 60)}</option>
@@ -149,7 +149,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Đỉnh cao trí tuệ (Kết thúc)</label>
+                <label className="block text-[11px] text-[var(--ux-ink-muted)] mb-1">Đỉnh cao trí tuệ (Kết thúc)</label>
                 <select
                   value={db.energyProfile.peakEndMin}
                   onChange={(e) =>
@@ -158,7 +158,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                       energyProfile: { ...prev.energyProfile, peakEndMin: Number(e.target.value) },
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono"
+                  className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-2.5 py-1.5 font-mono"
                 >
                   {[11, 11.5, 12, 12.5, 13].map((h) => (
                     <option key={h} value={h * 60}>{formatMinToHHMM(h * 60)}</option>
@@ -166,7 +166,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Trũng năng lượng (Họp/Email)</label>
+                <label className="block text-[11px] text-[var(--ux-ink-muted)] mb-1">Trũng năng lượng (Họp/Email)</label>
                 <select
                   value={db.energyProfile.troughStartMin}
                   onChange={(e) =>
@@ -175,7 +175,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                       energyProfile: { ...prev.energyProfile, troughStartMin: Number(e.target.value) },
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono"
+                  className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-2.5 py-1.5 font-mono"
                 >
                   {[13, 13.5, 14, 14.5].map((h) => (
                     <option key={h} value={h * 60}>{formatMinToHHMM(h * 60)}</option>
@@ -183,7 +183,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Giờ đóng máy Shutdown</label>
+                <label className="block text-[11px] text-[var(--ux-ink-muted)] mb-1">Giờ đóng máy Shutdown</label>
                 <select
                   value={db.energyProfile.shutdownMin}
                   onChange={(e) =>
@@ -192,7 +192,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                       energyProfile: { ...prev.energyProfile, shutdownMin: Number(e.target.value) },
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono"
+                  className="w-full rounded-md border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-2.5 py-1.5 font-mono"
                 >
                   {[17, 17.5, 18, 18.5, 19].map((h) => (
                     <option key={h} value={h * 60}>{formatMinToHHMM(h * 60)}</option>
@@ -203,14 +203,14 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
           </div>
 
           {/* Morning Briefing: Pick Top 3 MITs */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+          <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-blue-600" />
+                <h2 className="font-sans text-sm font-semibold text-[var(--ux-ink)] flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[var(--ux-accent)]" />
                   <span>Morning Briefing · Chọn tối đa 3 MIT hôm nay</span>
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--ux-ink-muted)]">
                   MIT (Most Important Tasks) giúp chống kiệt sức và giữ tiêu điểm ngày
                 </p>
               </div>
@@ -222,7 +222,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                     rituals: { ...prev.rituals, morningBriefingCompletedDate: getTodayISO() },
                   }))
                 }
-                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                className="rounded-lg bg-[var(--ux-accent)] hover:bg-[var(--ux-accent-hover)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] transition-colors cursor-pointer"
               >
                 {db.rituals.morningBriefingCompletedDate === getTodayISO() ? 'Đã chốt MIT' : 'Chốt 3 MIT'}
               </button>
@@ -230,17 +230,17 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {openTasks.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-3 text-center text-xs text-slate-500">
+                <p className="rounded-lg border border-dashed border-[var(--ux-line)] p-3 text-center text-xs text-[var(--ux-ink-muted)]">
                   Chưa có đầu việc mở nào. Hãy thêm đầu việc ở Lịch hoặc Mục tiêu để chọn Top 3 MIT.
                 </p>
               ) : (
                 openTasks.map((task) => (
                   <label
                     key={task.id}
-                    className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs cursor-pointer ${
+                    className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
                       task.isMit
-                        ? 'border-blue-400 bg-blue-50/70 dark:bg-blue-500/15'
-                        : 'border-slate-200 dark:border-slate-800'
+                        ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                        : 'border-[var(--ux-line)] hover:border-[var(--ux-line-strong)]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0 pr-2">
@@ -248,11 +248,11 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                         type="checkbox"
                         checked={Boolean(task.isMit)}
                         onChange={() => toggleMit(task.id)}
-                        className="rounded border-slate-300 text-blue-600"
+                        className="rounded border-[var(--ux-line-strong)] accent-[var(--ux-accent)]"
                       />
-                      <span className="truncate font-medium">{task.title}</span>
+                      <span className="truncate font-medium text-[var(--ux-ink)]">{task.title}</span>
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500">{task.estimatedMinutes}p</span>
+                    <span className="font-mono text-[11px] text-[var(--ux-ink-muted)]">{task.estimatedMinutes}p</span>
                   </label>
                 ))
               )}
@@ -261,18 +261,18 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
         </div>
 
         {/* Evening Shutdown Ritual */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
+        <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h3 className="font-sans text-sm font-semibold text-[var(--ux-ink)] flex items-center gap-2">
                 {db.rituals.isShutdownLocked ? (
-                  <Lock className="h-4 w-4 text-indigo-500" />
+                  <Lock className="h-4 w-4 text-[var(--ux-accent)]" />
                 ) : (
-                  <Unlock className="h-4 w-4 text-slate-500" />
+                  <Unlock className="h-4 w-4 text-[var(--ux-ink-muted)]" />
                 )}
                 <span>Nghi Thức Cuối Ngày (Shutdown Ritual)</span>
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--ux-ink-muted)]">
                 Tổng kết ngày ({completedToday}/{todayBlocks.length} khối hoàn thành), tự động đẩy {unfinishedSoftToday} khối mềm còn dang dở sang ngày mai và khóa không gian làm việc
               </p>
             </div>
@@ -286,7 +286,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                     rituals: { ...prev.rituals, isShutdownLocked: false },
                   }))
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 px-3.5 py-2 text-xs font-medium text-indigo-700 dark:text-indigo-300"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-accent)]/40 bg-[var(--ux-accent-soft)] px-3.5 py-2 text-xs font-medium text-[var(--ux-accent)] cursor-pointer"
               >
                 <Unlock className="h-3.5 w-3.5" />
                 <span>Mở khóa lại Workspace</span>
@@ -295,7 +295,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdateDb((prev) => rollOverUnfinishedBlocksToTomorrow(prev, reflection))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] hover:bg-[var(--ux-accent-hover)] px-4 py-2 text-xs font-medium text-[var(--ux-accent-ink)] transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>Hoàn tất ngày &amp; Đẩy việc sang ngày mai</span>
@@ -308,7 +308,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
             value={reflection}
             onChange={(e) => setReflection(e.target.value)}
             placeholder="Ghi chú ngắn cuối ngày: Điều gì hôm nay trôi chảy nhất, điều gì cần giữ vững ngày mai?"
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs"
+            className="w-full rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[var(--ux-ink)] px-3 py-2 text-xs focus:outline-none focus:border-[var(--ux-accent)]"
           />
         </div>
       </div>
@@ -319,16 +319,16 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Local JSON Persistence Management */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+      <div className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Database className="h-4 w-4 text-emerald-600" />
+            <h2 className="font-sans text-sm font-semibold text-[var(--ux-ink)] flex items-center gap-2">
+              <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>Cơ sở dữ liệu JSON Cục Bộ Bền Vững (Local Disk Persistence)</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--ux-ink-muted)]">
               Dữ liệu của người dùng <strong>{db.userName}</strong> được ghi tách biệt tại{' '}
-              <code className="font-mono text-slate-700 dark:text-slate-300">
+              <code className="font-mono text-[var(--ux-ink-2)]">
                 data/users/{userId}.json
               </code>{' '}
               trên ổ đĩa — mỗi người dùng là một hồ sơ và bộ dữ liệu riêng hoàn toàn.
@@ -339,7 +339,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
             <a
               href={`/api/export/json?userId=${encodeURIComponent(userId)}`}
               download
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-line)] px-3 py-1.5 text-xs font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)]"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Sao lưu JSON</span>
@@ -355,7 +355,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
             <button
               type="button"
               onClick={() => jsonInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-line)] px-3 py-1.5 text-xs font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>Khôi phục từ JSON</span>
@@ -388,7 +388,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg border border-[var(--ux-line)] px-2.5 py-1.5 text-xs font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -435,15 +435,15 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
         ].map((card) => (
           <div
             key={card.phase}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5"
+            className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-4 space-y-2.5"
           >
-            <div className="font-mono text-[11px] font-medium text-blue-600 dark:text-blue-400">
+            <div className="font-mono text-[11px] font-medium text-[var(--ux-accent)]">
               {card.phase}
             </div>
-            <h3 className="font-sans text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="font-sans text-sm font-semibold text-[var(--ux-ink)]">
               {card.title}
             </h3>
-            <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
+            <ul className="space-y-1.5 text-xs text-[var(--ux-ink-2)] list-disc pl-4">
               {card.items.map((it) => (
                 <li key={it}>{it}</li>
               ))}
@@ -485,18 +485,18 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
         ].map((p) => (
           <div
             key={p.tier}
-            className={`rounded-xl border p-4 space-y-3 ${
+            className={`rounded-xl border p-4 space-y-3 shadow-[var(--ux-shadow)] ${
               p.highlight
-                ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]'
+                ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
+                : 'border-[var(--ux-line)] bg-[var(--ux-surface)]'
             }`}
           >
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{p.tier}</div>
-              <div className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">{p.price}</div>
+              <div className="text-sm font-semibold text-[var(--ux-ink)]">{p.tier}</div>
+              <div className="font-mono text-xs font-semibold text-[var(--ux-accent)]">{p.price}</div>
             </div>
-            <p className="text-xs text-slate-500">{p.desc}</p>
-            <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300 list-disc pl-4">
+            <p className="text-xs text-[var(--ux-ink-muted)]">{p.desc}</p>
+            <ul className="space-y-1 text-xs text-[var(--ux-ink-2)] list-disc pl-4">
               {p.features.map((f) => (
                 <li key={f}>{f}</li>
               ))}
