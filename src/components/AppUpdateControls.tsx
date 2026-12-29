@@ -1,5 +1,6 @@
-import { CheckCircle2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { CheckCircle2, ChevronDown, ChevronUp, History, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { APP_RELEASE_NOTES } from '../data/releaseNotes.ts';
 import type { WebUpdateCheckStatus } from '../hooks/useAppUpdater.ts';
 import {
   AppBuildVersionInfo,
@@ -115,6 +116,8 @@ export function AppUpdateModal({
   onCheckUpdates,
   onApplyUpdate,
 }: AppUpdateModalProps) {
+  const [showAllNotes, setShowAllNotes] = useState(false);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -135,13 +138,14 @@ export function AppUpdateModal({
       aria-modal="true"
       aria-label="Kiểm tra và cập nhật phiên bản web"
       data-testid="web-update-modal"
-      className="ux-modal-backdrop fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="ux-modal-backdrop fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="ux-modal-pop ux-liquid-glass-strong w-full max-w-md rounded-3xl text-[var(--ux-ink)] p-6 space-y-5"
+        className="ux-sheet-up sm:ux-modal-pop ux-liquid-glass-strong w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl text-[var(--ux-ink)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
+        <div aria-hidden="true" className="w-10 h-1 rounded-full bg-[var(--ux-line-2)] mx-auto -mt-1 sm:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--ux-accent)] font-semibold">
@@ -260,6 +264,55 @@ export function AppUpdateModal({
             </span>
           </button>
         </div>
+
+        {/* In-App Release Notes / Changelog */}
+        <section
+          data-testid="web-update-changelog"
+          className="border-t border-[var(--ux-line)] pt-4 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] font-semibold text-[var(--ux-accent)]">
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tài liệu cập nhật · Có gì mới</span>
+            </h4>
+            {APP_RELEASE_NOTES.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowAllNotes((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ux-ink-2)] hover:text-[var(--ux-accent)] cursor-pointer"
+              >
+                <span>{showAllNotes ? 'Thu gọn' : `Xem thêm (${APP_RELEASE_NOTES.length - 1})`}</span>
+                {showAllNotes ? (
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            {(showAllNotes ? APP_RELEASE_NOTES : APP_RELEASE_NOTES.slice(0, 1)).map((entry, idx) => (
+              <article
+                key={entry.version}
+                className={`rounded-2xl p-3 text-xs space-y-1.5 shadow-[0_0_0_1px_var(--ux-line)] ${
+                  idx === 0 ? 'bg-[var(--ux-accent-soft)]' : 'bg-[var(--ux-surface-2)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[var(--ux-accent)]">{entry.version}</span>
+                  <span className="font-mono text-[10px] text-[var(--ux-ink-3)]">{entry.date}</span>
+                </div>
+                <p className="font-semibold text-[var(--ux-ink)] leading-snug">{entry.title}</p>
+                <ul className="list-disc pl-4 space-y-1 text-[11px] text-[var(--ux-ink-2)] leading-relaxed">
+                  {entry.highlights.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
