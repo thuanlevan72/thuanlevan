@@ -53,6 +53,7 @@ import {
 import {
   type AiSuggestedBlock,
   applyAiBlocksToCalendar,
+  computeMinStartMinForToday,
   sanitizeAiSuggestedBlocks,
 } from '../../utils/aiScheduleBuilder.ts';
 import {
@@ -261,6 +262,41 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
   const lunchStartMin = db.energyProfile.lunchStartMin ?? 12 * 60;
   const lunchEndMin = db.energyProfile.lunchEndMin ?? 13 * 60;
   const todayISO = getTodayISO();
+  const selectedDayISO = addDaysToISO(db.baseDateISO, selectedDay);
+  const isSelectedToday = selectedDayISO === todayISO;
+  const liveMinStartMin = isSelectedToday ? computeMinStartMinForToday(nowMinutes) : undefined;
+  const isLateToday = isSelectedToday && liveMinStartMin != null && liveMinStartMin >= 12 * 60;
+
+  const activeAiPresets = useMemo<
+    ReadonlyArray<{ label: string; prompt: string; mode: 'replace_day' | 'append' }>
+  >(() => {
+    if (isLateToday && liveMinStartMin != null) {
+      const fromLabel = formatMinToHHMM(liveMinStartMin);
+      return [
+        {
+          label: `Lập phần còn lại (từ ${fromLabel})`,
+          prompt: `Lập lịch thực tế cho thời gian còn lại hôm nay từ ${fromLabel} đến 22:00: 1 khối tập trung chính, việc nhẹ/tổng kết và nghỉ ngơi buổi tối.`,
+          mode: 'append',
+        },
+        {
+          label: 'Xếp Kho Đầu Việc',
+          prompt: `Ưu tiên xếp các đầu việc chưa xếp vào khung giờ còn lại hôm nay từ ${fromLabel}.`,
+          mode: 'append',
+        },
+        {
+          label: 'Buổi tối học & nghỉ ngơi',
+          prompt: `Lập lịch buổi tối cân bằng từ ${fromLabel} đến 22:00: tập thể dục/ăn tối, học kỹ năng nhẹ và thư giãn.`,
+          mode: 'append',
+        },
+        {
+          label: 'Tối ưu lịch còn lại',
+          prompt: `Bổ sung 1–3 khối việc còn thiếu cho phần còn lại hôm nay từ ${fromLabel}, tránh nhồi nhét quá muộn.`,
+          mode: 'append',
+        },
+      ];
+    }
+    return AI_PLANNER_PRESETS;
+  }, [isLateToday, liveMinStartMin]);
 
   // Keep live current-time red line updated every minute
   useEffect(() => {
@@ -858,10 +894,18 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
 
   const applySuggestedBlocks = useCallback(
     (blocksToApply: TimeBlock[], mode: 'replace_day' | 'append') => {
-      if (blocksToApply.length === 0) return;
-      const mergedBlocks = applyAiBlocksToCalendar(db.blocks, blocksToApply, selectedDay, mode);
+      if (blocksToApply.length === 0) return [];
+      const mergedBlocks = applyAiBlocksToCalendar(
+        db.blocks,
+        blocksToApply,
+        selectedDay,
+        mode,
+        liveMinStartMin != null ? { minStartMin: liveMinStartMin } : undefined
+      );
+      const placedIds = new Set(blocksToApply.map((b) => b.id));
+      const placedBlocks = mergedBlocks.filter((b) => placedIds.has(b.id));
       const linkedTaskIds = new Set(
-        blocksToApply.map((b) => b.taskId).filter((id): id is string => Boolean(id))
+        placedBlocks.map((b) => b.taskId).filter((id): id is string => Boolean(id))
       );
       const nextTasks =
         linkedTaskIds.size > 0
@@ -872,10 +916,64 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
             )
           : undefined;
       commitCalendarState(mergedBlocks, nextTasks);
-      setAiAppliedCount(blocksToApply.length);
+      setAiAppliedCount(placedBlocks.length);
+      return placedBlocks;
     },
-    [commitCalendarState, db.blocks, db.tasks, selectedDay]
+    [commitCalendarState, db.blocks, db.tasks, liveMinStartMin, selectedDay]
   );
+
+  const handleRemoveSuggestedBlock = useCallback(
+    (blockId: string) => {
+      const targetBlock =
+        db.blocks.find((b) => b.id === blockId) ??
+        aiSuggestedBlocks.find((b) => b.id === blockId);
+      const nextSuggestions = aiSuggestedBlocks.filter((b) => b.id !== blockId);
+      setAiSuggestedBlocks(nextSuggestions);
+
+      const existsOnCalendar = db.blocks.some((b) => b.id === blockId);
+      if (existsOnCalendar) {
+        const nextBlocks = db.blocks.filter((b) => b.id !== blockId);
+        const linkedTaskId = targetBlock?.taskId;
+        const stillReferenced =
+          Boolean(linkedTaskId) && nextBlocks.some((b) => b.taskId === linkedTaskId);
+        const nextTasks =
+          linkedTaskId && !stillReferenced
+            ? db.tasks.map((t) =>
+                t.id === linkedTaskId && t.status === 'scheduled'
+                  ? { ...t, status: 'inbox' as const }
+                  : t
+              )
+            : undefined;
+        commitCalendarState(nextBlocks, nextTasks);
+        setAiAppliedCount((prev) => Math.max(0, prev - 1));
+      }
+    },
+    [aiSuggestedBlocks, commitCalendarState, db.blocks, db.tasks]
+  );
+
+  const handleRemoveAllSuggestedBlocks = useCallback(() => {
+    const ids = new Set(aiSuggestedBlocks.map((b) => b.id));
+    if (ids.size === 0) return;
+
+    const removedBlocks = db.blocks.filter((b) => ids.has(b.id));
+    if (removedBlocks.length > 0) {
+      const nextBlocks = db.blocks.filter((b) => !ids.has(b.id));
+      const removedTaskIds = new Set(
+        removedBlocks.map((b) => b.taskId).filter((id): id is string => Boolean(id))
+      );
+      const nextTasks =
+        removedTaskIds.size > 0
+          ? db.tasks.map((t) => {
+              if (!removedTaskIds.has(t.id) || t.status !== 'scheduled') return t;
+              const stillReferenced = nextBlocks.some((b) => b.taskId === t.id);
+              return stillReferenced ? t : { ...t, status: 'inbox' as const };
+            })
+          : undefined;
+      commitCalendarState(nextBlocks, nextTasks);
+    }
+    setAiSuggestedBlocks([]);
+    setAiAppliedCount(0);
+  }, [aiSuggestedBlocks, commitCalendarState, db.blocks, db.tasks]);
 
   const handleRunGeminiCoach = async (
     overridePrompt?: string,
@@ -918,6 +1016,10 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           userId,
           userName: db.userName,
           userPrompt: promptToSend,
+          isToday: isSelectedToday,
+          targetDateIso: selectedDayISO,
+          currentTimeMin: nowMinutes,
+          minStartMin: liveMinStartMin,
           protectLunch,
           lunchStartMin,
           lunchEndMin,
@@ -964,11 +1066,14 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
           lunchStartMin,
           lunchEndMin,
           bufferMin: bufferMinutes,
+          minStartMin: liveMinStartMin,
         });
         setAiCoachResult(data);
-        setAiSuggestedBlocks(sanitized);
         if (aiAutoApply && sanitized.length > 0) {
-          applySuggestedBlocks(sanitized, applyMode);
+          const placed = applySuggestedBlocks(sanitized, applyMode);
+          setAiSuggestedBlocks(placed.length > 0 ? placed : sanitized);
+        } else {
+          setAiSuggestedBlocks(sanitized);
         }
       }
     } catch {
@@ -1346,9 +1451,29 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
             className="rounded-xl border border-indigo-400/40 bg-indigo-500/8 p-3.5 space-y-2.5 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-semibold text-indigo-800 dark:text-indigo-200 inline-flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Gemini AI Auto-Planner — Mô tả lịch bạn muốn, AI tự điền thẳng vào lịch</span>
+              <div className="flex flex-wrap items-center gap-2 font-semibold text-indigo-800 dark:text-indigo-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Gemini AI Auto-Planner</span>
+                </span>
+                {isSelectedToday && liveMinStartMin != null && (
+                  <span
+                    data-testid="gemini-ai-time-bound-badge"
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                  >
+                    Từ {formatMinToHHMM(liveMinStartMin)} hôm nay
+                  </span>
+                )}
+                {isSelectedToday && (
+                  <button
+                    type="button"
+                    data-testid="gemini-ai-switch-tomorrow-btn"
+                    onClick={() => setSelectedDay((d) => d + 1)}
+                    className="inline-flex items-center gap-1 rounded-full border border-indigo-400/40 bg-[var(--ux-surface)]/80 hover:border-indigo-400 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                  >
+                    Lập cho Ngày mai →
+                  </button>
+                )}
               </div>
               {aiAuth.activeMode !== 'locked' && (
                 <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-[var(--ux-ink-2)]">
@@ -1408,7 +1533,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-[var(--ux-ink-3)] mr-0.5">Chọn nhanh:</span>
-                  {AI_PLANNER_PRESETS.map((preset) => (
+                  {activeAiPresets.map((preset) => (
                     <button
                       key={preset.label}
                       type="button"
@@ -1496,29 +1621,57 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                   {aiSuggestedBlocks.map((b) => (
                     <div
                       key={b.id}
+                      data-testid="gemini-ai-suggestion-item"
                       className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface)]/85 px-2.5 py-1.5"
                     >
-                      <span className="truncate font-medium text-[var(--ux-ink)]">{b.title}</span>
+                      <span className="truncate font-medium text-[var(--ux-ink)] flex-1 min-w-0">
+                        {b.title}
+                      </span>
                       <span className="shrink-0 font-mono text-[10px] tabular-nums text-indigo-700 dark:text-indigo-300">
                         {formatMinToHHMM(b.startMin)}–{formatMinToHHMM(b.startMin + b.durationMin)}
                       </span>
+                      <button
+                        type="button"
+                        data-testid="gemini-ai-remove-suggestion-btn"
+                        aria-label={`Xóa đề xuất ${b.title}`}
+                        title={`Xóa "${b.title}"`}
+                        onClick={() => handleRemoveSuggestedBlock(b.id)}
+                        className="shrink-0 rounded-md p-1 text-[var(--ux-ink-3)] hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => applySuggestedBlocks(aiSuggestedBlocks, 'append')}
+                    onClick={() => {
+                      const placed = applySuggestedBlocks(aiSuggestedBlocks, 'append');
+                      if (placed.length > 0) setAiSuggestedBlocks(placed);
+                    }}
                     className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
                   >
                     + Thêm vào lịch
                   </button>
                   <button
                     type="button"
-                    onClick={() => applySuggestedBlocks(aiSuggestedBlocks, 'replace_day')}
+                    onClick={() => {
+                      const placed = applySuggestedBlocks(aiSuggestedBlocks, 'replace_day');
+                      if (placed.length > 0) setAiSuggestedBlocks(placed);
+                    }}
                     className="rounded-lg border border-indigo-400/40 bg-[var(--ux-surface)] px-3 py-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 cursor-pointer"
                   >
                     Thay lịch ngày này
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="gemini-ai-remove-all-btn"
+                    onClick={handleRemoveAllSuggestedBlocks}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-[var(--ux-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:border-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Xóa tất cả
                   </button>
                   {aiAppliedCount > 0 && undoStack.length > 0 && (
                     <button

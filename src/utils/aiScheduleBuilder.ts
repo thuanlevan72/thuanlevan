@@ -15,15 +15,27 @@ export interface SanitizeAiBlockOptions {
   lunchStartMin?: number;
   lunchEndMin?: number;
   bufferMin?: number;
+  minStartMin?: number;
+  maxEndMin?: number;
 }
 
 const MIN_START = 6 * 60; // 06:00
-const MAX_START = 22 * 60; // 22:00
+const MAX_START = 22 * 60 + 30; // 22:30
+const DEFAULT_MAX_END = 23 * 60; // 23:00
 const MIN_DURATION = 15;
 const MAX_DURATION = 240;
 
 function snap15(val: number): number {
   return Math.round(val / 15) * 15;
+}
+
+/**
+ * Rounds the current local time up to the next 15-minute slot within [06:00, 22:30]
+ * so AI schedules for "today" never land in the past.
+ */
+export function computeMinStartMinForToday(nowMinutes: number): number {
+  const safe = Number.isFinite(nowMinutes) ? nowMinutes : MIN_START;
+  return Math.max(MIN_START, Math.min(MAX_START, Math.ceil(safe / 15) * 15));
 }
 
 function normalizeFlexType(raw: unknown): BlockFlexType {
@@ -41,8 +53,9 @@ function normalizeCognitiveLoad(raw: unknown): CognitiveLoad {
 }
 
 /**
- * Validates, snaps to 15-minute slots, avoids lunch window (when enabled),
- * and eliminates overlaps across Gemini-generated schedule blocks.
+ * Validates, snaps to 15-minute slots, respects optional minStartMin/maxEndMin bounds,
+ * avoids lunch window (when enabled and not already past), and eliminates overlaps
+ * across Gemini-generated schedule blocks.
  */
 export function sanitizeAiSuggestedBlocks(
   rawBlocks: unknown,
@@ -55,6 +68,14 @@ export function sanitizeAiSuggestedBlocks(
   const lunchStart = opts?.lunchStartMin ?? 12 * 60;
   const lunchEnd = opts?.lunchEndMin ?? 13 * 60;
   const bufferMin = Math.max(0, Math.min(30, opts?.bufferMin ?? 5));
+  const effectiveMinStart =
+    opts?.minStartMin != null && Number.isFinite(opts.minStartMin)
+      ? computeMinStartMinForToday(opts.minStartMin)
+      : MIN_START;
+  const effectiveMaxEnd =
+    opts?.maxEndMin != null && Number.isFinite(opts.maxEndMin)
+      ? Math.max(effectiveMinStart + MIN_DURATION, Math.min(DEFAULT_MAX_END, opts.maxEndMin))
+      : DEFAULT_MAX_END;
 
   const parsed: Array<{
     title: string;
@@ -76,12 +97,12 @@ export function sanitizeAiSuggestedBlocks(
     const rawDur = Number(obj.durationMin);
     if (!Number.isFinite(rawStart) || !Number.isFinite(rawDur)) continue;
 
-    const startMin = Math.max(MIN_START, Math.min(MAX_START, snap15(rawStart)));
+    const clampedStart = Math.max(effectiveMinStart, Math.min(MAX_START, snap15(rawStart)));
     const durationMin = Math.max(MIN_DURATION, Math.min(MAX_DURATION, snap15(rawDur)));
 
     parsed.push({
       title,
-      startMin,
+      startMin: clampedStart,
       durationMin,
       flexType: normalizeFlexType(obj.flexType),
       cognitiveLoad: normalizeCognitiveLoad(obj.cognitiveLoad),
@@ -94,26 +115,28 @@ export function sanitizeAiSuggestedBlocks(
 
   const stamp = Date.now().toString(36);
   const result: TimeBlock[] = [];
-  let cursorEnd = MIN_START;
+  let cursorEnd = effectiveMinStart;
+  const shouldCheckLunch = protectLunch && effectiveMinStart < lunchEnd;
 
   for (let i = 0; i < parsed.length; i += 1) {
     const entry = parsed[i];
-    let start = entry.startMin;
+    let start = Math.max(effectiveMinStart, entry.startMin);
 
     // Prevent overlapping previous AI block (with optional buffer)
     if (result.length > 0 && start < cursorEnd) {
-      start = Math.min(MAX_START, snap15(cursorEnd + bufferMin));
+      start = Math.min(MAX_START, Math.max(effectiveMinStart, snap15(cursorEnd + bufferMin)));
     }
 
-    // Avoid lunch window if protectLunch is enabled
-    if (protectLunch && start < lunchEnd && start + entry.durationMin > lunchStart) {
-      start = Math.min(MAX_START, snap15(lunchEnd + bufferMin));
+    // Avoid lunch window if protectLunch is enabled and lunch has not already passed
+    if (shouldCheckLunch && start < lunchEnd && start + entry.durationMin > lunchStart) {
+      start = Math.min(MAX_START, Math.max(effectiveMinStart, snap15(lunchEnd + bufferMin)));
     }
 
-    // Fit cleanly inside 23:00 boundary
-    const maxAllowedDur = Math.max(MIN_DURATION, 23 * 60 - start);
+    // Ensure at least MIN_DURATION remains before effectiveMaxEnd
+    if (start + MIN_DURATION > effectiveMaxEnd) continue;
+
+    const maxAllowedDur = Math.max(MIN_DURATION, effectiveMaxEnd - start);
     const duration = Math.min(entry.durationMin, maxAllowedDur);
-    if (start >= 22 * 60 + 45) continue;
 
     result.push({
       id: `ai-blk-${stamp}-${i}-${Math.random().toString(36).slice(2, 6)}`,
@@ -142,7 +165,8 @@ export function applyAiBlocksToCalendar(
   existingBlocks: TimeBlock[],
   aiBlocks: TimeBlock[],
   dayOffset: number,
-  mode: 'replace_day' | 'append'
+  mode: 'replace_day' | 'append',
+  opts?: { minStartMin?: number }
 ): TimeBlock[] {
   if (aiBlocks.length === 0) return existingBlocks;
 
@@ -153,6 +177,11 @@ export function applyAiBlocksToCalendar(
     return [...kept, ...aiBlocks];
   }
 
+  const effectiveMinStart =
+    opts?.minStartMin != null && Number.isFinite(opts.minStartMin)
+      ? computeMinStartMinForToday(opts.minStartMin)
+      : MIN_START;
+
   const occupied = existingBlocks
     .filter((b) => b.dayOffset === dayOffset)
     .map((b) => ({ start: b.startMin, end: b.startMin + b.durationMin }))
@@ -160,15 +189,15 @@ export function applyAiBlocksToCalendar(
 
   const placed: TimeBlock[] = [];
   for (const block of aiBlocks) {
-    let start = block.startMin;
+    let start = Math.max(effectiveMinStart, block.startMin);
     const dur = block.durationMin;
     for (let guard = 0; guard < 40; guard += 1) {
       const hit = occupied.find((o) => start < o.end && start + dur > o.start);
       if (!hit) break;
       start = snap15(hit.end + 5);
     }
-    if (start >= 22 * 60 + 45) continue;
-    const finalDur = Math.min(dur, Math.max(MIN_DURATION, 23 * 60 - start));
+    if (start + MIN_DURATION > DEFAULT_MAX_END) continue;
+    const finalDur = Math.min(dur, Math.max(MIN_DURATION, DEFAULT_MAX_END - start));
     placed.push({ ...block, startMin: start, durationMin: finalDur });
     occupied.push({ start, end: start + finalDur });
     occupied.sort((a, b) => a.start - b.start);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyAiBlocksToCalendar,
+  computeMinStartMinForToday,
   sanitizeAiSuggestedBlocks,
 } from './aiScheduleBuilder.ts';
 import type { TimeBlock } from './chronosTypes.ts';
@@ -66,4 +67,48 @@ test('applyAiBlocksToCalendar supports replace_day and append without dropping e
   const inserted = appended.find((b) => b.title === 'Thiết kế kiến trúc')!;
   // Shifted past existing 540..660 occupied range
   assert.ok(inserted.startMin >= 660);
+});
+
+test('computeMinStartMinForToday rounds up to next 15m slot and clamps to [06:00, 22:30]', () => {
+  assert.equal(computeMinStartMinForToday(17 * 60 + 7), 17 * 60 + 15);
+  assert.equal(computeMinStartMinForToday(17 * 60 + 15), 17 * 60 + 15);
+  assert.equal(computeMinStartMinForToday(3 * 60), 6 * 60);
+  assert.equal(computeMinStartMinForToday(23 * 60 + 40), 22 * 60 + 30);
+});
+
+test('sanitizeAiSuggestedBlocks enforces minStartMin so late-day schedules never land in the past', () => {
+  const minStart = computeMinStartMinForToday(17 * 60 + 7); // 17:15 (1035)
+  const blocks = sanitizeAiSuggestedBlocks(
+    [
+      { title: 'Deep Work sáng', startMin: 8 * 60 + 30, durationMin: 90, flexType: 'soft', cognitiveLoad: 'high' },
+      { title: 'Ăn trưa', startMin: 12 * 60, durationMin: 60, flexType: 'soft', cognitiveLoad: 'low' },
+      { title: 'Tập gym tối', startMin: 18 * 60, durationMin: 60, flexType: 'soft', cognitiveLoad: 'low' },
+      { title: 'Tổng kết muộn', startMin: 22 * 60 + 30, durationMin: 60, flexType: 'soft', cognitiveLoad: 'low' },
+    ],
+    0,
+    { protectLunch: true, lunchStartMin: 720, lunchEndMin: 780, bufferMin: 5, minStartMin: minStart }
+  );
+
+  assert.ok(blocks.length >= 2);
+  for (const b of blocks) {
+    assert.ok(b.startMin >= minStart, `Block "${b.title}" started before 17:15 (${b.startMin})`);
+    assert.ok(b.startMin + b.durationMin <= 23 * 60, `Block "${b.title}" exceeded 23:00`);
+  }
+
+  // Future day (no minStartMin) still allows 08:30 blocks
+  const futureBlocks = sanitizeAiSuggestedBlocks(
+    [{ title: 'Deep Work sáng mai', startMin: 8 * 60 + 30, durationMin: 90, flexType: 'soft', cognitiveLoad: 'high' }],
+    1
+  );
+  assert.equal(futureBlocks[0].startMin, 8 * 60 + 30);
+});
+
+test('applyAiBlocksToCalendar append respects minStartMin', () => {
+  const aiBlocks = sanitizeAiSuggestedBlocks(
+    [{ title: 'Ôn bài', startMin: 9 * 60, durationMin: 60, flexType: 'soft', cognitiveLoad: 'medium' }],
+    0
+  );
+  const placed = applyAiBlocksToCalendar([], aiBlocks, 0, 'append', { minStartMin: 17 * 60 + 15 });
+  assert.equal(placed.length, 1);
+  assert.ok(placed[0].startMin >= 17 * 60 + 15);
 });

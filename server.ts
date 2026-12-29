@@ -1477,6 +1477,28 @@ async function startServer() {
       const lunchEndMin = typeof req.body?.lunchEndMin === 'number'
         ? req.body.lunchEndMin
         : db.energyProfile.lunchEndMin ?? 13 * 60;
+      const isToday = req.body?.isToday === true;
+      const targetDateIso =
+        typeof req.body?.targetDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.targetDateIso.trim())
+          ? req.body.targetDateIso.trim()
+          : '';
+      const hasCurrentTime = typeof req.body?.currentTimeMin === 'number' && Number.isFinite(req.body.currentTimeMin);
+      const currentTimeMin = hasCurrentTime
+        ? Math.max(0, Math.min(24 * 60 - 1, Math.round(req.body.currentTimeMin)))
+        : null;
+      const effectiveMinStart =
+        isToday && (typeof req.body?.minStartMin === 'number' || currentTimeMin !== null)
+          ? Math.max(
+              6 * 60,
+              Math.min(
+                22 * 60 + 30,
+                typeof req.body?.minStartMin === 'number' && Number.isFinite(req.body.minStartMin)
+                  ? Math.ceil(req.body.minStartMin / 15) * 15
+                  : Math.ceil(currentTimeMin! / 15) * 15
+              )
+            )
+          : null;
+      const lunchAlreadyPassed = effectiveMinStart !== null && effectiveMinStart >= lunchEndMin;
       const unscheduledTasks = Array.isArray(req.body?.unscheduledTasks)
         ? (req.body.unscheduledTasks as Array<{
             id?: string;
@@ -1503,19 +1525,31 @@ async function startServer() {
         .join('\n');
 
       const candidateModels = buildGeminiCandidateModels(process.env.GEMINI_MODEL);
-      const prompt = `Bạn là AI Auto-Planner của ChronosFlow cho người dùng ${db.userName}.
-Mục tiêu: PHẢI LUÔN trả về mảng "suggestedBlocks" gồm 3–6 khối công việc thực tế, không chồng lấn, bằng tiếng Việt để hệ thống TỰ ĐIỀN THẲNG LÊN LỊCH.
+      const timeAwarenessBlock =
+        isToday && effectiveMinStart !== null
+          ? `NGÀY ĐANG LẬP LỊCH: ${targetDateIso || 'Hôm nay'} (HÔM NAY). Giờ hiện tại: ${formatMinToHHMM(currentTimeMin ?? effectiveMinStart)}.
+QUY TẮC BẮT BUỘC (GIỜ HIỆN TẠI):
+- TUYỆT ĐỐI KHÔNG lập bất kỳ khối nào có startMin < ${effectiveMinStart} (${formatMinToHHMM(effectiveMinStart)})!
+- Mọi khung giờ buổi sáng/trưa đã qua (${formatMinToHHMM(effectiveMinStart)} trở về trước) PHẢI BỎ QUA HOÀN TOÀN.
+- Chỉ trả về 1–4 khối thực tế cho thời gian CÒN LẠI hôm nay từ ${formatMinToHHMM(effectiveMinStart)} (${effectiveMinStart}) đến 22:30 (1350).
+- ${lunchAlreadyPassed ? 'Giờ ăn trưa đã qua, KHÔNG tạo khối nghỉ/ăn trưa.' : protectLunch ? `NÉ GIỜ TRƯA: ${formatMinToHHMM(lunchStartMin)} (${lunchStartMin}) – ${formatMinToHHMM(lunchEndMin)} (${lunchEndMin}).` : 'Không bắt buộc né giờ trưa.'}`
+          : `NGÀY ĐANG LẬP LỊCH: ${targetDateIso || 'Ngày mục tiêu'} (ngày tương lai / nguyên ngày).
+- startMin bội số 15, nằm trong 480..1260; durationMin bội số 15, nằm trong 30..180.
+- ${protectLunch ? `BẮT BUỘC NÉ GIỜ TRƯA: ${formatMinToHHMM(lunchStartMin)} (${lunchStartMin}) – ${formatMinToHHMM(lunchEndMin)} (${lunchEndMin})` : 'Không bắt buộc né giờ trưa'}
+- Mục tiêu: trả về mảng "suggestedBlocks" gồm 3–6 khối công việc thực tế, không chồng lấn.`;
 
-Quy tắc thời gian (đơn vị: phút tính từ 00:00, ví dụ 08:30 = 510, 09:00 = 540, 14:00 = 840, 17:30 = 1050):
+      const prompt = `Bạn là AI Auto-Planner của ChronosFlow cho người dùng ${db.userName}.
+Mục tiêu: PHẢI LUÔN trả về mảng "suggestedBlocks" không chồng lấn bằng tiếng Việt để hệ thống TỰ ĐIỀN THẲNG LÊN LỊCH.
+
+Quy tắc thời gian (đơn vị: phút tính từ 00:00, ví dụ 08:30 = 510, 14:00 = 840, 17:15 = 1035, 19:00 = 1140):
+${timeAwarenessBlock}
 - Đỉnh cao trí tuệ (ưu tiên Deep Work cognitiveLoad="high"): ${formatMinToHHMM(db.energyProfile.peakStartMin)} (${db.energyProfile.peakStartMin}) – ${formatMinToHHMM(db.energyProfile.peakEndMin)} (${db.energyProfile.peakEndMin})
 - Trũng năng lượng (ưu tiên việc nhẹ cognitiveLoad="low" hoặc họp flexType="meeting"): ${formatMinToHHMM(db.energyProfile.troughStartMin)} (${db.energyProfile.troughStartMin}) – ${formatMinToHHMM(db.energyProfile.troughEndMin)} (${db.energyProfile.troughEndMin})
-- ${protectLunch ? `BẮT BUỘC NÉ GIỜ TRƯA: ${formatMinToHHMM(lunchStartMin)} (${lunchStartMin}) – ${formatMinToHHMM(lunchEndMin)} (${lunchEndMin})` : 'Không bắt buộc né giờ trưa'}
-- startMin bội số 15, nằm trong 480..1260; durationMin bội số 15, nằm trong 30..180.
-- Nếu có yêu cầu riêng từ người dùng, BẮT BUỘC ưu tiên tạo đúng các khối theo yêu cầu đó.
+- Nếu có yêu cầu riêng từ người dùng, BẮT BUỘC ưu tiên tạo đúng các khối theo yêu cầu đó (nhưng nếu là hôm nay thì vẫn không xếp vào giờ đã qua trừ khi user ghi rõ giờ).
 - Nếu có danh sách đầu việc chưa xếp, ưu tiên dùng đúng title và taskId tương ứng.
-- Nếu lịch trống và không có task, hãy lập sẵn một lịch mẫu năng suất cao trong ngày (08:30–18:00).
+- Nếu lịch trống và không có task, hãy lập lịch thực tế phù hợp đúng khung giờ còn lại.
 
-Yêu cầu từ người dùng: ${userPrompt || '(Tự lập lịch tối ưu nhất cho hôm nay theo nhịp sinh học)'}
+Yêu cầu từ người dùng: ${userPrompt || (isToday && effectiveMinStart !== null ? `(Lập lịch thực tế cho phần còn lại hôm nay từ ${formatMinToHHMM(effectiveMinStart)} đến tối)` : '(Tự lập lịch tối ưu nhất theo nhịp sinh học)')}
 Tỷ lệ Deep Work hiện tại: ${stats.deepRatioPct}%
 Lịch hiện có:
 ${scheduleSummary || '(Chưa có khối thời gian nào)'}
