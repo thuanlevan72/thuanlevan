@@ -171,11 +171,12 @@ export function exportLeadSheetPng(draft: SketchpadDraft): void {
 
 export function exportLeadSheetPdf(draft: SketchpadDraft): void {
   const canvas = renderLeadSheetCanvas(draft);
-  const imgData = canvas.toDataURL('image/png');
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
+    compress: true,
   });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -185,13 +186,13 @@ export function exportLeadSheetPdf(draft: SketchpadDraft): void {
   let remainingHeight = imgHeight;
   let position = 0;
 
-  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+  pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
   remainingHeight -= pageHeight;
 
   while (remainingHeight > 0) {
     position -= pageHeight;
     pdf.addPage();
-    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
     remainingHeight -= pageHeight;
   }
 

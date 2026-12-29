@@ -1001,7 +1001,7 @@ export function ThanhMinhGameSection({
                 </>
               )}
             </div>
-            <h2 className="text-xs sm:text-sm font-editorial font-bold text-stone-100 leading-tight truncate max-w-[180px] sm:max-w-[200px]">
+            <h2 className="text-xs sm:text-sm font-editorial font-bold text-stone-100 leading-tight truncate max-w-[180px] sm:max-w-[360px] lg:max-w-none">
               {sceneMeta.title}
             </h2>
           </div>

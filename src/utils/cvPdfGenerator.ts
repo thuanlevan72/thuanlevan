@@ -22,12 +22,28 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
+function isValidFontHeader(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 12) return false;
+  const view = new Uint8Array(buf, 0, 4);
+  // TrueType (00 01 00 00), OpenType CFF ('OTTO'), Apple TrueType ('true'), TTC ('ttcf')
+  const isTtf = view[0] === 0x00 && view[1] === 0x01 && view[2] === 0x00 && view[3] === 0x00;
+  const sig = String.fromCharCode(view[0], view[1], view[2], view[3]);
+  return isTtf || sig === 'OTTO' || sig === 'true' || sig === 'ttcf';
+}
+
 async function fetchFontBase64(path: string): Promise<string> {
   const res = await fetch(path);
   if (!res.ok) {
     throw new Error(`Không thể tải font ${path} để xuất PDF.`);
   }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    throw new Error(`Font ${path} không tồn tại (máy chủ trả về HTML).`);
+  }
   const buf = await res.arrayBuffer();
+  if (!isValidFontHeader(buf)) {
+    throw new Error(`Dữ liệu font ${path} không hợp lệ.`);
+  }
   return arrayBufferToBase64(buf);
 }
 
@@ -35,27 +51,20 @@ async function loadCvFonts(): Promise<FontAssetsCache> {
   if (cachedFonts) {
     return cachedFonts;
   }
-  const [serifBoldBase64, sansRegularBase64, sansBoldBase64, monoRegularBase64, monoBoldBase64] =
-    await Promise.all([
-      fetchFontBase64('/fonts/NotoSerifDisplay-Bold.ttf'),
-      fetchFontBase64('/fonts/NotoSans-Regular.ttf'),
-      fetchFontBase64('/fonts/NotoSans-Bold.ttf'),
-      fetchFontFontSafe('/fonts/JetBrainsMono-Regular.ttf'),
-      fetchFontFontSafe('/fonts/JetBrainsMono-SemiBold.ttf'),
-    ]);
+  // public/fonts/ ships DejaVuSans.ttf and DejaVuSans-Bold.ttf (full Vietnamese Unicode coverage)
+  const [regularBase64, boldBase64] = await Promise.all([
+    fetchFontBase64('/fonts/DejaVuSans.ttf'),
+    fetchFontBase64('/fonts/DejaVuSans-Bold.ttf'),
+  ]);
 
   cachedFonts = {
-    serifBoldBase64,
-    sansRegularBase64,
-    sansBoldBase64,
-    monoRegularBase64,
-    monoBoldBase64,
+    serifBoldBase64: boldBase64,
+    sansRegularBase64: regularBase64,
+    sansBoldBase64: boldBase64,
+    monoRegularBase64: regularBase64,
+    monoBoldBase64: boldBase64,
   };
   return cachedFonts;
-}
-
-async function fetchFontFontSafe(path: string): Promise<string> {
-  return fetchFontBase64(path);
 }
 
 async function loadRoundedImageDataUrl(
@@ -339,20 +348,15 @@ export async function downloadPortfolioCvPdf(
     compress: true,
   });
 
-  doc.addFileToVFS('NotoSerifDisplay-Bold.ttf', fonts.serifBoldBase64);
-  doc.addFont('NotoSerifDisplay-Bold.ttf', 'NotoSerifDisplay', 'bold');
+  // Register once per unique font binary in VFS while aliasing Noto/JetBrains family names
+  doc.addFileToVFS('DejaVuSans.ttf', fonts.sansRegularBase64);
+  doc.addFileToVFS('DejaVuSans-Bold.ttf', fonts.sansBoldBase64);
 
-  doc.addFileToVFS('NotoSans-Regular.ttf', fonts.sansRegularBase64);
-  doc.addFont('NotoSans-Regular.ttf', 'NotoSans', 'normal');
-
-  doc.addFileToVFS('NotoSans-Bold.ttf', fonts.sansBoldBase64);
-  doc.addFont('NotoSans-Bold.ttf', 'NotoSans', 'bold');
-
-  doc.addFileToVFS('JetBrainsMono-Regular.ttf', fonts.monoRegularBase64);
-  doc.addFont('JetBrainsMono-Regular.ttf', 'JetBrainsMono', 'normal');
-
-  doc.addFileToVFS('JetBrainsMono-SemiBold.ttf', fonts.monoBoldBase64);
-  doc.addFont('JetBrainsMono-SemiBold.ttf', 'JetBrainsMono', 'bold');
+  doc.addFont('DejaVuSans-Bold.ttf', 'NotoSerifDisplay', 'bold');
+  doc.addFont('DejaVuSans.ttf', 'NotoSans', 'normal');
+  doc.addFont('DejaVuSans-Bold.ttf', 'NotoSans', 'bold');
+  doc.addFont('DejaVuSans.ttf', 'JetBrainsMono', 'normal');
+  doc.addFont('DejaVuSans-Bold.ttf', 'JetBrainsMono', 'bold');
 
   const pageWidth = 210;
   const pageHeight = 297;

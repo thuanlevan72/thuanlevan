@@ -2025,7 +2025,7 @@ export function LyricGrooveSketchpadSection({
                   data-testid="transpose-down-btn"
                   title="Dịch tông toàn bài xuống 1/2 cung"
                   onClick={() => handleTransposeSemitones(-1)}
-                  className="px-1.5 py-1 text-[11px] font-mono font-semibold text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-[#162640] cursor-pointer"
+                  className="min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 px-2 py-1 text-[11px] font-mono font-semibold text-[#0F172A] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-[#162640] cursor-pointer"
                 >
                   -½
                 </button>
@@ -2034,7 +2034,7 @@ export function LyricGrooveSketchpadSection({
                   data-testid="transpose-up-btn"
                   title="Dịch tông toàn bài lên 1/2 cung"
                   onClick={() => handleTransposeSemitones(1)}
-                  className="px-1.5 py-1 text-[11px] font-mono font-semibold text-[#0F172A] dark:text-[#E2E8F0] border-l border-[#CBD8E6] dark:border-[#1F3557] hover:bg-[#E2E8F0] dark:hover:bg-[#162640] cursor-pointer"
+                  className="min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 px-2 py-1 text-[11px] font-mono font-semibold text-[#0F172A] dark:text-[#E2E8F0] border-l border-[#CBD8E6] dark:border-[#1F3557] hover:bg-[#E2E8F0] dark:hover:bg-[#162640] cursor-pointer"
                 >
                   +½
                 </button>

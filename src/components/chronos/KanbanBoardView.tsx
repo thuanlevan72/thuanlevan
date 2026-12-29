@@ -581,7 +581,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                             setDraggingTaskId(null);
                             setDropTarget(null);
                           }}
-                          className={`group rounded-lg border bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
+                          className={`group overflow-hidden rounded-lg border bg-[var(--ux-surface)] shadow-[var(--ux-shadow)] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
                             isDragging
                               ? 'opacity-50 border-[var(--ux-accent)] ring-2 ring-[var(--ux-accent)]/30'
                               : 'border-[var(--ux-line)] hover:border-[var(--ux-accent)]/55'
@@ -702,8 +702,8 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                           )}
 
                           {/* Action Footer: Quick Transition Arrows + Subtask Toggle + Focus + Delete */}
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--ux-line)]">
-                            <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-2 border-t border-[var(--ux-line)] min-w-0">
+                            <div className="flex flex-wrap items-center gap-1 min-w-0">
                               {prevCol && (
                                 <button
                                   type="button"
@@ -732,7 +732,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                               )}
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0 ml-auto">
                               <button
                                 type="button"
                                 aria-label={isExpanded ? 'Thu gọn việc nhỏ' : 'Mở rộng việc nhỏ'}

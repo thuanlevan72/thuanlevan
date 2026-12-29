@@ -250,7 +250,7 @@ export function OnlineBoardLobbyOverlay({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Globe className="w-4 h-4 text-sky-400 shrink-0" />
-            <h3 className="font-display text-sm sm:text-lg font-bold truncate">
+            <h3 className="font-display text-xs sm:text-base font-bold leading-tight">
               Đấu Trường Online · {gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}
             </h3>
           </div>

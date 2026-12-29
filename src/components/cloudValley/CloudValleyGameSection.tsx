@@ -1271,6 +1271,8 @@ export function CloudValleyGameSection({
               <button
                 type="button"
                 data-testid="cv-open-orders"
+                aria-label="Mở Lái Buôn & Đơn Hàng"
+                title="Lái Buôn"
                 onClick={() => setActiveModal('orders')}
                 className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] text-xs font-extrabold shadow-[inset_0_1px_0_rgba(253,230,138,0.4),0_3px_0_#1E120A] active:translate-y-0.5 cursor-pointer"
               >
@@ -1286,6 +1288,8 @@ export function CloudValleyGameSection({
               <button
                 type="button"
                 data-testid="cv-open-workshop"
+                aria-label="Mở Xưởng Thủ Công"
+                title="Xưởng"
                 onClick={() => setActiveModal('workshop')}
                 className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] text-xs font-extrabold shadow-[inset_0_1px_0_rgba(253,230,138,0.4),0_3px_0_#1E120A] active:translate-y-0.5 cursor-pointer"
               >
@@ -1301,6 +1305,8 @@ export function CloudValleyGameSection({
               <button
                 type="button"
                 data-testid="cv-open-almanac"
+                aria-label="Mở Sổ Tay Lai Tạo"
+                title="Sổ Tay"
                 onClick={() => setActiveModal('almanac')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] text-xs font-extrabold shadow-[inset_0_1px_0_rgba(253,230,138,0.4),0_3px_0_#1E120A] active:translate-y-0.5 cursor-pointer"
               >
@@ -1311,6 +1317,8 @@ export function CloudValleyGameSection({
               <button
                 type="button"
                 data-testid="cv-open-automation"
+                aria-label="Mở Chuồng & Tự Động Hóa"
+                title="Chuồng"
                 onClick={() => setActiveModal('automation')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] text-xs font-extrabold shadow-[inset_0_1px_0_rgba(253,230,138,0.4),0_3px_0_#1E120A] active:translate-y-0.5 cursor-pointer"
               >
@@ -1321,6 +1329,7 @@ export function CloudValleyGameSection({
               <button
                 type="button"
                 data-testid="cv-open-settings"
+                aria-label="Cài Đặt, Lưu JSON & Hướng Dẫn"
                 title="Nhân Vật, Lưu File JSON & Hướng Dẫn"
                 onClick={() => setActiveModal('settings')}
                 className="w-8 h-8 rounded-xl border-2 border-[#291506] bg-gradient-to-b from-[#9C6230] to-[#6E3F18] hover:brightness-110 text-[#FEF3C7] flex items-center justify-center shadow-[0_3px_0_#1E120A] cursor-pointer"

@@ -1989,7 +1989,7 @@ export function FeAcademyGameSection({ theme: _theme }: FeAcademyGameSectionProp
                   {[
                     { label: 'Desktop 1440px', val: 920 },
                     { label: 'Tablet 768px', val: 620 },
-                    { label: 'Mobile 375px', val: 350 },
+                    { label: 'Mobile 375px', val: 375 },
                   ].map((preset) => (
                     <button
                       key={preset.label}

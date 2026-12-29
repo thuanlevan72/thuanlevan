@@ -2558,9 +2558,12 @@ export class CloudValleyCanvasController {
     // 9. Avatar Speech Bubble (foot name tag omitted so it never overlaps world plaques!)
     if (avatar.speechText && avatar.speechTimer > 0) {
       ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
-      const tw = Math.min(210, ctx.measureText(avatar.speechText).width + 18);
-      const bx = sp.x - tw * 0.5;
-      const by = headY - headR - 32;
+      const maxBubbleW = Math.max(120, Math.min(220, ctx.canvas.clientWidth ? ctx.canvas.clientWidth - 20 : 210));
+      const tw = Math.min(maxBubbleW, ctx.measureText(avatar.speechText).width + 18);
+      const viewportW = ctx.canvas.clientWidth || ctx.canvas.width;
+      const rawBx = sp.x - tw * 0.5;
+      const bx = Math.max(8, Math.min(rawBx, Math.max(8, viewportW - tw - 8)));
+      const by = Math.max(8, headY - headR - 32);
       ctx.fillStyle = 'rgba(255, 253, 248, 0.97)';
       this.roundRect(ctx, bx, by, tw, 22, 8);
       ctx.fill();
@@ -2568,7 +2571,8 @@ export class CloudValleyCanvasController {
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.fillStyle = '#2D1E12';
-      ctx.fillText(avatar.speechText, sp.x, by + 14.5, tw - 10);
+      ctx.textAlign = 'center';
+      ctx.fillText(avatar.speechText, bx + tw * 0.5, by + 14.5, tw - 12);
     }
 
     ctx.restore();

@@ -1014,6 +1014,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                           const isSoft = block.flexType === 'soft';
                           const isMeeting = block.flexType === 'meeting' || block.flexType === 'external';
 
+                          const isCompact = heightPx < 64;
                           const cardStyle = block.completed
                             ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 opacity-80'
                             : isMeeting
@@ -1032,18 +1033,20 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                                 e.dataTransfer.setData('application/json', JSON.stringify(p));
                               }}
                               style={{ top: `${topPx + 1}px`, height: `${heightPx}px` }}
-                              className={`group absolute inset-x-1.5 z-10 rounded-lg border px-2.5 py-1.5 flex flex-col justify-between overflow-hidden shadow-xs transition-shadow hover:z-20 hover:shadow-md ${cardStyle} ${
+                              className={`group absolute inset-x-1.5 z-10 rounded-lg border ${
+                                isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+                              } flex flex-col justify-between overflow-hidden shadow-xs transition-shadow hover:z-20 hover:shadow-md ${cardStyle} ${
                                 block.provider === 'chronos' ? 'cursor-grab active:cursor-grabbing' : ''
                               }`}
                             >
-                              <div className="flex items-start justify-between gap-2 min-w-0">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                    <span>
+                              <div className="flex items-start justify-between gap-1.5 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                    <span className="truncate">
                                       {formatMinToHHMM(block.startMin)}–{formatMinToHHMM(block.startMin + block.durationMin)}
                                     </span>
                                     <span>·</span>
-                                    <span>
+                                    <span className="shrink-0">
                                       {block.provider !== 'chronos'
                                         ? block.provider.toUpperCase()
                                         : isSoft
@@ -1062,18 +1065,54 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                                   </div>
                                 </div>
 
-                                {block.hardDeadlineMin && (
-                                  <span
-                                    className="shrink-0 font-mono text-[10px] text-red-600 dark:text-red-400"
-                                    title={`Deadline cứng ${formatMinToHHMM(block.hardDeadlineMin)}`}
-                                  >
-                                    DL {formatMinToHHMM(block.hardDeadlineMin)}
-                                  </span>
+                                {isCompact ? (
+                                  <div className="flex items-center gap-0.5 shrink-0 font-mono text-[10px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCompleteBlock(block)}
+                                      className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                                      title="Đánh dấu hoàn thành"
+                                      aria-label="Đánh dấu hoàn thành"
+                                    >
+                                      <CheckCircle2 className={`h-3 w-3 ${block.completed ? 'text-emerald-600' : 'text-slate-500'}`} />
+                                    </button>
+                                    {block.provider === 'chronos' && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleResizeBlock(block.id, -15)}
+                                          className="rounded px-1 py-0.5 hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                                          title="Giảm 15 phút"
+                                          aria-label="Giảm 15 phút"
+                                        >
+                                          -15
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleResizeBlock(block.id, 15)}
+                                          className="rounded px-1 py-0.5 hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                                          title="Tăng 15 phút"
+                                          aria-label="Tăng 15 phút"
+                                        >
+                                          +15
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                ) : (
+                                  block.hardDeadlineMin && (
+                                    <span
+                                      className="shrink-0 font-mono text-[10px] text-red-600 dark:text-red-400"
+                                      title={`Deadline cứng ${formatMinToHHMM(block.hardDeadlineMin)}`}
+                                    >
+                                      DL {formatMinToHHMM(block.hardDeadlineMin)}
+                                    </span>
+                                  )
                                 )}
                               </div>
 
-                              {/* Micro Controls */}
-                              {heightPx >= 46 && (
+                              {/* Micro Controls (full stacked row for blocks >= 64px) */}
+                              {!isCompact && (
                                 <div className="flex items-center justify-between gap-1 pt-1 opacity-85 group-hover:opacity-100">
                                   <div className="flex items-center gap-1">
                                     <button

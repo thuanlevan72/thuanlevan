@@ -99,7 +99,13 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                   { id: 'balanced', label: 'Cân bằng', peak: [9 * 60 + 30, 12 * 60], trough: [14 * 60, 16 * 60] },
                   { id: 'night_owl', label: 'Khởi động muộn', peak: [10 * 60, 12 * 60 + 30], trough: [14 * 60 + 30, 16 * 60 + 30] },
                 ] as const
-              ).map((preset) => (
+              ).map((preset) => {
+                const isMatchedPreset =
+                  db.energyProfile.peakStartMin === preset.peak[0] &&
+                  db.energyProfile.peakEndMin === preset.peak[1] &&
+                  db.energyProfile.troughStartMin === preset.trough[0] &&
+                  db.energyProfile.troughEndMin === preset.trough[1];
+                return (
                 <button
                   key={preset.id}
                   type="button"
@@ -117,7 +123,7 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                     }))
                   }
                   className={`rounded-lg border p-2.5 text-left text-xs transition-colors cursor-pointer ${
-                    db.energyProfile.chronotype === preset.id
+                    isMatchedPreset
                       ? 'border-[var(--ux-accent)] bg-[var(--ux-accent-soft)]'
                       : 'border-[var(--ux-line)] hover:border-[var(--ux-line-strong)]'
                   }`}
@@ -127,7 +133,8 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
                     Đỉnh {formatMinToHHMM(preset.peak[0])}–{formatMinToHHMM(preset.peak[1])}
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-2 text-xs">

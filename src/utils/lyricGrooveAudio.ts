@@ -245,7 +245,8 @@ function createSynthRig(
   destination: Tone.InputNode,
   enableAnalyser = false,
   predecodedPianoBuffers?: Map<string, AudioBuffer>,
-  predecodedGuitarBuffers?: Map<string, AudioBuffer>
+  predecodedGuitarBuffers?: Map<string, AudioBuffer>,
+  offlineFast = false
 ): SynthRig {
   const masterGain = new Tone.Gain(0.88);
   masterGain.connect(destination);
@@ -263,7 +264,9 @@ function createSynthRig(
       waveAnalyser = null;
     }
   }
-  const reverb = new Tone.Reverb({ decay: 1.8, wet: 0.22 }).connect(masterGain);
+  // Skip Tone.Reverb convolution IR generation inside OfflineAudioContext to avoid stalls/hangs
+  const reverb = offlineFast ? null : new Tone.Reverb({ decay: 1.8, wet: 0.22 }).connect(masterGain);
+  const wetBus: Tone.InputNode = reverb ?? masterGain;
 
   // Concert Grand Piano studio sample + acoustic engine
   const grandPiano = new GrandPianoEngine(
@@ -272,7 +275,7 @@ function createSynthRig(
     predecodedPianoBuffers
   );
 
-  const rhodesFilter = new Tone.Filter(3400, 'lowpass').connect(reverb);
+  const rhodesFilter = new Tone.Filter(3400, 'lowpass').connect(wetBus);
   const rhodes = new Tone.PolySynth(Tone.FMSynth, {
     harmonicity: 2,
     modulationIndex: 1.45,
@@ -319,7 +322,7 @@ function createSynthRig(
     }).connect(masterGain)
   );
 
-  const snareFilter = new Tone.Filter(1800, 'bandpass').connect(reverb);
+  const snareFilter = new Tone.Filter(1800, 'bandpass').connect(wetBus);
   const snare = new SafeNoiseVoicePool(masterGain.context, 4, () =>
     new Tone.NoiseSynth({
       context: masterGain.context,
@@ -381,14 +384,14 @@ function createSynthRig(
     }).connect(masterGain)
   );
 
-  const stringsFilter = new Tone.Filter(1250, 'lowpass').connect(reverb);
+  const stringsFilter = new Tone.Filter(1250, 'lowpass').connect(wetBus);
   const stringsPad = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'sawtooth4' },
     envelope: { attack: 0.56, decay: 0.38, sustain: 0.7, release: 1.55 },
     volume: -18,
   }).connect(stringsFilter);
 
-  const synthFilter = new Tone.Filter(2300, 'lowpass').connect(reverb);
+  const synthFilter = new Tone.Filter(2300, 'lowpass').connect(wetBus);
   const melodySynth = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'sawtooth4' },
     envelope: { attack: 0.025, decay: 0.25, sustain: 0.52, release: 0.45 },
@@ -444,7 +447,7 @@ function createSynthRig(
       stringsFilter.dispose();
       melodySynth.dispose();
       synthFilter.dispose();
-      reverb.dispose();
+      reverb?.dispose();
       fftAnalyser?.dispose();
       waveAnalyser?.dispose();
       masterGain.dispose();
@@ -2459,53 +2462,88 @@ export async function renderDraftToWavBytes(
   const secPerBeat = 60 / Math.max(45, Math.min(180, draft.bpm));
   const durationSec = Math.min(240, Math.max(2, totalBeats * secPerBeat + 2.0));
 
-  // Ensure real Yamaha C5 & Acoustic Guitar samples are decoded prior to OfflineAudioContext rendering
+  const needsPiano =
+    draft.backingInstrument === 'piano-ballad' || draft.melodyInstrument === 'piano';
+  const needsGuitar =
+    draft.backingInstrument === 'guitar-strum' || draft.melodyInstrument === 'guitar';
+
+  // Decode only the sample banks actually used by this draft
   await Promise.all([
-    ensurePianoSamplesDecoded(Tone.getContext()).catch(() => 0),
-    ensureGuitarSamplesDecoded(Tone.getContext()).catch(() => 0),
+    needsPiano ? ensurePianoSamplesDecoded(Tone.getContext()).catch(() => 0) : Promise.resolve(0),
+    needsGuitar ? ensureGuitarSamplesDecoded(Tone.getContext()).catch(() => 0) : Promise.resolve(0),
   ]);
-  const predecodedPianoBuffers = getDecodedPianoSampleSnapshot();
-  const predecodedGuitarBuffers = getDecodedGuitarSampleSnapshot();
+  const predecodedPianoBuffers = needsPiano ? getDecodedPianoSampleSnapshot() : undefined;
+  const predecodedGuitarBuffers = needsGuitar ? getDecodedGuitarSampleSnapshot() : undefined;
 
-  const buffer = await Tone.Offline(({ transport }) => {
-    const rig = createSynthRig(
-      Tone.getDestination(),
-      false,
-      predecodedPianoBuffers,
-      predecodedGuitarBuffers
-    );
-    const savedParts = activeLoopParts;
-    activeLoopParts = [];
-    schedulePatternToTransport(
-      rig,
-      {
-        sections: draft.sections,
-        melodyNotes: draft.melodyNotes,
-        bpm: draft.bpm,
-        timeSignature: draft.timeSignature,
-        beatsPerBar,
-        backingInstrument: draft.backingInstrument,
-        backingPattern: draft.backingPattern ?? 'auto-song',
-        chordArpStyles: draft.chordArpStyles,
-        songMood: draft.mood,
-        sustainPedal: draft.sustainPedal ?? true,
-        metronomeEnabled: false,
-        drumPattern: draft.drumPattern,
-        melodyInstrument: draft.melodyInstrument,
-        melodyMuted: draft.melodyMuted ?? false,
-        melodyPlaybackMode: resolveMelodyPlaybackMode(draft),
-        mutedMelodySectionIds: draft.mutedMelodySectionIds ?? [],
-      },
-      transport,
-      false
-    );
-    activeLoopParts = savedParts;
-    transport.start(0);
-  }, durationSec);
+  const offlineSampleRate = 22050;
+  const offlineRigHolder: { current: SynthRig | null } = { current: null };
+  let offlineTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
-  const left = buffer.getChannelData(0);
-  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
-  return encodePcmToWav([left, right], buffer.sampleRate);
+  const renderPromise = Tone.Offline(
+    ({ transport }) => {
+      const rig = createSynthRig(
+        Tone.getDestination(),
+        false,
+        predecodedPianoBuffers,
+        predecodedGuitarBuffers,
+        true
+      );
+      offlineRigHolder.current = rig;
+      const savedParts = activeLoopParts;
+      activeLoopParts = [];
+      try {
+        schedulePatternToTransport(
+          rig,
+          {
+            sections: draft.sections,
+            melodyNotes: draft.melodyNotes,
+            bpm: draft.bpm,
+            timeSignature: draft.timeSignature,
+            beatsPerBar,
+            backingInstrument: draft.backingInstrument,
+            backingPattern: draft.backingPattern ?? 'auto-song',
+            chordArpStyles: draft.chordArpStyles,
+            songMood: draft.mood,
+            sustainPedal: draft.sustainPedal ?? true,
+            metronomeEnabled: false,
+            drumPattern: draft.drumPattern,
+            melodyInstrument: draft.melodyInstrument,
+            melodyMuted: draft.melodyMuted ?? false,
+            melodyPlaybackMode: resolveMelodyPlaybackMode(draft),
+            mutedMelodySectionIds: draft.mutedMelodySectionIds ?? [],
+          },
+          transport,
+          false
+        );
+      } finally {
+        activeLoopParts = savedParts;
+      }
+      transport.start(0);
+    },
+    durationSec,
+    2,
+    offlineSampleRate
+  );
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    offlineTimeoutId = setTimeout(() => {
+      reject(new Error('Quá thời gian kết xuất Audio WAV (25s). Hãy thử bài ngắn hơn.'));
+    }, 25000);
+  });
+
+  try {
+    const buffer = await Promise.race([renderPromise, timeoutPromise]);
+    const left = buffer.getChannelData(0);
+    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+    return encodePcmToWav([left, right], buffer.sampleRate);
+  } finally {
+    if (offlineTimeoutId !== undefined) clearTimeout(offlineTimeoutId);
+    try {
+      offlineRigHolder.current?.dispose();
+    } catch {
+      // Ignore offline dispose cleanup errors
+    }
+  }
 }
 
 export interface MicPitchSession {
