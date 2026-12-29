@@ -274,7 +274,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
       data-playing={isPlaying ? 'true' : 'false'}
       aria-label="Trình phát nhạc trên Hồ sơ"
       {...liquidPointer}
-      className={`ux-liquid-glass-strong ux-liquid-interactive fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 transition-all duration-300 ease-out rounded-2xl overflow-hidden ${
+      className={`ux-liquid-glass-strong ux-liquid-interactive fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-3 sm:right-4 z-40 max-w-[calc(100vw-1.5rem)] transition-all duration-300 ease-out rounded-2xl overflow-hidden ${
         isCollapsed ? 'w-[220px] sm:w-[252px]' : 'w-[300px] sm:w-[332px]'
       }`}
     >
@@ -325,7 +325,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             data-testid="lofi-toggle-btn"
             onClick={() => void handleTogglePlay()}
             aria-label={isPlaying ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền'}
-            className={`ux-btn-tactile w-8 h-8 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
+            className={`ux-btn-tactile w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
               isPlaying
                 ? 'bg-[var(--ux-mint)] text-[#070C09]'
                 : 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] hover:opacity-90'
@@ -342,7 +342,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             type="button"
             onClick={() => setIsCollapsed((v) => !v)}
             aria-label={isCollapsed ? 'Mở rộng trình phát nhạc' : 'Thu gọn trình phát nhạc'}
-            className="p-1.5 rounded-lg text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)]/70 transition-colors cursor-pointer"
+            className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] hover:bg-[var(--ux-surface-2)]/70 transition-colors cursor-pointer"
           >
             {isCollapsed ? (
               <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />

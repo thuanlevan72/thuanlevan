@@ -120,7 +120,7 @@ export function HeroSection({
               <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="#systems"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm transition-all duration-200 whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] font-semibold text-sm shadow-sm transition-all duration-200 whitespace-nowrap"
                 >
                   <span>{t.ctaExplore}</span>
                   <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function HeroSection({
                     e.preventDefault();
                     onOpenGalleryScreen();
                   }}
-                  className="ux-liquid-pill ux-btn-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[var(--ux-ink)] font-medium text-sm whitespace-nowrap"
+                  className="ux-liquid-pill ux-btn-tactile w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[var(--ux-ink)] font-medium text-sm whitespace-nowrap"
                 >
                   <span>{locale === 'en' ? `Gallery (${GALLERY_ARTWORKS.length})` : `Triển Lãm Ảnh (${GALLERY_ARTWORKS.length})`}</span>
                   <ArrowUpRight className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
@@ -139,7 +139,7 @@ export function HeroSection({
               </div>
             </div>
 
-            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-24px_var(--ux-shadow-strong)] bg-[#070C09] min-h-[280px] lg:h-[385px] lg:max-h-[385px] group">
+            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-24px_var(--ux-shadow-strong)] bg-[#070C09] h-[340px] sm:h-[380px] lg:h-[385px] lg:max-h-[385px] group">
               <img
                 src={PORTFOLIO_PROFILE.realPortraitSrc}
                 alt={`Chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}

@@ -93,7 +93,7 @@ export function TopBarAndHeader({
 
   return (
     <header
-      className={`${
+      className={`safe-area-top ${
         activeRoute === 'game' ? 'sticky top-0 mobile-ls:hidden' : 'sticky top-0'
       } z-40 ux-liquid-bar border-b border-[var(--ux-line)] transition-colors duration-200`}
     >
@@ -118,8 +118,8 @@ export function TopBarAndHeader({
           />
           <span>{PORTFOLIO_PROFILE.fullName}</span>
           {activeNavItem && (
-            <span className="md:hidden text-xs font-sans font-medium text-[var(--ux-ink-3)]">
-              · {activeNavItem.shortLabel ?? activeNavItem.label}
+            <span className="hidden min-[380px]:inline md:hidden text-xs font-sans font-medium text-[var(--ux-ink-3)]">
+              · {localizedNav[activeNavItem.route as keyof typeof localizedNav]?.shortLabel ?? localizedNav[activeNavItem.route as keyof typeof localizedNav]?.label ?? activeNavItem.shortLabel ?? activeNavItem.label}
             </span>
           )}
         </a>
@@ -158,9 +158,9 @@ export function TopBarAndHeader({
               onClick={onOpenSpotlight}
               title="Tìm kiếm nhanh toàn web (Ctrl+K / ⌘K)"
               aria-label="Tìm kiếm nhanh (Ctrl+K)"
-              className="ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-mono font-semibold text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer shrink-0"
+              className="ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center gap-1.5 h-10 w-10 md:h-9 md:w-auto md:px-2.5 rounded-xl text-xs font-mono font-semibold text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] cursor-pointer shrink-0"
             >
-              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Search className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden xl:inline">⌘K</span>
             </button>
           )}
@@ -172,7 +172,7 @@ export function TopBarAndHeader({
               onClick={onToggleLocale}
               title="Chuyển ngôn ngữ Tiếng Việt / English"
               aria-label="Chuyển ngôn ngữ VI / EN"
-              className="ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-xl text-xs font-mono font-bold text-[var(--ux-ink)] cursor-pointer shrink-0"
+              className="ux-btn-tactile ux-liquid-pill hidden md:inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-xl text-xs font-mono font-bold text-[var(--ux-ink)] cursor-pointer shrink-0"
             >
               <Languages className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
               <span>{locale.toUpperCase()}</span>
@@ -186,14 +186,14 @@ export function TopBarAndHeader({
               onClick={onToggleMasterAudio}
               title={masterMuted ? 'Bật âm thanh tổng' : 'Tắt âm thanh tổng (Master Mute)'}
               aria-label={masterMuted ? 'Bật âm thanh tổng' : 'Tắt âm thanh tổng'}
-              className={`ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center h-9 w-9 rounded-xl cursor-pointer shrink-0 ${
+              className={`ux-btn-tactile ux-liquid-pill inline-flex items-center justify-center h-10 w-10 md:h-9 md:w-9 rounded-xl cursor-pointer shrink-0 ${
                 masterMuted ? 'text-rose-500' : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
               }`}
             >
               {masterMuted ? (
-                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                <VolumeX className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <Volume2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
               )}
             </button>
           )}
@@ -205,14 +205,14 @@ export function TopBarAndHeader({
               onClick={onOpenWebUpdate}
               title="Kiểm tra và cập nhật phiên bản web mới nhất"
               aria-label={hasWebUpdate ? 'Cập Nhật Web — Đã có bản mới' : 'Cập Nhật Web'}
-              className={`ux-btn-tactile relative inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:h-9 sm:w-auto sm:px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`ux-btn-tactile relative hidden md:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                 hasWebUpdate
                   ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] shadow-[0_0_0_1px_var(--ux-accent)]'
                   : 'ux-liquid-pill text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
               }`}
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{hasWebUpdate ? 'Bản Mới' : 'Cập Nhật'}</span>
+              <span>{hasWebUpdate ? 'Bản Mới' : 'Cập Nhật'}</span>
               {hasWebUpdate && (
                 <span
                   aria-hidden="true"
@@ -229,23 +229,30 @@ export function TopBarAndHeader({
               setMobileMenuOpen(false);
               onNavigate('profile', 'contact');
             }}
-            className="ux-btn-tactile ux-btn-shimmer px-3 sm:px-4 h-9 inline-flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
+            className="ux-btn-tactile ux-btn-shimmer hidden md:inline-flex px-4 h-9 items-center justify-center text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
           >
             {locale === 'en' ? 'Contact' : 'Kết Nối'}
           </a>
 
           <button
             type="button"
+            data-testid="mobile-menu-toggle"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="ux-btn-tactile ux-liquid-pill md:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-[var(--ux-ink)] cursor-pointer"
+            className="ux-btn-tactile ux-liquid-pill relative md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-[var(--ux-ink)] cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />
             ) : (
               <Menu className="w-4 h-4" aria-hidden="true" />
+            )}
+            {hasWebUpdate && !mobileMenuOpen && (
+              <span
+                aria-hidden="true"
+                className="ux-status-pulse absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--ux-accent)] ring-2 ring-[var(--ux-page)]"
+              />
             )}
           </button>
         </div>
@@ -261,6 +268,7 @@ export function TopBarAndHeader({
           <div className="grid grid-cols-2 gap-2">
             {NAV_ITEMS.map((item) => {
               const isActive = activeRoute === item.route;
+              const navText = localizedNav[item.route as keyof typeof localizedNav]?.label ?? item.label;
               return (
                 <a
                   key={item.route}
@@ -277,7 +285,7 @@ export function TopBarAndHeader({
                       : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink)] hover:bg-[var(--ux-surface-3)] font-medium'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span>{navText}</span>
                   {isActive && (
                     <span
                       aria-hidden="true"
@@ -287,6 +295,56 @@ export function TopBarAndHeader({
                 </a>
               );
             })}
+          </div>
+
+          {/* Mobile Quick Controls Strip */}
+          <div className="pt-2.5 mt-2.5 border-t border-[var(--ux-line)] grid grid-cols-3 gap-2">
+            {onToggleLocale ? (
+              <button
+                type="button"
+                data-testid="mobile-drawer-locale-toggle"
+                onClick={() => onToggleLocale()}
+                className="ux-btn-tactile min-h-[44px] rounded-xl bg-[var(--ux-surface-2)] text-[var(--ux-ink)] text-xs font-mono font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Languages className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                <span>{locale === 'en' ? 'EN · VI' : 'VI · EN'}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            {onOpenWebUpdate ? (
+              <button
+                type="button"
+                data-testid="mobile-drawer-update-btn"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenWebUpdate();
+                }}
+                className={`ux-btn-tactile relative min-h-[44px] rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  hasWebUpdate
+                    ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] shadow-[0_0_0_1px_var(--ux-accent)]'
+                    : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink)]'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{hasWebUpdate ? 'Bản Mới' : locale === 'en' ? 'Update' : 'Cập Nhật'}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <a
+              href="/#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                setMobileMenuOpen(false);
+                onNavigate('profile', 'contact');
+              }}
+              className="ux-btn-tactile min-h-[44px] rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] text-xs font-semibold inline-flex items-center justify-center"
+            >
+              {locale === 'en' ? 'Contact' : 'Kết Nối'}
+            </a>
           </div>
         </nav>
       )}

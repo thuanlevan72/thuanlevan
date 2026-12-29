@@ -685,6 +685,20 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
     };
   }, [isFullscreen]);
 
+  const tabRefs = useRef<Partial<Record<GameId, HTMLButtonElement | null>>>({});
+  const hasMountedTabScrollRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasMountedTabScrollRef.current) {
+      hasMountedTabScrollRef.current = true;
+      return;
+    }
+    const activeBtn = tabRefs.current[activeGame];
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [activeGame]);
+
   useEffect(() => {
     const onKeyCapture = (e: KeyboardEvent) => {
       if (e.key === 'F11') {
@@ -712,43 +726,101 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
         {...liquidPointer}
         className="ux-liquid-glass ux-liquid-interactive rounded-xl px-2.5 py-2 sm:px-3.5 mobile-ls:px-1.5 mobile-ls:py-0.5 space-y-2 mobile-ls:space-y-1 transition-colors"
       >
-        {/* Ultra-compact Single Row Bar */}
-        <div className="flex items-center gap-2 mobile-ls:gap-1 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              aria-hidden="true"
-              className="w-8 h-8 mobile-ls:w-6 mobile-ls:h-6 rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgba(22,156,104,0.48)]"
-            >
-              <Gamepad2 className="w-4 h-4 mobile-ls:w-3.5 mobile-ls:h-3.5" />
+        {/* Responsive 2-Tier on Mobile / Single Row on sm+ */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mobile-ls:flex-row mobile-ls:gap-1 min-w-0">
+          {/* Mobile Row 1 (icon + active game + actions) / Desktop contents */}
+          <div className="flex items-center justify-between gap-2 sm:contents">
+            <div className="flex items-center gap-2 shrink-0 min-w-0">
+              <div
+                aria-hidden="true"
+                className="w-8 h-8 mobile-ls:w-6 mobile-ls:h-6 rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgba(22,156,104,0.48)]"
+              >
+                <Gamepad2 className="w-4 h-4 mobile-ls:w-3.5 mobile-ls:h-3.5" />
+              </div>
+              <div className="sm:block mobile-ls:hidden min-w-0 max-w-[140px] sm:max-w-[175px]">
+                <p className="hidden sm:block text-[10px] font-mono uppercase tracking-[0.1em] text-[var(--ux-accent)] leading-tight">
+                  Game Hub · {playableGames.length} Trò
+                </p>
+                <p className="text-xs font-semibold text-[var(--ux-ink)] leading-tight truncate">
+                  {activeGameMeta?.shortTitle ?? 'Kho Game'}
+                </p>
+              </div>
             </div>
-            <div className="hidden sm:block mobile-ls:hidden min-w-0 max-w-[175px]">
-              <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[var(--ux-accent)] leading-tight">
-                Game Hub · {playableGames.length} Trò
-              </p>
-              <p className="text-xs font-semibold text-[var(--ux-ink)] leading-tight truncate">
-                {activeGameMeta?.shortTitle ?? 'Kho Game'}
-              </p>
+
+            {/* Right Action Controls: Profile + Unified Online Lobby + PWA Install + Catalog Drawer + Fullscreen */}
+            <div className="flex items-center gap-1.5 mobile-ls:gap-1 shrink-0 sm:order-last">
+              <button
+                type="button"
+                data-testid="hub-unified-lobby-btn"
+                onClick={() => setLobbyOpen(true)}
+                title="Sảnh Online tập trung 5 game"
+                className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer whitespace-nowrap"
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline">Sảnh Online</span>
+              </button>
+              <button
+                type="button"
+                data-testid="hub-profile-btn"
+                onClick={() => setProfileOpen(true)}
+                title="Hồ sơ thành tích & Backup JSON"
+                className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-800 dark:text-amber-300 cursor-pointer whitespace-nowrap"
+              >
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline">Hồ Sơ</span>
+              </button>
+              <div className="hidden sm:block">
+                <PwaInstallButton compact className="min-h-[40px] mobile-ls:min-h-[30px] px-2.5 mobile-ls:px-2 text-[11px]" />
+              </div>
+              <button
+                type="button"
+                data-testid="hub-catalog-toggle"
+                onClick={() => setHubExpanded((v) => !v)}
+                aria-expanded={hubExpanded}
+                title="Mở / Thu gọn danh mục phân loại"
+                className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[11px] font-semibold text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)] hover:text-[var(--ux-ink)] cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <span className="hidden md:inline">{hubExpanded ? 'Thu gọn' : 'Danh mục'}</span>
+                <span className="hidden min-[400px]:inline md:hidden">{hubExpanded ? 'Đóng' : 'Menu'}</span>
+                {hubExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                data-testid="hub-fullscreen-btn"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
+                title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
+                className="ux-liquid-pill ux-btn-tactile min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg text-[var(--ux-accent)] text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
+              >
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span className="hidden lg:inline">{isFullscreen ? 'Esc' : 'F11'}</span>
+                <span className="hidden min-[400px]:inline lg:hidden">{isFullscreen ? 'Thu nhỏ' : 'Toàn Màn'}</span>
+              </button>
             </div>
           </div>
 
-          {/* 1-Row Horizontal Scrollable Quick Switcher */}
+          {/* Mobile Row 2 / Desktop Middle: 1-Row Horizontal Scrollable Quick Switcher */}
           <div
             role="tablist"
             aria-label="Chuyển nhanh trò chơi"
-            className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+            className="order-last sm:order-none flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-proximity py-0.5"
           >
             {playableGames.map((item) => {
               const isSelected = activeGame === item.gameKey;
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    if (item.gameKey) tabRefs.current[item.gameKey] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
                   data-testid={`hub-quick-${item.id}`}
                   title={item.subtitle}
                   onClick={() => setActiveGame(item.gameKey!)}
-                  className={`inline-flex items-center gap-1.5 min-h-[38px] mobile-ls:min-h-[30px] px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border text-xs mobile-ls:text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`snap-start inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] mobile-ls:min-h-[30px] px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border text-xs mobile-ls:text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-[var(--ux-ink)] dark:bg-[var(--ux-accent)] text-[var(--ux-surface)] dark:text-[var(--ux-accent-ink)] border-transparent shadow-xs'
                       : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)] border-[var(--ux-line)] hover:border-[var(--ux-accent)] hover:text-[var(--ux-ink)]'
@@ -759,58 +831,6 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                 </button>
               );
             })}
-          </div>
-
-          {/* Right Action Controls: Profile + Unified Online Lobby + PWA Install + Catalog Drawer + Fullscreen */}
-          <div className="flex items-center gap-1.5 mobile-ls:gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid="hub-unified-lobby-btn"
-              onClick={() => setLobbyOpen(true)}
-              title="Sảnh Online tập trung 5 game"
-              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer whitespace-nowrap"
-            >
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">Sảnh Online</span>
-            </button>
-            <button
-              type="button"
-              data-testid="hub-profile-btn"
-              onClick={() => setProfileOpen(true)}
-              title="Hồ sơ thành tích & Backup JSON"
-              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-800 dark:text-amber-300 cursor-pointer whitespace-nowrap"
-            >
-              <Trophy className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">Hồ Sơ</span>
-            </button>
-            <div className="hidden sm:block">
-              <PwaInstallButton compact className="min-h-[40px] mobile-ls:min-h-[30px] px-2.5 mobile-ls:px-2 text-[11px]" />
-            </div>
-            <button
-              type="button"
-              data-testid="hub-catalog-toggle"
-              onClick={() => setHubExpanded((v) => !v)}
-              aria-expanded={hubExpanded}
-              title="Mở / Thu gọn danh mục phân loại"
-              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-[11px] font-semibold text-[var(--ux-ink-2)] hover:border-[var(--ux-accent)] hover:text-[var(--ux-ink)] cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <span className="hidden md:inline">{hubExpanded ? 'Thu gọn' : 'Danh mục'}</span>
-              <span className="md:hidden">{hubExpanded ? 'Đóng' : 'Menu'}</span>
-              {hubExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-
-            <button
-              type="button"
-              data-testid="hub-fullscreen-btn"
-              onClick={toggleFullscreen}
-              aria-label={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
-              title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
-              className="ux-liquid-pill ux-btn-tactile min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg text-[var(--ux-accent)] text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
-            >
-              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span className="hidden lg:inline">{isFullscreen ? 'Esc' : 'F11'}</span>
-              <span className="lg:hidden">{isFullscreen ? 'Thu nhỏ' : 'Toàn Màn'}</span>
-            </button>
           </div>
         </div>
 

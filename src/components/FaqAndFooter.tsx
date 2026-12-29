@@ -122,7 +122,7 @@ export function FaqAndCta() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <a
                 href={PORTFOLIO_PROFILE.phoneHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(22,156,104,0.58)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(22,156,104,0.58)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <Phone className="w-4 h-4" aria-hidden="true" />
                 <span>Gọi Điện: {PORTFOLIO_PROFILE.phoneFormatted}</span>
@@ -130,7 +130,7 @@ export function FaqAndCta() {
 
               <a
                 href={PORTFOLIO_PROFILE.emailHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[#F2F5ED] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[#F2F5ED] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <Mail className="w-4 h-4 text-[#5CD1C5]" aria-hidden="true" />
                 <span>{PORTFOLIO_PROFILE.email}</span>
@@ -140,7 +140,7 @@ export function FaqAndCta() {
                 href={PORTFOLIO_PROFILE.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-[#5CE2AE]/60 text-[#F2F5ED]/85 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-[#5CE2AE]/60 text-[#F2F5ED]/85 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <span>Facebook</span>
               </a>
@@ -187,7 +187,7 @@ export function GlobalFooter({
   };
 
   return (
-    <footer className="ux-liquid-bar border-t border-[var(--ux-line)] pt-8 pb-24 mt-10 transition-colors">
+    <footer className="ux-liquid-bar border-t border-[var(--ux-line)] pt-8 pb-28 md:pb-16 mt-10 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[var(--ux-ink-2)]">
         <div className="inline-flex items-center gap-2.5 text-center sm:text-left">
           <BrandLogo size={22} className="rounded-md shadow-xs" />

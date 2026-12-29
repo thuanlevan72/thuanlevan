@@ -77,12 +77,13 @@ export function GameHubProfileModal({ open, onClose }: GameHubProfileModalProps)
   return (
     <div
       data-testid="hub-profile-modal"
-      className="ux-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65"
+      className="ux-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ux-modal-pop ux-liquid-glass-strong w-full max-w-xl max-h-[88dvh] overflow-y-auto rounded-3xl border border-[var(--ux-line)] p-5 text-[var(--ux-ink)] shadow-2xl space-y-4">
+      <div className="ux-sheet-up sm:ux-modal-pop ux-liquid-glass-strong w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-[var(--ux-line)] p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-5 text-[var(--ux-ink)] shadow-2xl space-y-4">
+        <div aria-hidden="true" className="w-10 h-1 rounded-full bg-[var(--ux-line-2)] mx-auto mb-1 sm:hidden" />
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="font-display text-xl font-bold flex items-center gap-2">
@@ -97,7 +98,7 @@ export function GameHubProfileModal({ open, onClose }: GameHubProfileModalProps)
             type="button"
             onClick={onClose}
             aria-label="Đóng hồ sơ"
-            className="w-8 h-8 rounded-xl bg-[var(--ux-surface-2)] inline-flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-[var(--ux-surface-2)] inline-flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -198,7 +199,7 @@ export function GameHubProfileModal({ open, onClose }: GameHubProfileModalProps)
             type="button"
             data-testid="hub-export-backup-btn"
             onClick={handleExport}
-            className="min-h-[38px] px-4 rounded-xl bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Xuất Backup (.json)
@@ -207,7 +208,7 @@ export function GameHubProfileModal({ open, onClose }: GameHubProfileModalProps)
             type="button"
             data-testid="hub-import-backup-btn"
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[38px] px-4 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-4 rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface-2)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             Nhập Backup (.json)

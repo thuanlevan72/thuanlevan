@@ -67,7 +67,7 @@ export function SpotlightCommandPalette({
   return (
     <div
       data-testid="spotlight-palette"
-      className="ux-modal-backdrop fixed inset-0 z-[80] flex items-start justify-center pt-[10vh] px-4 bg-slate-950/55"
+      className="ux-modal-backdrop fixed inset-0 z-[80] flex items-start justify-center pt-3 sm:pt-[10vh] px-2.5 sm:px-4 bg-slate-950/55"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -87,13 +87,13 @@ export function SpotlightCommandPalette({
                 ? 'Jump to any page, 14 games, or quick action... (e.g. phom, cv, dark)'
                 : 'Tìm nhanh trang, 14 game, hoặc thao tác... (vd: phom, cờ tướng, cv, sáng)'
             }
-            className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base placeholder:text-[var(--ux-ink-3)]"
+            className="flex-1 min-w-0 bg-transparent outline-none text-base placeholder:text-[var(--ux-ink-3)]"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng Spotlight"
-            className="w-8 h-8 rounded-xl bg-[var(--ux-surface-2)] hover:bg-[var(--ux-surface-3)] inline-flex items-center justify-center cursor-pointer shrink-0"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-[var(--ux-surface-2)] hover:bg-[var(--ux-surface-3)] inline-flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -120,7 +120,7 @@ export function SpotlightCommandPalette({
                     onSelect(item);
                     onClose();
                   }}
-                  className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-colors cursor-pointer ${
+                  className={`w-full min-h-[48px] text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)]'
                       : 'hover:bg-[var(--ux-surface-2)] text-[var(--ux-ink)]'
@@ -154,8 +154,9 @@ export function SpotlightCommandPalette({
 
         {/* Footer Hints */}
         <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-[var(--ux-line)] text-[11px] font-mono text-[var(--ux-ink-3)]">
-          <span>↑↓ di chuyển · Enter chọn · Esc đóng</span>
-          <span>⌘K / Ctrl+K</span>
+          <span className="hidden sm:inline">↑↓ di chuyển · Enter chọn · Esc đóng</span>
+          <span className="sm:hidden">{results.length} {locale === 'en' ? 'items' : 'mục'}</span>
+          <span className="hidden sm:inline">⌘K / Ctrl+K</span>
         </div>
       </div>
     </div>

@@ -124,24 +124,24 @@ export function InteractiveTerminal() {
             onChange={(e) => setInputValue(e.target.value)}
             placeholder="Nhập 'ai-agents', 'cv', 'gallery', 'dotnet --info', 'projects', 'clear'..."
             autoComplete="off"
-            className="flex-1 min-w-0 bg-transparent border-none text-white placeholder:text-white/35 focus:outline-none focus:ring-0 font-mono text-xs sm:text-sm"
+            className="flex-1 min-w-0 bg-transparent border-none text-white placeholder:text-white/35 focus:outline-none focus:ring-0 font-mono text-base sm:text-sm"
           />
           <button
             type="submit"
-            className="ux-btn-tactile ux-btn-shimmer px-4 py-2 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
+            className="ux-btn-tactile ux-btn-shimmer min-h-[40px] px-4 py-2 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
           >
             Chạy Lệnh
           </button>
         </form>
 
-        <div className="px-5 py-3 bg-[#0A110D] border-t border-white/10 flex flex-wrap items-center gap-2 text-xs text-white/55">
-          <span className="mr-1">Gợi ý:</span>
+        <div className="px-3.5 sm:px-5 py-3 bg-[#0A110D] border-t border-white/10 flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto no-scrollbar text-xs text-white/55">
+          <span className="mr-1 shrink-0">Gợi ý:</span>
           {TERMINAL_SUGGESTIONS.map((item) => (
             <button
               key={item.command}
               type="button"
               onClick={() => runCommand(item.command)}
-              className="px-3 py-1.5 rounded-lg bg-[#16201B] hover:bg-[#202D26] text-[#F2F5ED] border border-white/10 hover:border-[#5CE2AE]/55 transition-all duration-150 cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#16201B] hover:bg-[#202D26] text-[#F2F5ED] border border-white/10 hover:border-[#5CE2AE]/55 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
             >
               {item.label}
             </button>

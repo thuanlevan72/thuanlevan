@@ -125,6 +125,13 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
@@ -132,6 +139,14 @@
     color: var(--ux-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  a,
+  button,
+  summary,
+  [role="tab"],
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, .font-editorial {
@@ -216,14 +231,16 @@
     z-index: 2;
   }
 
-  .soft-card:hover,
-  .ux-surface-card:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      0 0 0 1px var(--ux-line-2),
-      0 6px 14px var(--ux-shadow),
-      0 28px 50px -24px var(--lg-shadow);
+  @media (hover: hover) and (pointer: fine) {
+    .soft-card:hover,
+    .ux-surface-card:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 1px 0 var(--lg-highlight),
+        0 0 0 1px var(--ux-line-2),
+        0 6px 14px var(--ux-shadow),
+        0 28px 50px -24px var(--lg-shadow);
+    }
   }
 }
 
@@ -733,8 +750,14 @@
   }
 }
 
-/* Mobile 60fps blur radius cap */
+/* Mobile 60fps blur radius cap + iOS Safari anti-auto-zoom */
 @media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
   .ux-liquid-pill {
     -webkit-backdrop-filter: blur(14px) saturate(185%) brightness(1.02);
     backdrop-filter: blur(14px) saturate(185%) brightness(1.02);
@@ -1024,6 +1047,21 @@
 .cv-gallery-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 340px;
+}
+
+@keyframes ux-sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ux-sheet-up {
+  animation: ux-sheet-up 260ms var(--ux-ease) both;
 }
 
 @media (prefers-reduced-motion: no-preference) {

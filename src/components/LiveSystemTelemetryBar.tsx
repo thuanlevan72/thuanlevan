@@ -56,9 +56,9 @@ export function LiveSystemTelemetryBar({ locale }: { locale: SiteLocale }) {
   return (
     <div
       data-testid="live-telemetry-bar"
-      className="ux-liquid-glass rounded-2xl border border-[var(--ux-line)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs font-mono"
+      className="ux-liquid-glass rounded-2xl border border-[var(--ux-line)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono min-w-0"
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
         <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
           <span className={`w-2 h-2 rounded-full ${offline ? 'bg-amber-400' : 'bg-emerald-500 animate-pulse'}`} />
           {offline

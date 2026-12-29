@@ -25,6 +25,7 @@ import { isMasterMuted, toggleMasterMuted } from './utils/masterAudio.ts';
 import type { SpotlightItem } from './utils/spotlightSearch.ts';
 import { SpotlightCommandPalette } from './components/SpotlightCommandPalette.tsx';
 import { LiveSystemTelemetryBar } from './components/LiveSystemTelemetryBar.tsx';
+import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 
 const GameHubSection = lazyWithRetry(() =>
   import('./components/GameHubSection.tsx').then((m) => ({ default: m.GameHubSection }))
@@ -476,6 +477,12 @@ export default function App() {
           setIsUpdateModalOpen(true);
           void updater.checkForUpdates(true);
         }}
+      />
+
+      <MobileBottomNav
+        activeRoute={activeRoute}
+        locale={locale}
+        onNavigate={handleNavigate}
       />
 
       <LightboxModal

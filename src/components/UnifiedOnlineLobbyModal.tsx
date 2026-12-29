@@ -109,12 +109,13 @@ export function UnifiedOnlineLobbyModal({
   return (
     <div
       data-testid="hub-unified-lobby-modal"
-      className="ux-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65"
+      className="ux-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ux-modal-pop ux-liquid-glass-strong w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-3xl border border-[var(--ux-line)] p-5 text-[var(--ux-ink)] shadow-2xl space-y-4">
+      <div className="ux-sheet-up sm:ux-modal-pop ux-liquid-glass-strong w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-[var(--ux-line)] p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-5 text-[var(--ux-ink)] shadow-2xl space-y-4">
+        <div aria-hidden="true" className="w-10 h-1 rounded-full bg-[var(--ux-line-2)] mx-auto mb-1 sm:hidden" />
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="font-display text-xl font-bold flex items-center gap-2">
@@ -138,7 +139,7 @@ export function UnifiedOnlineLobbyModal({
               type="button"
               onClick={onClose}
               aria-label="Đóng sảnh online"
-              className="w-8 h-8 rounded-xl bg-[var(--ux-surface-2)] inline-flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-[var(--ux-surface-2)] inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -146,13 +147,13 @@ export function UnifiedOnlineLobbyModal({
         </div>
 
         {/* Game Filter Tabs */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {GAME_FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`min-h-[32px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+              className={`shrink-0 min-h-[38px] sm:min-h-[32px] px-3 rounded-xl text-xs font-bold border cursor-pointer whitespace-nowrap ${
                 filter === f.id
                   ? 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] border-transparent'
                   : 'bg-[var(--ux-surface-2)] border-[var(--ux-line)] text-[var(--ux-ink-2)]'
@@ -217,7 +218,7 @@ export function UnifiedOnlineLobbyModal({
                     onJoinRoom(room.gameType, room.roomCode);
                     onClose();
                   }}
-                  className="min-h-[34px] px-3.5 rounded-xl bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] text-xs font-extrabold cursor-pointer"
+                  className="min-h-[40px] sm:min-h-[34px] px-4 sm:px-3.5 rounded-xl bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] text-xs font-extrabold cursor-pointer shrink-0"
                 >
                   Vào Phòng
                 </button>
