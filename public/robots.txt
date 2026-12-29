@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /assets/aistudio/
 
 Sitemap: https://thuanlevan.vercel.app/sitemap.xml

@@ -69,6 +69,8 @@ export function LightboxModal({
   const stageViewportRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const pinchStateRef = useRef<{ startDist: number; startScale: number } | null>(null);
   const activeThumbRef = useRef<HTMLButtonElement | null>(null);
   const dragStateRef = useRef<{
     active: boolean;
@@ -237,17 +239,58 @@ export function LightboxModal({
   const downloadFilename = `${artwork.id}.${isVideo ? 'mp4' : fullSrc.split('.').pop()?.split('?')[0] || 'webp'}`;
 
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (!isVideo && event.touches.length === 2) {
+      const [a, b] = [event.touches[0], event.touches[1]];
+      const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      pinchStateRef.current = { startDist: Math.max(1, dist), startScale: metrics.activeScale };
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
+      return;
+    }
     if (!isVideo && metrics.overflowsStage) return;
     touchStartXRef.current = event.touches[0]?.clientX ?? null;
+    touchStartYRef.current = event.touches[0]?.clientY ?? null;
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    if (!isVideo && event.touches.length === 2 && pinchStateRef.current) {
+      const [a, b] = [event.touches[0], event.touches[1]];
+      const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      const ratio = dist / pinchStateRef.current.startDist;
+      const nextZoom = Math.min(
+        LIGHTBOX_MAX_ZOOM,
+        Math.max(LIGHTBOX_MIN_ZOOM, pinchStateRef.current.startScale * ratio)
+      );
+      setScaleMode('custom');
+      setCustomZoom(nextZoom);
+    }
   };
 
   const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    if (pinchStateRef.current) {
+      if (event.touches.length < 2) {
+        pinchStateRef.current = null;
+      }
+      return;
+    }
     if (!isVideo && metrics.overflowsStage) return;
     if (touchStartXRef.current === null) return;
     const endX = event.changedTouches[0]?.clientX;
+    const endY = event.changedTouches[0]?.clientY;
     if (typeof endX !== 'number') return;
     const deltaX = endX - touchStartXRef.current;
+    const deltaY =
+      typeof endY === 'number' && touchStartYRef.current !== null
+        ? endY - touchStartYRef.current
+        : 0;
     touchStartXRef.current = null;
+    touchStartYRef.current = null;
+
+    // Pull-down to dismiss when in fit mode
+    if (scaleMode === 'fit' && deltaY > 90 && deltaY > Math.abs(deltaX) * 1.4) {
+      onClose();
+      return;
+    }
     if (Math.abs(deltaX) < 48) return;
     if (deltaX < 0) {
       onNext();
@@ -472,6 +515,7 @@ export function LightboxModal({
             data-testid="lightbox-stage-viewport"
             data-scale-mode={scaleMode}
             onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}

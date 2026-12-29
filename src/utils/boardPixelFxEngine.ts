@@ -1,0 +1,216 @@
+// Lightweight PixelFX bundle for Chess & Xiangqi (only BOARD_FX_POOLS effects).
+import * as arcane_arcane_orb from '../vendor/pixelfx/fx/arcane/arcane-orb.js';
+import * as arcane_blink_in from '../vendor/pixelfx/fx/arcane/blink-in.js';
+import * as arcane_magic_circle_cast from '../vendor/pixelfx/fx/arcane/magic-circle-cast.js';
+import * as arcane_mana_burst from '../vendor/pixelfx/fx/arcane/mana-burst.js';
+import * as arcane_rune_circle from '../vendor/pixelfx/fx/arcane/rune-circle.js';
+import * as arcane_spell_charge from '../vendor/pixelfx/fx/arcane/spell-charge.js';
+import * as arcane_star_fall from '../vendor/pixelfx/fx/arcane/star-fall.js';
+import * as arcane_time_stop from '../vendor/pixelfx/fx/arcane/time-stop.js';
+import * as explosions_big_explosion from '../vendor/pixelfx/fx/explosions/big-explosion.js';
+import * as explosions_cartoon_pow from '../vendor/pixelfx/fx/explosions/cartoon-pow.js';
+import * as explosions_firework_burst from '../vendor/pixelfx/fx/explosions/firework-burst.js';
+import * as explosions_firework_rocket from '../vendor/pixelfx/fx/explosions/firework-rocket.js';
+import * as explosions_nuke from '../vendor/pixelfx/fx/explosions/nuke.js';
+import * as explosions_plasma_explosion from '../vendor/pixelfx/fx/explosions/plasma-explosion.js';
+import * as explosions_small_explosion from '../vendor/pixelfx/fx/explosions/small-explosion.js';
+import * as fire_candle from '../vendor/pixelfx/fx/fire/candle.js';
+import * as fire_fire_ring from '../vendor/pixelfx/fx/fire/fire-ring.js';
+import * as fire_fire_tornado from '../vendor/pixelfx/fx/fire/fire-tornado.js';
+import * as fire_fireball from '../vendor/pixelfx/fx/fire/fireball.js';
+import * as fire_flame_pillar from '../vendor/pixelfx/fx/fire/flame-pillar.js';
+import * as fire_spirit_flame from '../vendor/pixelfx/fx/fire/spirit-flame.js';
+import * as holy_blessing from '../vendor/pixelfx/fx/holy/blessing.js';
+import * as holy_divine_shield from '../vendor/pixelfx/fx/holy/divine-shield.js';
+import * as holy_feather_burst from '../vendor/pixelfx/fx/holy/feather-burst.js';
+import * as holy_halo from '../vendor/pixelfx/fx/holy/halo.js';
+import * as holy_heal_aoe from '../vendor/pixelfx/fx/holy/heal-aoe.js';
+import * as holy_holy_pillar from '../vendor/pixelfx/fx/holy/holy-pillar.js';
+import * as holy_resurrection from '../vendor/pixelfx/fx/holy/resurrection.js';
+import * as holy_smite from '../vendor/pixelfx/fx/holy/smite.js';
+import * as holy_sunburst from '../vendor/pixelfx/fx/holy/sunburst.js';
+import * as ice_blizzard_vortex from '../vendor/pixelfx/fx/ice/blizzard-vortex.js';
+import * as ice_freeze from '../vendor/pixelfx/fx/ice/freeze.js';
+import * as ice_frost_nova from '../vendor/pixelfx/fx/ice/frost-nova.js';
+import * as ice_ice_shatter from '../vendor/pixelfx/fx/ice/ice-shatter.js';
+import * as ice_ice_spikes from '../vendor/pixelfx/fx/ice/ice-spikes.js';
+import * as ice_snowflake_burst from '../vendor/pixelfx/fx/ice/snowflake-burst.js';
+import * as impacts_bullet_impact from '../vendor/pixelfx/fx/impacts/bullet-impact.js';
+import * as impacts_crit_hit from '../vendor/pixelfx/fx/impacts/crit-hit.js';
+import * as impacts_ground_slam from '../vendor/pixelfx/fx/impacts/ground-slam.js';
+import * as impacts_heavy_landing from '../vendor/pixelfx/fx/impacts/heavy-landing.js';
+import * as impacts_hit_flash from '../vendor/pixelfx/fx/impacts/hit-flash.js';
+import * as impacts_hit_spark from '../vendor/pixelfx/fx/impacts/hit-spark.js';
+import * as impacts_parry from '../vendor/pixelfx/fx/impacts/parry.js';
+import * as impacts_shield_block from '../vendor/pixelfx/fx/impacts/shield-block.js';
+import * as lightning_chain_lightning from '../vendor/pixelfx/fx/lightning/chain-lightning.js';
+import * as lightning_lightning_strike from '../vendor/pixelfx/fx/lightning/lightning-strike.js';
+import * as lightning_spark_arc from '../vendor/pixelfx/fx/lightning/spark-arc.js';
+import * as lightning_zap_hit from '../vendor/pixelfx/fx/lightning/zap-hit.js';
+import * as melee_dagger_flurry from '../vendor/pixelfx/fx/melee/dagger-flurry.js';
+import * as melee_double_slash from '../vendor/pixelfx/fx/melee/double-slash.js';
+import * as melee_hammer_smash from '../vendor/pixelfx/fx/melee/hammer-smash.js';
+import * as melee_heavy_cleave from '../vendor/pixelfx/fx/melee/heavy-cleave.js';
+import * as melee_scythe_reap from '../vendor/pixelfx/fx/melee/scythe-reap.js';
+import * as melee_spear_sweep from '../vendor/pixelfx/fx/melee/spear-sweep.js';
+import * as melee_sword_slash from '../vendor/pixelfx/fx/melee/sword-slash.js';
+import * as melee_thrust from '../vendor/pixelfx/fx/melee/thrust.js';
+import * as melee_uppercut from '../vendor/pixelfx/fx/melee/uppercut.js';
+import * as moves_dash_strike from '../vendor/pixelfx/fx/moves/dash-strike.js';
+import * as moves_earth_stomp from '../vendor/pixelfx/fx/moves/earth-stomp.js';
+import * as moves_ground_pound from '../vendor/pixelfx/fx/moves/ground-pound.js';
+import * as moves_sword_combo from '../vendor/pixelfx/fx/moves/sword-combo.js';
+import * as nature_earth_spike from '../vendor/pixelfx/fx/nature/earth-spike.js';
+import * as nature_healing_bloom from '../vendor/pixelfx/fx/nature/healing-bloom.js';
+import * as nature_leaf_storm from '../vendor/pixelfx/fx/nature/leaf-storm.js';
+import * as nature_quake from '../vendor/pixelfx/fx/nature/quake.js';
+import * as nature_thorns from '../vendor/pixelfx/fx/nature/thorns.js';
+import * as pickups_power_star from '../vendor/pixelfx/fx/pickups/power-star.js';
+import * as projectiles_laser_bolt from '../vendor/pixelfx/fx/projectiles/laser-bolt.js';
+import * as projectiles_plasma_shot from '../vendor/pixelfx/fx/projectiles/plasma-shot.js';
+import * as scifi_emp_blast from '../vendor/pixelfx/fx/scifi/emp-blast.js';
+import * as scifi_energy_core from '../vendor/pixelfx/fx/scifi/energy-core.js';
+import * as scifi_force_field from '../vendor/pixelfx/fx/scifi/force-field.js';
+import * as scifi_glitch from '../vendor/pixelfx/fx/scifi/glitch.js';
+import * as scifi_hologram from '../vendor/pixelfx/fx/scifi/hologram.js';
+import * as scifi_scanner from '../vendor/pixelfx/fx/scifi/scanner.js';
+import * as scifi_teleporter_pad from '../vendor/pixelfx/fx/scifi/teleporter-pad.js';
+import * as scifi_warp_in from '../vendor/pixelfx/fx/scifi/warp-in.js';
+import * as scifi_warp_out from '../vendor/pixelfx/fx/scifi/warp-out.js';
+import * as shadow_black_hole from '../vendor/pixelfx/fx/shadow/black-hole.js';
+import * as shadow_curse from '../vendor/pixelfx/fx/shadow/curse.js';
+import * as shadow_dark_explosion from '../vendor/pixelfx/fx/shadow/dark-explosion.js';
+import * as shadow_eclipse from '../vendor/pixelfx/fx/shadow/eclipse.js';
+import * as shadow_void_orb from '../vendor/pixelfx/fx/shadow/void-orb.js';
+import * as spawn_poof from '../vendor/pixelfx/fx/spawn/poof.js';
+import * as spawn_shatter_death from '../vendor/pixelfx/fx/spawn/shatter-death.js';
+import * as status_rage from '../vendor/pixelfx/fx/status/rage.js';
+import * as ui_achievement from '../vendor/pixelfx/fx/ui/achievement.js';
+import * as ui_confetti from '../vendor/pixelfx/fx/ui/confetti.js';
+import * as ui_exclamation from '../vendor/pixelfx/fx/ui/exclamation.js';
+import * as ui_level_up from '../vendor/pixelfx/fx/ui/level-up.js';
+import * as water_fountain from '../vendor/pixelfx/fx/water/fountain.js';
+import * as water_ripples from '../vendor/pixelfx/fx/water/ripples.js';
+import * as water_splash from '../vendor/pixelfx/fx/water/splash.js';
+import * as water_water_orb from '../vendor/pixelfx/fx/water/water-orb.js';
+import * as weather_aurora from '../vendor/pixelfx/fx/weather/aurora.js';
+import * as weather_cherry_blossoms from '../vendor/pixelfx/fx/weather/cherry-blossoms.js';
+import * as weather_clouds from '../vendor/pixelfx/fx/weather/clouds.js';
+import * as weather_fireflies from '../vendor/pixelfx/fx/weather/fireflies.js';
+import * as weather_shooting_stars from '../vendor/pixelfx/fx/weather/shooting-stars.js';
+import { PixelFxCanvasEngine, type PixelFxRegistryMap, type PixelFxRenderProfile } from './pixelFxCore.ts';
+
+export const BOARD_PIXEL_FX_REGISTRY: PixelFxRegistryMap = {
+  'arcane/arcane-orb': arcane_arcane_orb as unknown as PixelFxRegistryMap[string],
+  'arcane/blink-in': arcane_blink_in as unknown as PixelFxRegistryMap[string],
+  'arcane/magic-circle-cast': arcane_magic_circle_cast as unknown as PixelFxRegistryMap[string],
+  'arcane/mana-burst': arcane_mana_burst as unknown as PixelFxRegistryMap[string],
+  'arcane/rune-circle': arcane_rune_circle as unknown as PixelFxRegistryMap[string],
+  'arcane/spell-charge': arcane_spell_charge as unknown as PixelFxRegistryMap[string],
+  'arcane/star-fall': arcane_star_fall as unknown as PixelFxRegistryMap[string],
+  'arcane/time-stop': arcane_time_stop as unknown as PixelFxRegistryMap[string],
+  'explosions/big-explosion': explosions_big_explosion as unknown as PixelFxRegistryMap[string],
+  'explosions/cartoon-pow': explosions_cartoon_pow as unknown as PixelFxRegistryMap[string],
+  'explosions/firework-burst': explosions_firework_burst as unknown as PixelFxRegistryMap[string],
+  'explosions/firework-rocket': explosions_firework_rocket as unknown as PixelFxRegistryMap[string],
+  'explosions/nuke': explosions_nuke as unknown as PixelFxRegistryMap[string],
+  'explosions/plasma-explosion': explosions_plasma_explosion as unknown as PixelFxRegistryMap[string],
+  'explosions/small-explosion': explosions_small_explosion as unknown as PixelFxRegistryMap[string],
+  'fire/candle': fire_candle as unknown as PixelFxRegistryMap[string],
+  'fire/fire-ring': fire_fire_ring as unknown as PixelFxRegistryMap[string],
+  'fire/fire-tornado': fire_fire_tornado as unknown as PixelFxRegistryMap[string],
+  'fire/fireball': fire_fireball as unknown as PixelFxRegistryMap[string],
+  'fire/flame-pillar': fire_flame_pillar as unknown as PixelFxRegistryMap[string],
+  'fire/spirit-flame': fire_spirit_flame as unknown as PixelFxRegistryMap[string],
+  'holy/blessing': holy_blessing as unknown as PixelFxRegistryMap[string],
+  'holy/divine-shield': holy_divine_shield as unknown as PixelFxRegistryMap[string],
+  'holy/feather-burst': holy_feather_burst as unknown as PixelFxRegistryMap[string],
+  'holy/halo': holy_halo as unknown as PixelFxRegistryMap[string],
+  'holy/heal-aoe': holy_heal_aoe as unknown as PixelFxRegistryMap[string],
+  'holy/holy-pillar': holy_holy_pillar as unknown as PixelFxRegistryMap[string],
+  'holy/resurrection': holy_resurrection as unknown as PixelFxRegistryMap[string],
+  'holy/smite': holy_smite as unknown as PixelFxRegistryMap[string],
+  'holy/sunburst': holy_sunburst as unknown as PixelFxRegistryMap[string],
+  'ice/blizzard-vortex': ice_blizzard_vortex as unknown as PixelFxRegistryMap[string],
+  'ice/freeze': ice_freeze as unknown as PixelFxRegistryMap[string],
+  'ice/frost-nova': ice_frost_nova as unknown as PixelFxRegistryMap[string],
+  'ice/ice-shatter': ice_ice_shatter as unknown as PixelFxRegistryMap[string],
+  'ice/ice-spikes': ice_ice_spikes as unknown as PixelFxRegistryMap[string],
+  'ice/snowflake-burst': ice_snowflake_burst as unknown as PixelFxRegistryMap[string],
+  'impacts/bullet-impact': impacts_bullet_impact as unknown as PixelFxRegistryMap[string],
+  'impacts/crit-hit': impacts_crit_hit as unknown as PixelFxRegistryMap[string],
+  'impacts/ground-slam': impacts_ground_slam as unknown as PixelFxRegistryMap[string],
+  'impacts/heavy-landing': impacts_heavy_landing as unknown as PixelFxRegistryMap[string],
+  'impacts/hit-flash': impacts_hit_flash as unknown as PixelFxRegistryMap[string],
+  'impacts/hit-spark': impacts_hit_spark as unknown as PixelFxRegistryMap[string],
+  'impacts/parry': impacts_parry as unknown as PixelFxRegistryMap[string],
+  'impacts/shield-block': impacts_shield_block as unknown as PixelFxRegistryMap[string],
+  'lightning/chain-lightning': lightning_chain_lightning as unknown as PixelFxRegistryMap[string],
+  'lightning/lightning-strike': lightning_lightning_strike as unknown as PixelFxRegistryMap[string],
+  'lightning/spark-arc': lightning_spark_arc as unknown as PixelFxRegistryMap[string],
+  'lightning/zap-hit': lightning_zap_hit as unknown as PixelFxRegistryMap[string],
+  'melee/dagger-flurry': melee_dagger_flurry as unknown as PixelFxRegistryMap[string],
+  'melee/double-slash': melee_double_slash as unknown as PixelFxRegistryMap[string],
+  'melee/hammer-smash': melee_hammer_smash as unknown as PixelFxRegistryMap[string],
+  'melee/heavy-cleave': melee_heavy_cleave as unknown as PixelFxRegistryMap[string],
+  'melee/scythe-reap': melee_scythe_reap as unknown as PixelFxRegistryMap[string],
+  'melee/spear-sweep': melee_spear_sweep as unknown as PixelFxRegistryMap[string],
+  'melee/sword-slash': melee_sword_slash as unknown as PixelFxRegistryMap[string],
+  'melee/thrust': melee_thrust as unknown as PixelFxRegistryMap[string],
+  'melee/uppercut': melee_uppercut as unknown as PixelFxRegistryMap[string],
+  'moves/dash-strike': moves_dash_strike as unknown as PixelFxRegistryMap[string],
+  'moves/earth-stomp': moves_earth_stomp as unknown as PixelFxRegistryMap[string],
+  'moves/ground-pound': moves_ground_pound as unknown as PixelFxRegistryMap[string],
+  'moves/sword-combo': moves_sword_combo as unknown as PixelFxRegistryMap[string],
+  'nature/earth-spike': nature_earth_spike as unknown as PixelFxRegistryMap[string],
+  'nature/healing-bloom': nature_healing_bloom as unknown as PixelFxRegistryMap[string],
+  'nature/leaf-storm': nature_leaf_storm as unknown as PixelFxRegistryMap[string],
+  'nature/quake': nature_quake as unknown as PixelFxRegistryMap[string],
+  'nature/thorns': nature_thorns as unknown as PixelFxRegistryMap[string],
+  'pickups/power-star': pickups_power_star as unknown as PixelFxRegistryMap[string],
+  'projectiles/laser-bolt': projectiles_laser_bolt as unknown as PixelFxRegistryMap[string],
+  'projectiles/plasma-shot': projectiles_plasma_shot as unknown as PixelFxRegistryMap[string],
+  'scifi/emp-blast': scifi_emp_blast as unknown as PixelFxRegistryMap[string],
+  'scifi/energy-core': scifi_energy_core as unknown as PixelFxRegistryMap[string],
+  'scifi/force-field': scifi_force_field as unknown as PixelFxRegistryMap[string],
+  'scifi/glitch': scifi_glitch as unknown as PixelFxRegistryMap[string],
+  'scifi/hologram': scifi_hologram as unknown as PixelFxRegistryMap[string],
+  'scifi/scanner': scifi_scanner as unknown as PixelFxRegistryMap[string],
+  'scifi/teleporter-pad': scifi_teleporter_pad as unknown as PixelFxRegistryMap[string],
+  'scifi/warp-in': scifi_warp_in as unknown as PixelFxRegistryMap[string],
+  'scifi/warp-out': scifi_warp_out as unknown as PixelFxRegistryMap[string],
+  'shadow/black-hole': shadow_black_hole as unknown as PixelFxRegistryMap[string],
+  'shadow/curse': shadow_curse as unknown as PixelFxRegistryMap[string],
+  'shadow/dark-explosion': shadow_dark_explosion as unknown as PixelFxRegistryMap[string],
+  'shadow/eclipse': shadow_eclipse as unknown as PixelFxRegistryMap[string],
+  'shadow/void-orb': shadow_void_orb as unknown as PixelFxRegistryMap[string],
+  'spawn/poof': spawn_poof as unknown as PixelFxRegistryMap[string],
+  'spawn/shatter-death': spawn_shatter_death as unknown as PixelFxRegistryMap[string],
+  'status/rage': status_rage as unknown as PixelFxRegistryMap[string],
+  'ui/achievement': ui_achievement as unknown as PixelFxRegistryMap[string],
+  'ui/confetti': ui_confetti as unknown as PixelFxRegistryMap[string],
+  'ui/exclamation': ui_exclamation as unknown as PixelFxRegistryMap[string],
+  'ui/level-up': ui_level_up as unknown as PixelFxRegistryMap[string],
+  'water/fountain': water_fountain as unknown as PixelFxRegistryMap[string],
+  'water/ripples': water_ripples as unknown as PixelFxRegistryMap[string],
+  'water/splash': water_splash as unknown as PixelFxRegistryMap[string],
+  'water/water-orb': water_water_orb as unknown as PixelFxRegistryMap[string],
+  'weather/aurora': weather_aurora as unknown as PixelFxRegistryMap[string],
+  'weather/cherry-blossoms': weather_cherry_blossoms as unknown as PixelFxRegistryMap[string],
+  'weather/clouds': weather_clouds as unknown as PixelFxRegistryMap[string],
+  'weather/fireflies': weather_fireflies as unknown as PixelFxRegistryMap[string],
+  'weather/shooting-stars': weather_shooting_stars as unknown as PixelFxRegistryMap[string],
+};
+
+export const BOARD_PIXEL_FX_IDS: readonly string[] = Object.keys(BOARD_PIXEL_FX_REGISTRY);
+export const BOARD_PIXEL_FX_COUNT: number = BOARD_PIXEL_FX_IDS.length;
+
+export function getPixelFxMeta(id: string) {
+  return BOARD_PIXEL_FX_REGISTRY[id]?.meta;
+}
+
+export class BoardPixelFxCanvasEngine extends PixelFxCanvasEngine {
+  constructor(options?: Omit<PixelFxRenderProfile, 'registry'>) {
+    super({ ...options, registry: BOARD_PIXEL_FX_REGISTRY });
+  }
+}

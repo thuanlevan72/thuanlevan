@@ -502,11 +502,25 @@ export function CatFinderGameSection({
     };
   }, [bgmOn, muted, screen]);
 
+  // Pause BGM cleanly when tab is hidden on mobile/desktop to save battery
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        catFinderAudio.stopBgm();
+      } else if (bgmOn && !muted && screen === 'PLAYING') {
+        catFinderAudio.startBgm();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [bgmOn, muted, screen]);
+
   // Auto-closing covers in x8, x10, and x20 modes (no countdown timer pressure!)
   useEffect(() => {
     if (screen !== 'PLAYING' || diffConfig.coverAutoCloseSec === null) return;
     const ttlMs = diffConfig.coverAutoCloseSec * 1000;
     const t = window.setInterval(() => {
+      if (document.hidden) return;
       const now = Date.now();
       setCoverOpenedAtMs((prevOpenedAt) => {
         const expiredIds = Object.entries(prevOpenedAt)

@@ -815,6 +815,21 @@ export function AsmrOrganizerGameSection({ theme }: AsmrOrganizerGameSectionProp
   // Dragging ref state for zero-lag 60fps pointer dragging
   const svgRef = useRef<SVGSVGElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Suspend/resume AudioContext cleanly when tab visibility changes
+  useEffect(() => {
+    const onVisibility = () => {
+      const ctx = audioCtxRef.current;
+      if (!ctx) return;
+      if (document.hidden && ctx.state === 'running') {
+        void ctx.suspend().catch(() => {});
+      } else if (!document.hidden && ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
   const dragRef = useRef<{
     itemId: string;
     pointerId: number;

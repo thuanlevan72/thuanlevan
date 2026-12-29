@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { GoogleGenAI, Type } from '@google/genai';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
@@ -37,6 +38,7 @@ import {
   patchViteClientWithoutHmr,
 } from './src/utils/viteClientPatch.ts';
 import { injectRouteSeoHtml } from './src/utils/seoHtmlInjector.ts';
+import { createRateLimiter } from './src/utils/apiRateLimiter.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -278,6 +280,91 @@ async function startServer() {
   const distDir = path.resolve(process.cwd(), 'dist');
   const app = express();
   app.use(express.json({ limit: '4mb' }));
+
+  // Baseline security headers for all responses
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+  });
+
+  // Zero-dependency gzip compression for JSON & HTML responses >= 1KB (skips SSE & binary)
+  app.use((req, res, next) => {
+    const accept = String(req.headers['accept-encoding'] || '');
+    if (
+      !accept.includes('gzip') ||
+      req.path.endsWith('/events') ||
+      req.path.startsWith('/ws/')
+    ) {
+      next();
+      return;
+    }
+    const origSend = res.send.bind(res);
+    res.send = function gzipSend(body?: unknown) {
+      try {
+        if (
+          res.headersSent ||
+          res.getHeader('Content-Encoding') ||
+          body === undefined ||
+          body === null
+        ) {
+          return origSend(body);
+        }
+        const ct = String(res.getHeader('Content-Type') || '');
+        const isCompressible =
+          ct.includes('application/json') ||
+          ct.includes('text/html') ||
+          ct.includes('text/plain') ||
+          ct.includes('application/javascript') ||
+          typeof body === 'string' ||
+          (!ct && typeof body === 'object' && !Buffer.isBuffer(body));
+        if (!isCompressible) return origSend(body);
+        const buf = Buffer.isBuffer(body)
+          ? body
+          : typeof body === 'string'
+          ? Buffer.from(body, 'utf8')
+          : Buffer.from(JSON.stringify(body), 'utf8');
+        if (buf.byteLength < 1024) return origSend(body);
+        const gz = zlib.gzipSync(buf);
+        if (!ct && typeof body === 'object') {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Length', String(gz.byteLength));
+        return origSend(gz);
+      } catch {
+        return origSend(body);
+      }
+    } as typeof res.send;
+    next();
+  });
+
+  // Per-IP sliding-window API rate limiters
+  const aiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+  const dbWriteRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
+  const rpcRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 240 });
+  const enforceRate = (
+    limiter: ReturnType<typeof createRateLimiter>,
+    req: express.Request,
+    res: express.Response
+  ): boolean => {
+    const ip =
+      (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      'unknown';
+    const check = limiter.check(ip);
+    if (!check.allowed) {
+      res.setHeader('Retry-After', String(check.retryAfterSec));
+      res.status(429).json({
+        error: `Quá nhiều yêu cầu. Vui lòng thử lại sau ${check.retryAfterSec}s.`,
+      });
+      return false;
+    }
+    return true;
+  };
 
   app.get('/api/version', (_req, res) => {
     applyNoCacheHeaders(res);
@@ -669,6 +756,7 @@ async function startServer() {
   });
 
   app.post('/api/board-online/rpc', (req, res) => {
+    if (!enforceRate(rpcRateLimiter, req, res)) return;
     applyNoCacheHeaders(res);
     const body = (req.body ?? {}) as {
       playerToken?: unknown;
@@ -1037,6 +1125,7 @@ async function startServer() {
   });
 
   app.post('/api/card-online/rpc', (req, res) => {
+    if (!enforceRate(rpcRateLimiter, req, res)) return;
     applyNoCacheHeaders(res);
     const body = (req.body ?? {}) as {
       playerToken?: unknown;
@@ -1108,6 +1197,7 @@ async function startServer() {
   });
 
   app.put('/api/db', async (req, res) => {
+    if (!enforceRate(dbWriteRateLimiter, req, res)) return;
     const userId = resolveUserIdFromRequest(req);
     const payload = req.body as unknown;
     if (!isValidChronosDbPayload(payload)) {
@@ -1129,6 +1219,7 @@ async function startServer() {
   });
 
   app.post('/api/db/reset', async (req, res) => {
+    if (!enforceRate(dbWriteRateLimiter, req, res)) return;
     const userId = resolveUserIdFromRequest(req);
     const body = (req.body ?? {}) as {
       userName?: string;
@@ -1217,6 +1308,7 @@ async function startServer() {
   });
 
   app.post('/api/ai/coach', async (req, res) => {
+    if (!enforceRate(aiRateLimiter, req, res)) return;
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       res.status(503).json({
@@ -1370,18 +1462,21 @@ self.addEventListener('activate', (event) => {
         },
       })
     );
+    let cachedProdIndexHtml: string | null = null;
     app.get('*', (req, res) => {
       applyNoCacheHeaders(res);
       const indexPath = path.join(distDir, 'index.html');
       try {
-        const rawHtml = fs.readFileSync(indexPath, 'utf8');
+        if (cachedProdIndexHtml === null) {
+          cachedProdIndexHtml = fs.readFileSync(indexPath, 'utf8');
+        }
         const proto = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
         const host = req.header('host') || `localhost:${PORT}`;
         const queryObj: Record<string, string | undefined> = {};
         for (const [k, v] of Object.entries(req.query)) {
           if (typeof v === 'string') queryObj[k] = v;
         }
-        const injected = injectRouteSeoHtml(rawHtml, req.path, queryObj, `${proto}://${host}`);
+        const injected = injectRouteSeoHtml(cachedProdIndexHtml, req.path, queryObj, `${proto}://${host}`);
         res.type('html').send(injected);
       } catch {
         res.sendFile(indexPath);

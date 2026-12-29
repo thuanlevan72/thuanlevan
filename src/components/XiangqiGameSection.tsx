@@ -68,7 +68,7 @@ import {
   XiangqiShockwave,
   XiangqiSlideAnim,
 } from '../utils/xiangqiCanvasRenderer.ts';
-import type { PixelFxCanvasEngine } from '../utils/pixelFxCanvasEngine.ts';
+import type { BoardPixelFxCanvasEngine } from '../utils/boardPixelFxEngine.ts';
 import {
   BoardFxEventKind,
   PIXEL_FX_PACK_LABELS,
@@ -297,7 +297,7 @@ export function XiangqiGameSection({
     }))
   );
   const shockwavesRef = useRef<XiangqiShockwave[]>([]);
-  const pixelFxEngineRef = useRef<PixelFxCanvasEngine | null>(null);
+  const pixelFxEngineRef = useRef<BoardPixelFxCanvasEngine | null>(null);
   const getPixelFxMetaRef = useRef<((id: string) => { size?: number[] } | undefined) | null>(null);
   const aiWorkerRef = useRef<Worker | null>(null);
   const aiReqIdRef = useRef<number>(0);
@@ -324,10 +324,10 @@ export function XiangqiGameSection({
 
   const ensurePixelFxEngine = useCallback(() => {
     if (pixelFxEngineRef.current || fxModeRef.current === 'off') return;
-    void import('../utils/pixelFxCanvasEngine.ts')
+    void import('../utils/boardPixelFxEngine.ts')
       .then((mod) => {
         if (!pixelFxEngineRef.current) {
-          pixelFxEngineRef.current = new mod.PixelFxCanvasEngine({ maxConcurrent: 10 });
+          pixelFxEngineRef.current = new mod.BoardPixelFxCanvasEngine({ maxConcurrent: 10 });
         }
         getPixelFxMetaRef.current = mod.getPixelFxMeta;
         if (pendingFxQueueRef.current.length > 0 && fxModeRef.current !== 'off') {

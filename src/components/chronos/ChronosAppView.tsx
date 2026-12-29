@@ -14,6 +14,11 @@ import {
 } from '../../utils/chronosEngine.ts';
 import { createInitialChronosDatabase } from '../../utils/chronosSeed.ts';
 import { chronosAudio } from '../../utils/chronosAudio.ts';
+import {
+  loadChronosOfflineSnapshot,
+  markChronosOfflineSynced,
+  saveChronosOfflineSnapshot,
+} from '../../utils/chronosOfflineSync.ts';
 import { ChronosSidebar } from './ChronosSidebar.tsx';
 import { QuickCapturePalette } from './QuickCapturePalette.tsx';
 import { ChronosGuideModal } from './ChronosGuideModal.tsx';
@@ -138,8 +143,10 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
           );
         }
         setSaveStatus('saved');
+        markChronosOfflineSynced(ownerId);
         void refreshUsersList();
       } catch {
+        saveChronosOfflineSnapshot(ownerId, nextDb, true);
         setSaveStatus('error');
       }
     },
@@ -168,20 +175,30 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
         if (data.db) {
           setDb(data.db);
           latestDbRef.current = data.db;
+          saveChronosOfflineSnapshot(targetUserId, data.db, false);
           setLoadError(null);
         }
         await refreshUsersList();
       } catch {
-        setLoadError(
-          'Không kết nối được máy chủ JSON cục bộ (/api/db). Đang hiển thị không gian làm việc trắng cục bộ tạm thời.'
-        );
-        const fallback = createInitialChronosDatabase({
-          userId: targetUserId,
-          userName: hints?.userName,
-          userRole: hints?.userRole,
-        });
-        setDb(fallback);
-        latestDbRef.current = fallback;
+        const offline = loadChronosOfflineSnapshot(targetUserId);
+        if (offline) {
+          setLoadError(
+            'Đang offline — đã khôi phục bản lưu cục bộ mới nhất. Thay đổi sẽ tự đồng bộ khi có mạng.'
+          );
+          setDb(offline.db);
+          latestDbRef.current = offline.db;
+        } else {
+          setLoadError(
+            'Không kết nối được máy chủ JSON cục bộ (/api/db). Đang hiển thị không gian làm việc trắng cục bộ tạm thời.'
+          );
+          const fallback = createInitialChronosDatabase({
+            userId: targetUserId,
+            userName: hints?.userName,
+            userRole: hints?.userRole,
+          });
+          setDb(fallback);
+          latestDbRef.current = fallback;
+        }
       } finally {
         setLoading(false);
       }
@@ -191,7 +208,16 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
 
   useEffect(() => {
     void loadUserWorkspace(userId);
+    const onOnline = () => {
+      const ownerId = activeUserIdRef.current;
+      const snap = loadChronosOfflineSnapshot(ownerId);
+      if (snap?.pendingSync) {
+        void persistToDisk(latestDbRef.current ?? snap.db, ownerId);
+      }
+    };
+    window.addEventListener('online', onOnline);
     return () => {
+      window.removeEventListener('online', onOnline);
       if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
       chronosAudio.stop();
     };
@@ -206,6 +232,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
         const ownerId = prev.userId ?? activeUserIdRef.current;
         const next = { ...updater(prev), userId: ownerId };
         latestDbRef.current = next;
+        saveChronosOfflineSnapshot(ownerId, next, true);
         if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
         persistTimerRef.current = window.setTimeout(() => {
           if (latestDbRef.current) {
