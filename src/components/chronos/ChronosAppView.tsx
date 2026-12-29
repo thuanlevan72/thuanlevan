@@ -483,7 +483,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
                 }));
                 setActiveSection('planner');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer shadow-[0_8px_18px_-8px_rgba(106,87,242,0.55)] transition-opacity"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 cursor-pointer shadow-[0_8px_18px_-8px_rgba(22,156,104,0.52)] transition-opacity"
             >
               <Wand2 className="h-3.5 w-3.5" />
               <span>Cân bằng lịch ngay</span>

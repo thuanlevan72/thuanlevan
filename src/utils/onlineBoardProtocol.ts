@@ -142,6 +142,7 @@ export type OnlineClientMessage =
   | {
       type: 'leave_room';
       roomCode?: string;
+      keepSeat?: boolean;
     }
   | {
       type: 'make_move';
@@ -200,11 +201,24 @@ export type OnlineServerMessage =
       type: 'error';
       code: string;
       message: string;
+      targetGameType?: OnlineBoardGameType;
     }
   | {
       type: 'pong';
       serverNow: number;
     };
+
+export interface ResumableOnlineMatch {
+  roomCode: string;
+  gameType: OnlineBoardGameType;
+  playerToken: string;
+  seat: OnlineBoardSeat;
+  moveCount: number;
+  timeControl: OnlineTimeControlId;
+  opponentName: string | null;
+  savedAt: number;
+  autoResumeOnReopen: boolean;
+}
 
 export function sanitizePlayerName(raw: unknown, fallback = 'Kỳ Thủ'): string {
   if (typeof raw !== 'string') return fallback;
@@ -216,6 +230,39 @@ export function sanitizePlayerName(raw: unknown, fallback = 'Kỳ Thủ'): strin
 export function normalizeRoomCode(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+}
+
+/**
+ * Extracts a clean room code from either raw text ("#k7m9p2", "K7M9P2")
+ * or a pasted invite URL ("https://example.com/game?play=chess&room=K7M9P2").
+ */
+export function extractRoomCodeFromInput(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  const roomParamMatch = trimmed.match(/[?&#]room=([^&#\s]+)/i);
+  if (roomParamMatch?.[1]) {
+    try {
+      return normalizeRoomCode(decodeURIComponent(roomParamMatch[1]));
+    } catch {
+      return normalizeRoomCode(roomParamMatch[1]);
+    }
+  }
+
+  if (/^https?:\/\//i.test(trimmed) || trimmed.includes('/game')) {
+    try {
+      const parsed = new URL(trimmed, 'https://localhost');
+      const roomParam = parsed.searchParams.get('room');
+      if (roomParam) {
+        return normalizeRoomCode(roomParam);
+      }
+    } catch {
+      // Fall through to plain normalization
+    }
+  }
+
+  return normalizeRoomCode(trimmed.replace(/^#/, ''));
 }
 
 export function sanitizeChatText(raw: unknown): string {

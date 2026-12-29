@@ -23,9 +23,9 @@ export function BrandLogo({ size = 32, className = '' }: BrandLogoProps) {
     >
       <defs>
         <linearGradient id={bgId} x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#07080D" />
-          <stop offset="52%" stopColor="#13141C" />
-          <stop offset="100%" stopColor="#1D1A38" />
+          <stop offset="0%" stopColor="#070C09" />
+          <stop offset="52%" stopColor="#0F1A14" />
+          <stop offset="100%" stopColor="#132B20" />
         </linearGradient>
         <radialGradient
           id={glowId}
@@ -35,9 +35,9 @@ export function BrandLogo({ size = 32, className = '' }: BrandLogoProps) {
           gradientUnits="userSpaceOnUse"
           gradientTransform="translate(384 116) rotate(135) scale(290)"
         >
-          <stop offset="0%" stopColor="#7B61FF" stopOpacity="0.42" />
-          <stop offset="55%" stopColor="#2F8FE0" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#07080D" stopOpacity="0" />
+          <stop offset="0%" stopColor="#5CE2AE" stopOpacity="0.42" />
+          <stop offset="55%" stopColor="#0EA5A4" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#070C09" stopOpacity="0" />
         </radialGradient>
         <linearGradient
           id={borderId}
@@ -47,9 +47,9 @@ export function BrandLogo({ size = 32, className = '' }: BrandLogoProps) {
           y2="488"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#B7A4FF" stopOpacity="0.65" />
-          <stop offset="50%" stopColor="#6A57F2" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#7DB4FF" stopOpacity="0.55" />
+          <stop offset="0%" stopColor="#5CE2AE" stopOpacity="0.68" />
+          <stop offset="50%" stopColor="#169C68" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#5CD1C5" stopOpacity="0.58" />
         </linearGradient>
         <linearGradient
           id={accentId}
@@ -59,9 +59,9 @@ export function BrandLogo({ size = 32, className = '' }: BrandLogoProps) {
           y2="368"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#B7A4FF" />
-          <stop offset="55%" stopColor="#7DB4FF" />
-          <stop offset="100%" stopColor="#7EE8C0" />
+          <stop offset="0%" stopColor="#5CE2AE" />
+          <stop offset="55%" stopColor="#5CD1C5" />
+          <stop offset="100%" stopColor="#BEF264" />
         </linearGradient>
       </defs>
 
@@ -77,9 +77,9 @@ export function BrandLogo({ size = 32, className = '' }: BrandLogoProps) {
         strokeWidth="12"
       />
 
-      <path d="M114 148H288V192H223V364H179V192H114V148Z" fill="#F4F0E8" />
+      <path d="M114 148H288V192H223V364H179V192H114V148Z" fill="#F2F5ED" />
       <path d="M272 208H316V320H398V364H272V208Z" fill={`url(#${accentId})`} />
-      <circle cx="376" cy="170" r="22" fill="#7EE8C0" />
+      <circle cx="376" cy="170" r="22" fill="#86EFAC" />
     </svg>
   );
 }

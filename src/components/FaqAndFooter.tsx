@@ -80,29 +80,29 @@ export function FaqAndCta() {
         id="contact"
         onMouseMove={handleCtaPointerMove}
         style={{
-          backgroundImage: `radial-gradient(520px circle at ${spotlightPos.x} ${spotlightPos.y}, rgba(123, 97, 255, 0.24), transparent 62%)`,
+          backgroundImage: `radial-gradient(520px circle at ${spotlightPos.x} ${spotlightPos.y}, rgba(22, 156, 104, 0.24), transparent 62%)`,
         }}
-        className="scroll-mt-24 relative overflow-hidden p-8 sm:p-12 rounded-3xl bg-[#0D0E16] text-[#F4F0E8] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_32px_68px_-24px_rgba(12,10,32,0.68)]"
+        className="scroll-mt-24 relative overflow-hidden p-8 sm:p-12 rounded-3xl bg-[#0B120E] text-[#F2F5ED] shadow-[0_0_0_1px_rgba(242,245,237,0.12),0_32px_68px_-24px_rgba(7,20,14,0.68)]"
       >
         <div
           aria-hidden="true"
-          className="ux-aurora-orb absolute -top-24 -right-20 w-80 h-80 rounded-full bg-[#6A57F2]/25 blur-3xl pointer-events-none"
+          className="ux-aurora-orb absolute -top-24 -right-20 w-80 h-80 rounded-full bg-[#169C68]/25 blur-3xl pointer-events-none"
         />
         <div
           aria-hidden="true"
-          className="ux-aurora-orb absolute -bottom-28 -left-16 w-72 h-72 rounded-full bg-[#2F8FE0]/20 blur-3xl pointer-events-none"
+          className="ux-aurora-orb absolute -bottom-28 -left-16 w-72 h-72 rounded-full bg-[#0EA5A4]/20 blur-3xl pointer-events-none"
           style={{ animationDelay: '-5s' }}
         />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-4">
-            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#B7A4FF] font-semibold">
+            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#5CE2AE] font-semibold">
               Sẵn Sàng Cho Dự Án Mới · Hà Nội &amp; Remote
             </p>
-            <h2 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] text-[#F4F0E8] leading-[1.12] tracking-[-0.02em] text-balance">
+            <h2 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[42px] text-[#F2F5ED] leading-[1.12] tracking-[-0.02em] text-balance">
               Kết Nối Cho Dự Án Phần Mềm .NET Hoặc Sáng Tạo Thị Giác AI
             </h2>
-            <p className="text-sm sm:text-base text-[#F4F0E8]/75 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-base text-[#F2F5ED]/75 max-w-2xl leading-relaxed">
               Dù bạn đang tìm kiếm kỹ sư backend xây dựng hệ thống chịu tải cao hay giải pháp tạo
               nội dung hình ảnh – video AI mang đậm bản sắc thẩm mỹ Á Đông, hãy liên hệ trực tiếp
               với tôi.
@@ -111,7 +111,7 @@ export function FaqAndCta() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <a
                 href={PORTFOLIO_PROFILE.phoneHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(106,87,242,0.6)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(22,156,104,0.58)] hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <Phone className="w-4 h-4" aria-hidden="true" />
                 <span>Gọi Điện: {PORTFOLIO_PROFILE.phoneFormatted}</span>
@@ -119,9 +119,9 @@ export function FaqAndCta() {
 
               <a
                 href={PORTFOLIO_PROFILE.emailHref}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[#F4F0E8] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[#F2F5ED] font-medium text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
-                <Mail className="w-4 h-4 text-[#7DB4FF]" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#5CD1C5]" aria-hidden="true" />
                 <span>{PORTFOLIO_PROFILE.email}</span>
               </a>
 
@@ -129,7 +129,7 @@ export function FaqAndCta() {
                 href={PORTFOLIO_PROFILE.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-[#B7A4FF]/60 text-[#F4F0E8]/85 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-[#5CE2AE]/60 text-[#F2F5ED]/85 hover:text-white text-sm hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap"
               >
                 <span>Facebook</span>
               </a>
@@ -137,7 +137,7 @@ export function FaqAndCta() {
           </div>
 
           <div className="lg:col-span-4 flex lg:justify-end">
-            <div className="w-40 h-52 sm:w-48 sm:h-60 rounded-2xl overflow-hidden shadow-[0_0_0_1px_rgba(255,255,255,0.18),0_24px_48px_-16px_rgba(0,0,0,0.65)] bg-[#07080D] shrink-0">
+            <div className="w-40 h-52 sm:w-48 sm:h-60 rounded-2xl overflow-hidden shadow-[0_0_0_1px_rgba(242,245,237,0.18),0_24px_48px_-16px_rgba(0,0,0,0.65)] bg-[#070C09] shrink-0">
               <img
                 src={PORTFOLIO_PROFILE.realPortraitSrc}
                 alt={`Chân dung đời thực kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}

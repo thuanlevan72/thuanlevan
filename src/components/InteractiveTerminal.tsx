@@ -32,7 +32,7 @@ export function InteractiveTerminal() {
 
     setHistory((prev) => [
       ...prev,
-      { id: echoId, text: result.commandEcho, toneClass: 'text-[#B7A4FF] font-semibold' },
+      { id: echoId, text: result.commandEcho, toneClass: 'text-[#5CE2AE] font-semibold' },
       { id: respId, text: result.responseText, toneClass: result.responseToneClass },
     ]);
   };
@@ -62,9 +62,9 @@ export function InteractiveTerminal() {
 
       <div
         id="terminal-box"
-        className="rounded-3xl bg-[#0B0C13] text-[#F4F0E8] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_26px_54px_-24px_rgba(10,8,28,0.65)] overflow-hidden font-mono"
+        className="rounded-3xl bg-[#070C09] text-[#F2F5ED] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_26px_54px_-24px_rgba(7,20,14,0.65)] overflow-hidden font-mono"
       >
-        <div className="px-5 py-3.5 bg-[#12131D] border-b border-white/10 flex items-center justify-between gap-3 text-xs text-white/60">
+        <div className="px-5 py-3.5 bg-[#0F1713] border-b border-white/10 flex items-center justify-between gap-3 text-xs text-white/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-1.5" aria-hidden="true">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
@@ -73,17 +73,17 @@ export function InteractiveTerminal() {
             </span>
             <span className="truncate font-medium text-white/80">bash — thuanle@portfolio</span>
           </div>
-          <span className="text-[#7EE8C0] font-medium shrink-0">Sẵn Sàng</span>
+          <span className="text-[#5CE2AE] font-medium shrink-0">Sẵn Sàng</span>
         </div>
 
         <div
           id="terminal-output"
           ref={outputContainerRef}
-          className="p-5 sm:p-7 text-xs sm:text-sm space-y-3 min-h-[200px] max-h-[340px] overflow-y-auto text-[#F4F0E8]/80"
+          className="p-5 sm:p-7 text-xs sm:text-sm space-y-3 min-h-[200px] max-h-[340px] overflow-y-auto text-[#F2F5ED]/80"
         >
-          <p className="text-[#F4F0E8] leading-relaxed">
-            Chào mừng bạn đến với CLI của <strong className="text-[#B7A4FF]">Thuận Lê</strong>. Gõ{' '}
-            <code className="text-[#7DB4FF] font-semibold">help</code> hoặc chọn một lệnh gợi ý để
+          <p className="text-[#F2F5ED] leading-relaxed">
+            Chào mừng bạn đến với CLI của <strong className="text-[#5CE2AE]">Thuận Lê</strong>. Gõ{' '}
+            <code className="text-[#5CD1C5] font-semibold">help</code> hoặc chọn một lệnh gợi ý để
             tra cứu nhanh.
           </p>
           <div id="terminal-history" className="space-y-3">
@@ -100,11 +100,11 @@ export function InteractiveTerminal() {
 
         <form
           onSubmit={handleSubmit}
-          className="px-5 py-3.5 bg-[#12131D] border-t border-white/10 flex items-center gap-2.5 sm:gap-3"
+          className="px-5 py-3.5 bg-[#0F1713] border-t border-white/10 flex items-center gap-2.5 sm:gap-3"
         >
           <label
             htmlFor="terminal-input"
-            className="text-[#B7A4FF] font-semibold text-xs shrink-0"
+            className="text-[#5CE2AE] font-semibold text-xs shrink-0"
           >
             thuanle:~$
           </label>
@@ -119,20 +119,20 @@ export function InteractiveTerminal() {
           />
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
           >
             Chạy Lệnh
           </button>
         </form>
 
-        <div className="px-5 py-3 bg-[#0D0E16] border-t border-white/10 flex flex-wrap items-center gap-2 text-xs text-white/55">
+        <div className="px-5 py-3 bg-[#0A110D] border-t border-white/10 flex flex-wrap items-center gap-2 text-xs text-white/55">
           <span className="mr-1">Gợi ý:</span>
           {TERMINAL_SUGGESTIONS.map((item) => (
             <button
               key={item.command}
               type="button"
               onClick={() => runCommand(item.command)}
-              className="px-3 py-1.5 rounded-lg bg-[#1A1B25] hover:bg-[#252636] text-[#F4F0E8] border border-white/10 hover:border-[#B7A4FF]/55 transition-all duration-150 cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 rounded-lg bg-[#16201B] hover:bg-[#202D26] text-[#F2F5ED] border border-white/10 hover:border-[#5CE2AE]/55 transition-all duration-150 cursor-pointer whitespace-nowrap"
             >
               {item.label}
             </button>

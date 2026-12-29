@@ -23,6 +23,7 @@ import {
   type XiangqiSide,
 } from './xiangqiEngine.ts';
 import {
+  extractRoomCodeFromInput,
   getSeatsForGame,
   getTimeControlConfig,
   normalizeRoomCode,
@@ -43,8 +44,8 @@ const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_SPECTATORS_PER_ROOM = 12;
 const MAX_CHAT_HISTORY = 40;
 const WAITING_ROOM_TTL_MS = 20 * 60_000;
-const FINISHED_ROOM_TTL_MS = 12 * 60_000;
-const DISCONNECTED_PLAYING_TTL_MS = 10 * 60_000;
+const FINISHED_ROOM_TTL_MS = 15 * 60_000;
+const DISCONNECTED_PLAYING_TTL_MS = 24 * 60 * 60_000;
 
 interface InternalSeatSlot {
   token: string | null;
@@ -52,6 +53,7 @@ interface InternalSeatSlot {
   connected: boolean;
   disconnectedAt: number | null;
   left: boolean;
+  suspended?: boolean;
 }
 
 interface InternalSpectator {
@@ -107,9 +109,31 @@ export interface RoomActionErr {
   ok: false;
   code: string;
   message: string;
+  targetGameType?: OnlineBoardGameType;
 }
 
 export type RoomActionResult = RoomActionOk | RoomActionErr;
+
+export interface PersistedOnlineRoom {
+  roomCode: string;
+  gameType: OnlineBoardGameType;
+  status: OnlineRoomStatus;
+  isPublic: boolean;
+  timeControl: OnlineTimeControlId;
+  hostToken: string;
+  hostName: string;
+  seats: Record<string, InternalSeatSlot | null>;
+  drawOfferBy: OnlineBoardSeat | null;
+  rematchRequests: OnlineBoardSeat[];
+  chat: OnlineChatMessage[];
+  clocksMs: Record<string, number> | null;
+  turnStartedAt: number | null;
+  matchNumber: number;
+  createdAt: number;
+  updatedAt: number;
+  chess?: InternalRoom['chess'];
+  xiangqi?: InternalRoom['xiangqi'];
+}
 
 export interface OnlineBoardRoomManagerOptions {
   now?: () => number;
@@ -244,6 +268,16 @@ export class OnlineBoardRoomManager {
 
   getPlayerRoomCode(token: string): string | null {
     return this.tokenToRoom.get(token) ?? null;
+  }
+
+  isPlayerSuspended(token: string): boolean {
+    const roomCode = this.tokenToRoom.get(token);
+    if (!roomCode) return false;
+    const room = this.rooms.get(roomCode);
+    if (!room) return false;
+    const seat = this.getPlayerSeat(room, token);
+    if (!seat) return false;
+    return Boolean(room.seats[seat]?.suspended);
   }
 
   getRoomTokens(roomCode: string): string[] {
@@ -490,20 +524,21 @@ export class OnlineBoardRoomManager {
     rawPlayerName: string,
     options: { asSpectator?: boolean; expectedGameType?: OnlineBoardGameType } = {}
   ): RoomActionResult {
-    const roomCode = normalizeRoomCode(rawRoomCode);
+    const roomCode = extractRoomCodeFromInput(rawRoomCode);
     if (!roomCode) {
       return { ok: false, code: 'INVALID_CODE', message: 'Mã phòng không hợp lệ.' };
     }
     const room = this.rooms.get(roomCode);
     if (!room) {
-      return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng ${roomCode}.` };
+      return { ok: false, code: 'ROOM_NOT_FOUND', message: `Không tìm thấy phòng #${roomCode}.` };
     }
     if (options.expectedGameType && room.gameType !== options.expectedGameType) {
       const targetLabel = room.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng';
       return {
         ok: false,
         code: 'GAME_MISMATCH',
-        message: `Phòng ${roomCode} là phòng ${targetLabel}. Hãy chuyển đúng bàn cờ để tham gia.`,
+        message: `Phòng #${roomCode} là phòng ${targetLabel}. Bạn có thể chuyển sang bàn ${targetLabel} để vào ngay.`,
+        targetGameType: room.gameType,
       };
     }
 
@@ -517,13 +552,15 @@ export class OnlineBoardRoomManager {
       slot.name = playerName;
       slot.connected = true;
       slot.disconnectedAt = null;
+      slot.left = false;
+      slot.suspended = false;
       this.tokenToRoom.set(token, roomCode);
       room.updatedAt = now;
       return {
         ok: true,
         roomCode,
         affectedTokens: this.collectRoomTokens(room),
-        broadcastLobby: false,
+        broadcastLobby: true,
       };
     }
 
@@ -647,14 +684,20 @@ export class OnlineBoardRoomManager {
     };
   }
 
-  leaveRoom(token: string, rawRoomCode?: string): RoomActionResult {
+  leaveRoom(
+    token: string,
+    rawRoomCode?: string,
+    options?: { keepSeat?: boolean }
+  ): RoomActionResult {
     const resolvedCode = normalizeRoomCode(rawRoomCode ?? this.tokenToRoom.get(token) ?? '');
     if (!resolvedCode) {
       return { ok: false, code: 'NOT_IN_ROOM', message: 'Bạn không ở trong phòng nào.' };
     }
     const room = this.rooms.get(resolvedCode);
-    this.tokenToRoom.delete(token);
+    const keepSeat = Boolean(options?.keepSeat);
+
     if (!room) {
+      this.tokenToRoom.delete(token);
       return {
         ok: true,
         roomCode: resolvedCode,
@@ -667,6 +710,7 @@ export class OnlineBoardRoomManager {
     room.updatedAt = now;
 
     if (room.spectators.has(token)) {
+      this.tokenToRoom.delete(token);
       room.spectators.delete(token);
       if (this.isRoomEmptyOfActiveTokens(room)) {
         this.rooms.delete(resolvedCode);
@@ -681,6 +725,7 @@ export class OnlineBoardRoomManager {
 
     const seat = this.getPlayerSeat(room, token);
     if (!seat || !room.seats[seat]) {
+      this.tokenToRoom.delete(token);
       return {
         ok: true,
         roomCode: resolvedCode,
@@ -688,6 +733,24 @@ export class OnlineBoardRoomManager {
         broadcastLobby: false,
       };
     }
+
+    // Soft-leave during an active match preserves the player's seat so they can return and continue
+    if (keepSeat && room.status === 'playing') {
+      const slot = room.seats[seat]!;
+      slot.connected = false;
+      slot.disconnectedAt = now;
+      slot.left = false;
+      slot.suspended = true;
+      this.tokenToRoom.set(token, resolvedCode);
+      return {
+        ok: true,
+        roomCode: resolvedCode,
+        affectedTokens: this.collectRoomTokens(room).filter((t) => t !== token),
+        broadcastLobby: true,
+      };
+    }
+
+    this.tokenToRoom.delete(token);
 
     if (room.status === 'waiting') {
       room.seats[seat] = null;
@@ -702,7 +765,7 @@ export class OnlineBoardRoomManager {
       };
     }
 
-    // If game is actively playing, voluntary leave forfeits to opponent
+    // If game is actively playing, explicit non-preserved leave forfeits to opponent
     if (room.status === 'playing') {
       this.applyForfeitWin(room, seat, 'resign', now);
     }
@@ -1161,5 +1224,122 @@ export class OnlineBoardRoomManager {
     }
 
     return changed;
+  }
+
+  private serializeRoom(room: InternalRoom): PersistedOnlineRoom {
+    const clonedSeats: Record<string, InternalSeatSlot | null> = {};
+    for (const [seat, slot] of Object.entries(room.seats)) {
+      clonedSeats[seat] = slot ? { ...slot } : null;
+    }
+    return {
+      roomCode: room.roomCode,
+      gameType: room.gameType,
+      status: room.status,
+      isPublic: room.isPublic,
+      timeControl: room.timeControl,
+      hostToken: room.hostToken,
+      hostName: room.hostName,
+      seats: clonedSeats,
+      drawOfferBy: room.drawOfferBy,
+      rematchRequests: Array.from(room.rematchRequests),
+      chat: [...room.chat],
+      clocksMs: room.clocksMs ? { ...room.clocksMs } : null,
+      turnStartedAt: room.turnStartedAt,
+      matchNumber: room.matchNumber,
+      createdAt: room.createdAt,
+      updatedAt: room.updatedAt,
+      chess: room.chess ? structuredClone(room.chess) : undefined,
+      xiangqi: room.xiangqi ? structuredClone(room.xiangqi) : undefined,
+    };
+  }
+
+  exportSingleRoomState(rawRoomCode: string): PersistedOnlineRoom | null {
+    const room = this.rooms.get(normalizeRoomCode(rawRoomCode));
+    if (!room) return null;
+    return this.serializeRoom(room);
+  }
+
+  exportPersistedState(): PersistedOnlineRoom[] {
+    const list: PersistedOnlineRoom[] = [];
+    for (const room of this.rooms.values()) {
+      if (this.isRoomEmptyOfActiveTokens(room)) continue;
+      if (room.status === 'finished') continue;
+      list.push(this.serializeRoom(room));
+    }
+    return list;
+  }
+
+  importPersistedState(
+    items: readonly PersistedOnlineRoom[],
+    options: { markDisconnectedOnBoot?: boolean } = {}
+  ): number {
+    if (!Array.isArray(items)) return 0;
+    const now = this.nowFn();
+    const markDisconnected = options.markDisconnectedOnBoot !== false;
+    let imported = 0;
+
+    for (const item of items) {
+      if (
+        !item ||
+        typeof item.roomCode !== 'string' ||
+        (item.gameType !== 'chess' && item.gameType !== 'xiangqi')
+      ) {
+        continue;
+      }
+      const code = normalizeRoomCode(item.roomCode);
+      if (!code) continue;
+
+      const seats: Record<string, InternalSeatSlot | null> = {};
+      for (const seat of getSeatsForGame(item.gameType)) {
+        const rawSlot = item.seats?.[seat];
+        if (!rawSlot || typeof rawSlot !== 'object') {
+          seats[seat] = null;
+          continue;
+        }
+        seats[seat] = {
+          token: typeof rawSlot.token === 'string' && rawSlot.token ? rawSlot.token : null,
+          name: sanitizePlayerName(rawSlot.name),
+          connected: markDisconnected ? false : Boolean(rawSlot.connected),
+          disconnectedAt: markDisconnected
+            ? rawSlot.disconnectedAt ?? now
+            : rawSlot.disconnectedAt ?? null,
+          left: Boolean(rawSlot.left),
+          suspended: Boolean(rawSlot.suspended),
+        };
+      }
+
+      const restoredRoom: InternalRoom = {
+        roomCode: code,
+        gameType: item.gameType,
+        status: item.status === 'playing' || item.status === 'finished' ? item.status : 'waiting',
+        isPublic: Boolean(item.isPublic),
+        timeControl: getTimeControlConfig(item.timeControl).id,
+        hostToken: typeof item.hostToken === 'string' ? item.hostToken : '',
+        hostName: sanitizePlayerName(item.hostName),
+        seats,
+        spectators: new Map(),
+        drawOfferBy: item.drawOfferBy ?? null,
+        rematchRequests: new Set(Array.isArray(item.rematchRequests) ? item.rematchRequests : []),
+        chat: Array.isArray(item.chat) ? [...item.chat].slice(-MAX_CHAT_HISTORY) : [],
+        clocksMs: item.clocksMs ? { ...item.clocksMs } : null,
+        turnStartedAt: item.clocksMs && item.status === 'playing' ? now : null,
+        matchNumber: typeof item.matchNumber === 'number' && item.matchNumber >= 1 ? item.matchNumber : 1,
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : now,
+        updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : now,
+        chess: item.gameType === 'chess' && item.chess ? structuredClone(item.chess) : undefined,
+        xiangqi:
+          item.gameType === 'xiangqi' && item.xiangqi ? structuredClone(item.xiangqi) : undefined,
+      };
+
+      if (this.isRoomEmptyOfActiveTokens(restoredRoom)) continue;
+      this.rooms.set(code, restoredRoom);
+      for (const t of this.collectRoomTokens(restoredRoom)) {
+        this.tokenToRoom.set(t, code);
+      }
+      imported += 1;
+    }
+
+    this.pruneExpiredRooms();
+    return imported;
   }
 }

@@ -27,7 +27,7 @@ export function SkillsSection({ template }: SkillsSectionProps) {
                 : template === 'retro'
                 ? 'text-[#B45309] dark:text-[#F59E0B]'
                 : template === 'youthful'
-                ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                ? 'text-[#0D9488] dark:text-[#5CE2AE]'
                 : 'text-[var(--ux-accent)]'
             }`}
           >
@@ -135,7 +135,7 @@ export function SkillsSection({ template }: SkillsSectionProps) {
             {SKILL_GROUPS.map((group, idx) => (
               <div
                 key={group.id}
-                className="p-6 rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_18px_36px_-22px_rgba(106,87,242,0.25)] space-y-4"
+                className="p-6 rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_18px_36px_-22px_rgba(22,156,104,0.25)] space-y-4"
               >
                 <div className="space-y-1">
                   <span className="font-mono text-xs font-bold text-[var(--ux-accent)]">
@@ -165,13 +165,13 @@ export function SkillsSection({ template }: SkillsSectionProps) {
               return (
                 <div
                   key={group.id}
-                  className={`${spanClass} p-6 rounded-2xl bg-[var(--ux-surface)] border-2 border-[#0F172A] dark:border-[#38BDF8]/50 shadow-[5px_5px_0px_#0D9488] dark:shadow-[5px_5px_0px_#2563EB] space-y-3`}
+                  className={`${spanClass} p-6 rounded-2xl bg-[var(--ux-surface)] border-2 border-[#121A15] dark:border-[#5CD1C5]/50 shadow-[5px_5px_0px_#0D9488] dark:shadow-[5px_5px_0px_#169C68] space-y-3`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-2xl font-bold text-[var(--ux-ink)]">
                       {group.title}
                     </h3>
-                    <span className="font-mono text-xs font-bold text-[#2563EB] dark:text-[#2DD4BF]">
+                    <span className="font-mono text-xs font-bold text-[#169C68] dark:text-[#5CE2AE]">
                       #0{idx + 1}
                     </span>
                   </div>
@@ -320,7 +320,7 @@ export function SkillsSection({ template }: SkillsSectionProps) {
                     : template === 'retro'
                     ? 'bg-[#F4ECD8] dark:bg-[#16120E] border-2 border-dashed border-[#A67B5B] dark:border-[#785535]'
                     : template === 'youthful'
-                    ? 'bg-[var(--ux-surface)] border-2 border-[#0F172A] dark:border-[#2DD4BF]/50 shadow-[5px_5px_0px_#2563EB] dark:shadow-[5px_5px_0px_#0D9488]'
+                    ? 'bg-[var(--ux-surface)] border-2 border-[#121A15] dark:border-[#5CE2AE]/50 shadow-[5px_5px_0px_#169C68] dark:shadow-[5px_5px_0px_#0D9488]'
                     : 'soft-card rounded-3xl'
                 }`}
               >

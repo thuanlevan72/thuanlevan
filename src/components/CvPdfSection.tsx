@@ -174,7 +174,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
       : cvTemplate === 'introvert'
       ? 'max-w-3xl mx-auto rounded-2xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] overflow-hidden'
       : cvTemplate === 'youthful'
-      ? 'max-w-4xl mx-auto rounded-3xl border-2 border-[#0F172A] dark:border-[#2DD4BF]/50 bg-[var(--ux-surface)] shadow-[8px_8px_0px_#2563EB] dark:shadow-[8px_8px_0px_#0D9488] overflow-hidden'
+      ? 'max-w-4xl mx-auto rounded-3xl border-2 border-[#121A15] dark:border-[#5CE2AE]/50 bg-[var(--ux-surface)] shadow-[8px_8px_0px_#169C68] dark:shadow-[8px_8px_0px_#0D9488] overflow-hidden'
       : 'max-w-4xl mx-auto rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_26px_64px_-24px_var(--ux-shadow-strong)] overflow-hidden';
 
   const headingAccentClass =
@@ -183,7 +183,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
       : cvTemplate === 'retro'
       ? 'text-[#B45309] dark:text-[#FBBF24] border-dashed border-[#A67B5B]/60 dark:border-[#5C422B]'
       : cvTemplate === 'youthful'
-      ? 'text-[#0D9488] dark:text-[#2DD4BF] border-[#CCFBF1] dark:border-[#134E4A]'
+      ? 'text-[#0D9488] dark:text-[#5CE2AE] border-[#CCFBF1] dark:border-[#134E4A]'
       : cvTemplate === 'introvert'
       ? 'text-[var(--ux-ink-2)] border-[var(--ux-line)]'
       : 'text-[var(--ux-accent)] border-[var(--ux-line)]';
@@ -314,10 +314,10 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
           <>
             <div className="h-1.5" style={{ background: 'var(--ux-grad)' }} />
             <div className="grid grid-cols-1 md:grid-cols-12">
-              <aside className="md:col-span-4 bg-[#0D0E16] text-[#F4F0E8] p-6 sm:p-8 space-y-7 flex flex-col justify-between">
+              <aside className="md:col-span-4 bg-[#0B120E] text-[#F2F5ED] p-6 sm:p-8 space-y-7 flex flex-col justify-between">
                 <div className="space-y-6">
                   <div className="flex flex-col items-center sm:items-start gap-4">
-                    <div className="w-28 h-36 rounded-2xl overflow-hidden border border-white/15 bg-[#07080D] shadow-md">
+                    <div className="w-28 h-36 rounded-2xl overflow-hidden border border-white/15 bg-[#070C09] shadow-md">
                       <img
                         src={CV_ID_PORTRAIT_SRC}
                         alt={`Ảnh thẻ chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -331,44 +331,44 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                   </div>
 
                   <div className="space-y-2.5 border-t border-white/10 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#5CE2AE] font-semibold">
                       Liên Hệ
                     </h3>
-                    <div className="space-y-2 text-xs text-[#F4F0E8]/85">
+                    <div className="space-y-2 text-xs text-[#F2F5ED]/85">
                       <a
                         href={PORTFOLIO_PROFILE.phoneHref}
-                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors"
+                        className="flex items-center gap-2 hover:text-[#5CE2AE] transition-colors"
                       >
-                        <Phone className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
+                        <Phone className="w-3.5 h-3.5 text-[#5CE2AE] shrink-0" aria-hidden="true" />
                         <span className="font-mono tabular-nums">
                           {PORTFOLIO_PROFILE.phoneFormatted}
                         </span>
                       </a>
                       <a
                         href={PORTFOLIO_PROFILE.emailHref}
-                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors break-all"
+                        className="flex items-center gap-2 hover:text-[#5CE2AE] transition-colors break-all"
                       >
-                        <Mail className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
+                        <Mail className="w-3.5 h-3.5 text-[#5CE2AE] shrink-0" aria-hidden="true" />
                         <span>{PORTFOLIO_PROFILE.email}</span>
                       </a>
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#5CE2AE] shrink-0" aria-hidden="true" />
                         <span>{PORTFOLIO_PROFILE.location}</span>
                       </div>
                       <a
                         href={PORTFOLIO_PROFILE.githubUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 hover:text-[#B7A4FF] transition-colors break-all"
+                        className="flex items-center gap-2 hover:text-[#5CE2AE] transition-colors break-all"
                       >
-                        <Github className="w-3.5 h-3.5 text-[#B7A4FF] shrink-0" aria-hidden="true" />
+                        <Github className="w-3.5 h-3.5 text-[#5CE2AE] shrink-0" aria-hidden="true" />
                         <span>github.com/thuanlevan72</span>
                       </a>
                     </div>
                   </div>
 
                   <div className="space-y-3 border-t border-white/10 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#5CE2AE] font-semibold">
                       Chỉ Số Nổi Bật
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
@@ -377,21 +377,21 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                           <p className="font-mono font-semibold text-base text-white tabular-nums">
                             {metric.value}
                           </p>
-                          <p className="text-[11px] text-[#F4F0E8]/65 leading-snug">{metric.label}</p>
+                          <p className="text-[11px] text-[#F2F5ED]/65 leading-snug">{metric.label}</p>
                         </div>
                       ))}
                     </div>
                   </div>
 
                   <div className="space-y-3.5 border-t border-white/10 pt-5">
-                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#B7A4FF] font-semibold">
+                    <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#5CE2AE] font-semibold">
                       Kỹ Năng Cốt Lõi
                     </h3>
                     <div className="space-y-3">
                       {SKILL_GROUPS.map((group) => (
                         <div key={group.id} className="space-y-1">
                           <h4 className="text-xs font-semibold text-white">{group.title}</h4>
-                          <p className="text-[11px] font-mono text-[#F4F0E8]/70 leading-relaxed">
+                          <p className="text-[11px] font-mono text-[#F2F5ED]/70 leading-relaxed">
                             {group.items.join(' · ')}
                           </p>
                         </div>
@@ -400,7 +400,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                   </div>
                 </div>
 
-                <div className="pt-5 border-t border-white/10 text-[11px] text-[#F4F0E8]/70">
+                <div className="pt-5 border-t border-white/10 text-[11px] text-[#F2F5ED]/70">
                   <div className="inline-flex items-center gap-2">
                     <BrandLogo size={18} className="rounded" />
                     <span className="font-mono">thuanlevan.vercel.app</span>
@@ -521,30 +521,30 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
           >
             {/* Optional Extrovert Bold Hero Banner */}
             {cvTemplate === 'extrovert' && (
-              <header className="bg-gradient-to-r from-[#061124] via-[#0B234A] to-[#0284C7] text-white p-6 sm:p-10">
+              <header className="bg-gradient-to-r from-[#07110C] via-[#0F2A1F] to-[#116E4F] text-white p-6 sm:p-10">
                 <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-6">
                   <div className="space-y-3 flex-1 min-w-0">
-                    <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7DD3FC]">
+                    <div className="inline-flex items-center gap-2 text-xs font-mono text-[#5CE2AE]">
                       <BrandLogo size={20} className="rounded-md" />
                       <span>HỒ SƠ ỨNG VIÊN · {PORTFOLIO_PROFILE.birthInfo.toUpperCase()}</span>
                     </div>
                     <h2 className="font-display font-bold text-3xl sm:text-5xl text-white leading-tight">
                       {PORTFOLIO_PROFILE.fullLegalName}
                     </h2>
-                    <p className="text-sm sm:text-base font-semibold text-[#7DD3FC]">
+                    <p className="text-sm sm:text-base font-semibold text-[#5CD1C5]">
                       {PORTFOLIO_PROFILE.role}
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pt-2 text-xs sm:text-sm text-slate-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pt-2 text-xs sm:text-sm text-[#F2F5ED]/85">
                       <a href={PORTFOLIO_PROFILE.phoneHref} className="inline-flex items-center gap-2 hover:text-white">
-                        <Phone className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                        <Phone className="w-3.5 h-3.5 text-[#5CE2AE]" aria-hidden="true" />
                         <span className="font-mono">{PORTFOLIO_PROFILE.phoneFormatted}</span>
                       </a>
                       <a href={PORTFOLIO_PROFILE.emailHref} className="inline-flex items-center gap-2 hover:text-white truncate">
-                        <Mail className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                        <Mail className="w-3.5 h-3.5 text-[#5CE2AE]" aria-hidden="true" />
                         <span className="truncate">{PORTFOLIO_PROFILE.email}</span>
                       </a>
                       <div className="inline-flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#5CE2AE]" aria-hidden="true" />
                         <span>{PORTFOLIO_PROFILE.location}</span>
                       </div>
                       <a
@@ -553,12 +553,12 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 hover:text-white truncate"
                       >
-                        <Github className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                        <Github className="w-3.5 h-3.5 text-[#5CE2AE]" aria-hidden="true" />
                         <span>github.com/thuanlevan72</span>
                       </a>
                     </div>
                   </div>
-                  <div className="w-28 h-36 sm:w-32 sm:h-40 rounded-2xl overflow-hidden border-2 border-[#38BDF8]/60 bg-[#05080F] shadow-xl shrink-0">
+                  <div className="w-28 h-36 sm:w-32 sm:h-40 rounded-2xl overflow-hidden border-2 border-[#5CE2AE]/60 bg-[#070C09] shadow-xl shrink-0">
                     <img
                       src={CV_ID_PORTRAIT_SRC}
                       alt={`Ảnh thẻ chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -577,7 +577,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
             <div className="p-6 sm:p-11 space-y-8">
               {/* Top Accent Strip for Introvert / Youthful / Retro */}
               {cvTemplate === 'youthful' && (
-                <div className="h-2 -mx-6 -mt-6 sm:-mx-11 sm:-mt-11 mb-6 bg-gradient-to-r from-[#2563EB] via-[#0284C7] to-[#0D9488]" />
+                <div className="h-2 -mx-6 -mt-6 sm:-mx-11 sm:-mt-11 mb-6 bg-gradient-to-r from-[#169C68] via-[#0EA5A4] to-[#65A30D]" />
               )}
 
               {/* Header for Classical, Introvert, Youthful, Retro */}
@@ -588,7 +588,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                       ? 'border-[#DFCDAE] dark:border-[#3A2B1B]'
                       : cvTemplate === 'retro'
                       ? 'border-dashed border-[#A67B5B] dark:border-[#634832]'
-                      : 'border-[#DCE6F2] dark:border-[#1E293B]'
+                      : 'border-[#DCE6D8] dark:border-[#1E2E26]'
                   }`}
                 >
                   <div className="space-y-3 flex-1 min-w-0">
@@ -602,7 +602,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                           LƯU TRỮ HỒ SƠ SỐ 04 · {PORTFOLIO_PROFILE.birthInfo.toUpperCase()}
                         </p>
                       ) : (
-                        <div className="inline-flex items-center gap-2 text-xs font-mono text-[#0369A1] dark:text-[#38BDF8]">
+                        <div className="inline-flex items-center gap-2 text-xs font-mono text-[#169C68] dark:text-[#5CE2AE]">
                           <BrandLogo size={20} className="rounded-md" />
                           <span>HỒ SƠ ỨNG VIÊN · {PORTFOLIO_PROFILE.birthInfo.toUpperCase()}</span>
                         </div>
@@ -614,7 +614,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                             ? 'text-[#2A1B12] dark:text-[#F5E6D0]'
                             : cvTemplate === 'retro'
                             ? 'text-[#2C1810] dark:text-[#F5E6D3]'
-                            : 'text-[#070B14] dark:text-[#F1F5F9]'
+                            : 'text-[#121A15] dark:text-[#F2F5ED]'
                         }`}
                       >
                         {PORTFOLIO_PROFILE.fullLegalName}
@@ -626,10 +626,10 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                             : cvTemplate === 'retro'
                             ? 'text-[#B45309] dark:text-[#F59E0B]'
                             : cvTemplate === 'youthful'
-                            ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                            ? 'text-[#0D9488] dark:text-[#5CE2AE]'
                             : cvTemplate === 'introvert'
-                            ? 'text-[#475569] dark:text-[#94A3B8]'
-                            : 'text-[#1D4ED8] dark:text-[#38BDF8]'
+                            ? 'text-[#49574E] dark:text-[#A7B8AE]'
+                            : 'text-[#169C68] dark:text-[#5CE2AE]'
                         }`}
                       >
                         {PORTFOLIO_PROFILE.role}
@@ -726,15 +726,15 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                         : cvTemplate === 'retro'
                         ? 'p-3.5 rounded-lg bg-[#FAF4E6] dark:bg-[#1E1812] border border-dashed border-[#A67B5B] dark:border-[#5C422B] space-y-1'
                         : cvTemplate === 'youthful'
-                        ? `p-4 rounded-2xl border-2 bg-white dark:bg-[#0D1626] space-y-1 ${
+                        ? `p-4 rounded-2xl border-2 bg-white dark:bg-[#0F1713] space-y-1 ${
                             idx % 2 === 0
-                              ? 'border-[#2563EB]/45 dark:border-[#3B82F6]/50'
-                              : 'border-[#0D9488]/45 dark:border-[#2DD4BF]/50'
+                              ? 'border-[#169C68]/45 dark:border-[#5CE2AE]/50'
+                              : 'border-[#0D9488]/45 dark:border-[#5CD1C5]/50'
                           }`
-                        : 'p-4 rounded-2xl bg-[#F0F7FF] dark:bg-[#081224] border border-[#BFDBFE] dark:border-[#1E3A5F] space-y-1'
+                        : 'p-4 rounded-2xl bg-[#F0F7F3] dark:bg-[#0B1611] border border-[#CFE5D7] dark:border-[#1E3B2E] space-y-1'
                     }
                   >
-                    <p className="font-mono font-semibold text-lg sm:text-[21px] text-[#070B14] dark:text-[#F1F5F9] tabular-nums whitespace-nowrap">
+                    <p className="font-mono font-semibold text-lg sm:text-[21px] text-[#121A15] dark:text-[#F2F5ED] tabular-nums whitespace-nowrap">
                       {metric.value}
                     </p>
                     <p className="text-[11px] sm:text-xs text-[#475569] dark:text-[#94A3B8] leading-snug">
@@ -783,7 +783,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
                         <h4 className="font-display font-semibold text-xl sm:text-[22px] text-[#070B14] dark:text-[#F1F5F9]">
                           {cvTemplate === 'youthful' && (
-                            <span className="font-mono text-sm text-[#0D9488] dark:text-[#2DD4BF] mr-2">
+                            <span className="font-mono text-sm text-[#0D9488] dark:text-[#5CE2AE] mr-2">
                               #0{idx + 1}
                             </span>
                           )}
@@ -794,7 +794,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                           )}
                           {project.title}
                         </h4>
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#0369A1] dark:text-[#38BDF8] shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#169C68] dark:text-[#5CE2AE] shrink-0">
                           <span className="font-semibold">{project.orgBadge}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums text-[#475569] dark:text-[#94A3B8]">
@@ -871,7 +871,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                         <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
                           {group.description}
                         </p>
-                        <p className="text-xs font-mono text-[#0369A1] dark:text-[#38BDF8] leading-relaxed pt-1">
+                        <p className="text-xs font-mono text-[#169C68] dark:text-[#5CE2AE] leading-relaxed pt-1">
                           {group.items.join(' · ')}
                         </p>
                       </div>
@@ -926,7 +926,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                           <h4 className="font-display font-semibold text-lg text-[#070B14] dark:text-[#F1F5F9]">
                             {agent.name}
                           </h4>
-                          <p className="text-[11px] font-mono text-[#0369A1] dark:text-[#38BDF8]">
+                          <p className="text-[11px] font-mono text-[#169C68] dark:text-[#5CE2AE]">
                             {agent.roleSummary}
                           </p>
                         </div>
@@ -940,9 +940,9 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
               </section>
 
               {/* Portfolio & Exhibition Cross-Reference Footer inside Sheet */}
-              <div className="pt-4 border-t border-current/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#475569] dark:text-[#94A3B8]">
+              <div className="pt-4 border-t border-current/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#49574E] dark:text-[#A7B8AE]">
                 <div className="inline-flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-[#0284C7] shrink-0" aria-hidden="true" />
+                  <Globe className="w-3.5 h-3.5 text-[#169C68] dark:text-[#5CE2AE] shrink-0" aria-hidden="true" />
                   <span>
                     Hồ sơ trực tuyến &amp; minh chứng năng lực sáng tạo hình ảnh AI · Cập nhật 2026
                   </span>
@@ -953,7 +953,7 @@ export function CvPdfSection({ theme, onToggleTheme, onNavigate }: CvPdfSectionP
                     e.preventDefault();
                     onNavigate('gallery');
                   }}
-                  className="no-print inline-flex items-center gap-1.5 font-medium text-[#0369A1] dark:text-[#38BDF8] hover:underline underline-offset-4"
+                  className="no-print inline-flex items-center gap-1.5 font-medium text-[#169C68] dark:text-[#5CE2AE] hover:underline underline-offset-4"
                 >
                   <Images className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Xem Triển Lãm Ảnh &amp; Video ({GALLERY_ARTWORKS.length} tác phẩm)</span>

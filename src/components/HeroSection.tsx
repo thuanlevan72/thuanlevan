@@ -131,7 +131,7 @@ export function HeroSection({
               </div>
             </div>
 
-            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-24px_var(--ux-shadow-strong)] bg-[#07080D] min-h-[280px] lg:h-[385px] lg:max-h-[385px] group">
+            <figure className="lg:col-span-4 relative rounded-3xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-24px_var(--ux-shadow-strong)] bg-[#070C09] min-h-[280px] lg:h-[385px] lg:max-h-[385px] group">
               <img
                 src={PORTFOLIO_PROFILE.realPortraitSrc}
                 alt={`Chân dung kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -143,13 +143,13 @@ export function HeroSection({
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-[50%_18%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/70 to-transparent pointer-events-none" />
-              <figcaption className="absolute inset-x-0 bottom-0 p-4 text-[#F4F0E8] space-y-0.5">
-                <p className="text-[11px] font-mono text-[#B7A4FF]">Hà Nội · 0352 988 596</p>
+              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#070C09]/95 via-[#0F1713]/70 to-transparent pointer-events-none" />
+              <figcaption className="absolute inset-x-0 bottom-0 p-4 text-[#F2F5ED] space-y-0.5">
+                <p className="text-[11px] font-mono text-[#5CE2AE]">Hà Nội · 0352 988 596</p>
                 <p className="font-display text-lg sm:text-xl font-semibold text-white">
                   {PORTFOLIO_PROFILE.fullLegalName}
                 </p>
-                <p className="text-xs text-[#F4F0E8]/75">{PORTFOLIO_PROFILE.role}</p>
+                <p className="text-xs text-[#F2F5ED]/75">{PORTFOLIO_PROFILE.role}</p>
               </figcaption>
             </figure>
           </div>
@@ -306,7 +306,7 @@ export function HeroSection({
         <div className="max-w-3xl mx-auto py-4 sm:py-8 space-y-10">
           <div className="space-y-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line)] bg-[#0B0C14] shrink-0">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line)] bg-[#0B120E] shrink-0">
                 <img
                   src={PORTFOLIO_PROFILE.realPortraitSrc}
                   alt={`Chân dung tĩnh lặng của ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -380,14 +380,14 @@ export function HeroSection({
       {/* 4. HƯỚNG NGOẠI — Sân Khấu Đậm Nét & Kết Nối Mạnh Mẽ */}
       {template === 'extrovert' && (
         <div className="space-y-6">
-          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0B0C16] via-[#18173A] to-[#2F4AC7] text-white p-6 sm:p-10 lg:p-12 shadow-[0_28px_64px_-22px_rgba(106,87,242,0.45)]">
+          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#07110C] via-[#0F2A1F] to-[#116E4F] text-white p-6 sm:p-10 lg:p-12 shadow-[0_28px_64px_-22px_rgba(22,156,104,0.42)]">
             <div
               aria-hidden="true"
-              className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-[#B7A4FF]/20 blur-3xl pointer-events-none"
+              className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-[#5CE2AE]/20 blur-3xl pointer-events-none"
             />
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-6">
-                <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#B7A4FF]">
+                <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#5CE2AE]">
                   OPEN TO COLLABORATE · TEAM SCALE UP TO 60 ENGINEERS
                 </p>
                 <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[60px] leading-[1.04] tracking-[-0.025em] text-white text-balance">
@@ -402,14 +402,14 @@ export function HeroSection({
                 <div className="flex flex-wrap items-center gap-3.5 pt-1">
                   <a
                     href="#systems"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#0D0E16] hover:bg-[#EAE7FF] font-bold text-sm shadow-lg transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#0B140F] hover:bg-[#E7F7EF] font-bold text-sm shadow-lg transition-all whitespace-nowrap"
                   >
                     <span>Xem Thành Tích Dự Án</span>
                     <ChevronDown className="w-4 h-4" aria-hidden="true" />
                   </a>
                   <a
                     href="#contact"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white border border-white/25 font-semibold text-sm transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white border border-white/25 font-semibold text-sm transition-all whitespace-nowrap"
                   >
                     <span>Kết Nối &amp; Trò Chuyện Ngay</span>
                     <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -428,7 +428,7 @@ export function HeroSection({
               </div>
 
               <div className="lg:col-span-5">
-                <figure className="relative rounded-2xl overflow-hidden border border-white/25 bg-[#07080D] aspect-[4/4] sm:aspect-[5/4] lg:aspect-[4/5] max-w-sm mx-auto shadow-2xl">
+                <figure className="relative rounded-2xl overflow-hidden border border-white/25 bg-[#070C09] aspect-[4/4] sm:aspect-[5/4] lg:aspect-[4/5] max-w-sm mx-auto shadow-2xl">
                   <img
                     src={PORTFOLIO_PROFILE.realPortraitSrc}
                     alt={`Chân dung năng lượng của ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -440,9 +440,9 @@ export function HeroSection({
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-[50%_18%]"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/65 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#070C09]/95 via-[#0F1713]/65 to-transparent" />
                   <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white">
-                    <p className="font-mono text-xs text-[#B7A4FF]">LEVEL UP WITH AI · HẠ LONG</p>
+                    <p className="font-mono text-xs text-[#5CE2AE]">LEVEL UP WITH AI · HẠ LONG</p>
                     <p className="font-display text-2xl font-bold">{PORTFOLIO_PROFILE.fullLegalName}</p>
                   </figcaption>
                 </figure>
@@ -469,10 +469,10 @@ export function HeroSection({
       {template === 'youthful' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#0D9488] dark:text-[#2DD4BF]">
+            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#169C68] dark:text-[#5CE2AE]">
               <span>GEN-Z ARCHITECT · NHÂM NGỌ 2002</span>
               <span aria-hidden="true">//</span>
-              <span className="text-[#2563EB] dark:text-[#60A5FA]">BUILD FAST &amp; SHIP CLEAN</span>
+              <span className="text-[#0D9488] dark:text-[#5CD1C5]">BUILD FAST &amp; SHIP CLEAN</span>
             </div>
 
             <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[58px] leading-[1.06] tracking-[-0.025em] text-[var(--ux-ink)] text-balance">
@@ -491,15 +491,15 @@ export function HeroSection({
                   key={metric.id}
                   className={`p-3.5 rounded-2xl border-2 bg-[var(--ux-surface)] space-y-0.5 ${
                     idx % 2 === 0
-                      ? 'border-[#2563EB]/40 dark:border-[#3B82F6]/50'
-                      : 'border-[#0D9488]/40 dark:border-[#2DD4BF]/50'
+                      ? 'border-[#169C68]/45 dark:border-[#5CE2AE]/50'
+                      : 'border-[#0D9488]/45 dark:border-[#5CD1C5]/50'
                   }`}
                 >
                   <p
                     className={`font-mono font-bold text-xl sm:text-2xl ${
                       idx % 2 === 0
-                        ? 'text-[#2563EB] dark:text-[#60A5FA]'
-                        : 'text-[#0D9488] dark:text-[#2DD4BF]'
+                        ? 'text-[#169C68] dark:text-[#5CE2AE]'
+                        : 'text-[#0D9488] dark:text-[#5CD1C5]'
                     }`}
                   >
                     {metric.value}
@@ -514,7 +514,7 @@ export function HeroSection({
             <div className="flex flex-wrap items-center gap-3.5">
               <a
                 href="#systems"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] text-white font-bold text-sm shadow-[4px_4px_0px_#0F172A] dark:shadow-[4px_4px_0px_#38BDF8] hover:translate-x-[1px] hover:translate-y-[1px] transition-all whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#169C68] hover:bg-[#117E53] dark:bg-[#5CE2AE] dark:hover:bg-[#7EECC0] text-white dark:text-[#07140E] font-bold text-sm shadow-[4px_4px_0px_#121A15] dark:shadow-[4px_4px_0px_#0EA5A4] hover:translate-x-[1px] hover:translate-y-[1px] transition-all whitespace-nowrap"
               >
                 <span>Khám Phá Dự Án Chất</span>
                 <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -525,7 +525,7 @@ export function HeroSection({
                   e.preventDefault();
                   onOpenGalleryScreen();
                 }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border-2 border-[#0F172A] dark:border-[#38BDF8] bg-[var(--ux-surface)] text-[var(--ux-ink)] font-bold text-sm transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border-2 border-[#121A15] dark:border-[#5CE2AE] bg-[var(--ux-surface)] text-[var(--ux-ink)] font-bold text-sm transition-colors whitespace-nowrap"
               >
                 <span>Check Album {GALLERY_ARTWORKS.length} Ảnh</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -537,9 +537,9 @@ export function HeroSection({
             <div className="relative max-w-[370px] mx-auto">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 translate-x-3 translate-y-3 rounded-3xl bg-gradient-to-br from-[#2563EB] to-[#0D9488]"
+                className="absolute inset-0 translate-x-3 translate-y-3 rounded-3xl bg-gradient-to-br from-[#169C68] to-[#0EA5A4]"
               />
-              <figure className="relative rounded-3xl overflow-hidden border-2 border-[#0F172A] dark:border-white bg-[#07080D] aspect-[4/5]">
+              <figure className="relative rounded-3xl overflow-hidden border-2 border-[#121A15] dark:border-[#F2F5ED] bg-[#070C09] aspect-[4/5]">
                 <img
                   src={PORTFOLIO_PROFILE.realPortraitSrc}
                   alt={`Chân dung năng động kỹ sư ${PORTFOLIO_PROFILE.fullLegalName}`}
@@ -551,9 +551,9 @@ export function HeroSection({
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-[50%_18%]"
                 />
-                <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#040914]/95 via-[#071426]/55 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#050C08]/95 via-[#091A12]/55 to-transparent" />
                 <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white space-y-1">
-                  <p className="font-mono text-xs text-[#2DD4BF]">MISA SJC · NINJA 400 · GUITAR</p>
+                  <p className="font-mono text-xs text-[#5CE2AE]">MISA SJC · NINJA 400 · GUITAR</p>
                   <p className="font-display text-2xl font-bold">{PORTFOLIO_PROFILE.fullLegalName}</p>
                 </figcaption>
               </figure>

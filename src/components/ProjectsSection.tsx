@@ -44,7 +44,7 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
                 : template === 'retro'
                 ? 'text-[#B45309] dark:text-[#F59E0B]'
                 : template === 'youthful'
-                ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                ? 'text-[#0D9488] dark:text-[#5CE2AE]'
                 : 'text-[var(--ux-accent)]'
             }`}
           >
@@ -289,10 +289,10 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
             <article
               key={project.id}
               data-category={project.category}
-              className="project-card rounded-3xl overflow-hidden bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_18px_42px_-22px_rgba(106,87,242,0.28)] flex flex-col justify-between"
+              className="project-card rounded-3xl overflow-hidden bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_18px_42px_-22px_rgba(22,156,104,0.28)] flex flex-col justify-between"
             >
-              <div className="px-6 sm:px-7 py-4 bg-gradient-to-r from-[#13141C] to-[#5142C8] text-white flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold tracking-wider uppercase text-[#B7A4FF]">
+              <div className="px-6 sm:px-7 py-4 bg-gradient-to-r from-[#0F1713] to-[#126E4D] text-white flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs font-bold tracking-wider uppercase text-[#5CE2AE]">
                   {project.orgBadge} · {project.domainLabel}
                 </span>
                 <span className="font-mono text-xs text-white/80">{project.meta}</span>
@@ -342,14 +342,14 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
             <article
               key={project.id}
               data-category={project.category}
-              className="project-card p-6 sm:p-7 rounded-2xl bg-[var(--ux-surface)] border-2 border-[#0F172A] dark:border-[#2DD4BF]/60 shadow-[6px_6px_0px_#2563EB] dark:shadow-[6px_6px_0px_#0D9488] flex flex-col justify-between gap-5"
+              className="project-card p-6 sm:p-7 rounded-2xl bg-[var(--ux-surface)] border-2 border-[#121A15] dark:border-[#5CE2AE]/60 shadow-[6px_6px_0px_#169C68] dark:shadow-[6px_6px_0px_#0D9488] flex flex-col justify-between gap-5"
             >
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#2563EB] dark:bg-[#0D9488] text-white">
+                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#169C68] dark:bg-[#0D9488] text-white">
                     #0{idx + 1} · {project.orgBadge}
                   </span>
-                  <span className="font-mono text-xs font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
+                  <span className="font-mono text-xs font-semibold text-[#0D9488] dark:text-[#5CE2AE]">
                     {project.meta}
                   </span>
                 </div>
@@ -366,7 +366,7 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
                     <li key={item.title} className="leading-relaxed flex items-start gap-2">
                       <span
                         aria-hidden="true"
-                        className="text-[#0D9488] dark:text-[#2DD4BF] font-bold"
+                        className="text-[#0D9488] dark:text-[#5CE2AE] font-bold"
                       >
                         ✦
                       </span>
@@ -380,10 +380,10 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
               </div>
 
               <div className="pt-3 border-t-2 border-dashed border-[var(--ux-line)] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                <span className="text-[#2563EB] dark:text-[#60A5FA] font-semibold">
+                <span className="text-[#169C68] dark:text-[#5CD1C5] font-semibold">
                   {project.tags.join(' / ')}
                 </span>
-                <span className="text-[#0D9488] dark:text-[#2DD4BF] font-bold">
+                <span className="text-[#0D9488] dark:text-[#5CE2AE] font-bold">
                   {project.statusLabel}
                 </span>
               </div>

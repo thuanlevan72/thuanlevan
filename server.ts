@@ -6,7 +6,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { GoogleGenAI, Type } from '@google/genai';
 import { WebSocket, WebSocketServer } from 'ws';
-import { OnlineBoardRoomManager } from './src/utils/onlineBoardRoomManager.ts';
+import {
+  OnlineBoardRoomManager,
+  type PersistedOnlineRoom,
+} from './src/utils/onlineBoardRoomManager.ts';
 import {
   BOARD_WS_PATH,
   type OnlineBoardGameType,
@@ -28,6 +31,7 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const USERS_DIR = path.join(DATA_DIR, 'users');
 const LEGACY_DB_FILE = path.join(DATA_DIR, 'chronosflow-db.json');
+const BOARD_ROOMS_FILE = path.join(DATA_DIR, 'board-online-rooms.json');
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 
@@ -287,6 +291,51 @@ async function startServer() {
 
   const boardRooms = new OnlineBoardRoomManager();
 
+  const loadPersistedBoardRooms = (): void => {
+    ensureDataDir();
+    if (!fs.existsSync(BOARD_ROOMS_FILE)) return;
+    try {
+      const raw = fs.readFileSync(BOARD_ROOMS_FILE, 'utf8');
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        boardRooms.importPersistedState(parsed as PersistedOnlineRoom[], {
+          markDisconnectedOnBoot: true,
+        });
+      }
+    } catch (err) {
+      console.error('[OnlineBoard] Failed to restore persisted rooms:', err);
+    }
+  };
+
+  let persistRoomsTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const flushPersistBoardRoomsSync = (): void => {
+    if (persistRoomsTimer) {
+      clearTimeout(persistRoomsTimer);
+      persistRoomsTimer = null;
+    }
+    try {
+      ensureDataDir();
+      const snapshotList = boardRooms.exportPersistedState();
+      const tmpFile = `${BOARD_ROOMS_FILE}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(snapshotList), 'utf8');
+      fs.renameSync(tmpFile, BOARD_ROOMS_FILE);
+    } catch (err) {
+      console.error('[OnlineBoard] Failed to persist rooms to disk:', err);
+    }
+  };
+
+  const schedulePersistBoardRooms = (): void => {
+    if (persistRoomsTimer) return;
+    persistRoomsTimer = setTimeout(() => {
+      persistRoomsTimer = null;
+      flushPersistBoardRoomsSync();
+    }, 250);
+    persistRoomsTimer.unref();
+  };
+
+  loadPersistedBoardRooms();
+
   interface WsClientMeta {
     token: string;
     lobbyFilter?: OnlineBoardGameType;
@@ -343,6 +392,7 @@ async function startServer() {
 
   const broadcastRoom = (roomCode: string, tokens: string[]): void => {
     for (const token of tokens) {
+      if (boardRooms.isPlayerSuspended(token)) continue;
       const snapshot = boardRooms.getSnapshotForToken(roomCode, token);
       if (snapshot) {
         sendToToken(token, { type: 'room_state', snapshot });
@@ -391,7 +441,12 @@ async function startServer() {
       options?: { notifyLeftToken?: { token: string; roomCode: string } }
     ) => {
       if (!res.ok) {
-        onDirect({ type: 'error', code: res.code, message: res.message });
+        onDirect({
+          type: 'error',
+          code: res.code,
+          message: res.message,
+          ...(res.targetGameType ? { targetGameType: res.targetGameType } : {}),
+        });
         return;
       }
       if (res.extraAffectedRooms) {
@@ -411,6 +466,7 @@ async function startServer() {
       if (res.broadcastLobby) {
         broadcastLobby();
       }
+      schedulePersistBoardRooms();
     };
 
     switch (msg.type) {
@@ -442,7 +498,7 @@ async function startServer() {
       }
       case 'leave_room': {
         const prevCode = msg.roomCode || boardRooms.getPlayerRoomCode(token) || '';
-        const res = boardRooms.leaveRoom(token, prevCode);
+        const res = boardRooms.leaveRoom(token, prevCode, { keepSeat: Boolean(msg.keepSeat) });
         handleRoomResult(res, {
           notifyLeftToken: { token, roomCode: res.ok ? res.roomCode : prevCode },
         });
@@ -496,11 +552,14 @@ async function startServer() {
     const gameType: OnlineBoardGameType | undefined =
       rawGame === 'chess' || rawGame === 'xiangqi' ? rawGame : undefined;
 
-    const reconnected = boardRooms.markConnected(token, true);
-    if (reconnected) {
-      boardRooms.updatePlayerName(token, playerName);
+    const isSuspended = boardRooms.isPlayerSuspended(token);
+    if (!isSuspended) {
+      const reconnected = boardRooms.markConnected(token, true);
+      if (reconnected) {
+        boardRooms.updatePlayerName(token, playerName);
+      }
     }
-    const activeRoomCode = boardRooms.getPlayerRoomCode(token);
+    const activeRoomCode = isSuspended ? null : boardRooms.getPlayerRoomCode(token);
     const snapshot = activeRoomCode ? boardRooms.getSnapshotForToken(activeRoomCode, token) : null;
 
     res.json({
@@ -533,13 +592,16 @@ async function startServer() {
     }
     set.add(client);
 
-    const reconnected = boardRooms.markConnected(token, true);
-    if (reconnected) {
-      boardRooms.updatePlayerName(token, playerName);
-      broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+    const isSuspended = boardRooms.isPlayerSuspended(token);
+    if (!isSuspended) {
+      const reconnected = boardRooms.markConnected(token, true);
+      if (reconnected) {
+        boardRooms.updatePlayerName(token, playerName);
+        broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+      }
     }
 
-    const activeRoomCode = boardRooms.getPlayerRoomCode(token);
+    const activeRoomCode = isSuspended ? null : boardRooms.getPlayerRoomCode(token);
     sendSse(res, {
       type: 'welcome',
       playerToken: token,
@@ -604,12 +666,15 @@ async function startServer() {
     if (msg.type === 'ping') {
       directMessages.push({ type: 'pong', serverNow: Date.now() });
     } else if (msg.type === 'hello') {
-      const reconnected = boardRooms.markConnected(token, true);
-      if (reconnected) {
-        boardRooms.updatePlayerName(token, msg.playerName);
-        broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+      const isSuspended = boardRooms.isPlayerSuspended(token);
+      if (!isSuspended) {
+        const reconnected = boardRooms.markConnected(token, true);
+        if (reconnected) {
+          boardRooms.updatePlayerName(token, msg.playerName);
+          broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+        }
       }
-      const activeRoomCode = boardRooms.getPlayerRoomCode(token);
+      const activeRoomCode = isSuspended ? null : boardRooms.getPlayerRoomCode(token);
       directMessages.push({
         type: 'welcome',
         playerToken: token,
@@ -639,7 +704,9 @@ async function startServer() {
       });
     }
 
-    const activeRoomCode = boardRooms.getPlayerRoomCode(token);
+    const activeRoomCode = boardRooms.isPlayerSuspended(token)
+      ? null
+      : boardRooms.getPlayerRoomCode(token);
     const snapshot = activeRoomCode ? boardRooms.getSnapshotForToken(activeRoomCode, token) : null;
     if (
       snapshot &&
@@ -1005,12 +1072,15 @@ self.addEventListener('activate', (event) => {
       if (msg.type === 'hello') {
         const resolvedToken = sanitizeClientToken(msg.playerToken);
         bindTokenToSocket(ws, meta, resolvedToken);
-        const reconnected = boardRooms.markConnected(resolvedToken, true);
-        if (reconnected) {
-          boardRooms.updatePlayerName(resolvedToken, msg.playerName);
-          broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+        const isSuspended = boardRooms.isPlayerSuspended(resolvedToken);
+        if (!isSuspended) {
+          const reconnected = boardRooms.markConnected(resolvedToken, true);
+          if (reconnected) {
+            boardRooms.updatePlayerName(resolvedToken, msg.playerName);
+            broadcastRoom(reconnected.roomCode, reconnected.affectedTokens);
+          }
         }
-        const activeRoomCode = boardRooms.getPlayerRoomCode(resolvedToken);
+        const activeRoomCode = isSuspended ? null : boardRooms.getPlayerRoomCode(resolvedToken);
         sendWs(ws, {
           type: 'welcome',
           playerToken: resolvedToken,
@@ -1084,6 +1154,7 @@ self.addEventListener('activate', (event) => {
         broadcastRoom(item.roomCode, item.affectedTokens);
       }
       broadcastLobby();
+      schedulePersistBoardRooms();
     }
   }, 1_000);
   clockTimer.unref();
@@ -1091,9 +1162,19 @@ self.addEventListener('activate', (event) => {
   const cleanupTimer = setInterval(() => {
     if (boardRooms.pruneExpiredRooms()) {
       broadcastLobby();
+      schedulePersistBoardRooms();
     }
   }, 60_000);
   cleanupTimer.unref();
+
+  process.once('SIGINT', () => {
+    flushPersistBoardRoomsSync();
+    process.exit(0);
+  });
+  process.once('SIGTERM', () => {
+    flushPersistBoardRoomsSync();
+    process.exit(0);
+  });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`[ChronosFlow] Server running on http://0.0.0.0:${PORT}`);

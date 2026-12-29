@@ -4,6 +4,7 @@ import type { BoardCoord as XiangqiBoardCoord } from '../utils/xiangqiEngine.ts'
 import { CloudBoardRelay } from '../utils/cloudBoardRelay.ts';
 import {
   BOARD_WS_PATH,
+  extractRoomCodeFromInput,
   normalizeRoomCode,
   OnlineBoardGameType,
   OnlineBoardSeat,
@@ -13,31 +14,174 @@ import {
   OnlineSeatPreference,
   OnlineServerMessage,
   OnlineTimeControlId,
+  type ResumableOnlineMatch,
   sanitizePlayerName,
 } from '../utils/onlineBoardProtocol.ts';
 
 const PLAYER_TOKEN_STORAGE_KEY = 'board-online-player-token';
+const PRIMARY_TOKEN_STORAGE_KEY = 'board-online-primary-token';
+const TOKEN_LOCK_PREFIX = 'board-online-token-lock-';
+const TOKEN_LOCK_TTL_MS = 6_500;
 const PLAYER_NAME_STORAGE_KEY = 'board-online-player-name';
+const RESUMABLE_KEY_PREFIX = 'board-online-resumable-';
+const RESUMABLE_TTL_MS = 24 * 60 * 60_000;
 const WS_HANDSHAKE_TIMEOUT_MS = 2200;
 const HTTP_POLL_INTERVAL_MS = 1600;
+
+let runtimeTabId: string | null = null;
+function getTabId(): string {
+  if (!runtimeTabId) {
+    runtimeTabId = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+  return runtimeTabId;
+}
+
+function generatePlayerToken(): string {
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return `pl-${randomPart}`;
+}
+
+function tryAcquirePrimaryLock(token: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const lockKey = `${TOKEN_LOCK_PREFIX}${token}`;
+    const raw = window.localStorage.getItem(lockKey);
+    const now = Date.now();
+    const selfTab = getTabId();
+    if (raw) {
+      const parsed = JSON.parse(raw) as { tabId?: string; updatedAt?: number };
+      if (
+        parsed.tabId &&
+        parsed.tabId !== selfTab &&
+        typeof parsed.updatedAt === 'number' &&
+        now - parsed.updatedAt < TOKEN_LOCK_TTL_MS
+      ) {
+        return false;
+      }
+    }
+    window.localStorage.setItem(lockKey, JSON.stringify({ tabId: selfTab, updatedAt: now }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function releasePrimaryLock(token: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const lockKey = `${TOKEN_LOCK_PREFIX}${token}`;
+    const raw = window.localStorage.getItem(lockKey);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { tabId?: string };
+    if (parsed.tabId === getTabId()) {
+      window.localStorage.removeItem(lockKey);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function getOrCreateSessionPlayerToken(): string {
   if (typeof window === 'undefined') return 'pl-ssr-default';
   try {
-    const existing = window.sessionStorage.getItem(PLAYER_TOKEN_STORAGE_KEY);
-    if (existing && existing.length >= 8) {
-      return existing;
+    const tabToken = window.sessionStorage.getItem(PLAYER_TOKEN_STORAGE_KEY);
+    if (tabToken && tabToken.length >= 8) {
+      const primaryToken = window.localStorage.getItem(PRIMARY_TOKEN_STORAGE_KEY);
+      if (primaryToken === tabToken) {
+        tryAcquirePrimaryLock(tabToken);
+      }
+      return tabToken;
     }
-    const randomPart =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    const next = `pl-${randomPart}`;
-    window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, next);
-    return next;
+
+    const primaryToken = window.localStorage.getItem(PRIMARY_TOKEN_STORAGE_KEY);
+    if (primaryToken && primaryToken.length >= 8 && tryAcquirePrimaryLock(primaryToken)) {
+      window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, primaryToken);
+      return primaryToken;
+    }
+
+    const fresh = generatePlayerToken();
+    if (!primaryToken) {
+      window.localStorage.setItem(PRIMARY_TOKEN_STORAGE_KEY, fresh);
+      tryAcquirePrimaryLock(fresh);
+    }
+    window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, fresh);
+    return fresh;
   } catch {
     return `pl-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   }
+}
+
+function resumableKey(gameType: OnlineBoardGameType): string {
+  return `${RESUMABLE_KEY_PREFIX}${gameType}`;
+}
+
+export function readResumableOnlineMatch(gameType: OnlineBoardGameType): ResumableOnlineMatch | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(resumableKey(gameType));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ResumableOnlineMatch;
+    if (
+      !parsed ||
+      parsed.gameType !== gameType ||
+      !parsed.roomCode ||
+      typeof parsed.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > RESUMABLE_TTL_MS
+    ) {
+      window.localStorage.removeItem(resumableKey(gameType));
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function readLatestResumableOnlineMatch(): ResumableOnlineMatch | null {
+  const chess = readResumableOnlineMatch('chess');
+  const xiangqi = readResumableOnlineMatch('xiangqi');
+  if (chess && xiangqi) {
+    return chess.savedAt >= xiangqi.savedAt ? chess : xiangqi;
+  }
+  return chess ?? xiangqi ?? null;
+}
+
+export function saveResumableOnlineMatch(match: ResumableOnlineMatch): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(resumableKey(match.gameType), JSON.stringify(match));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearResumableOnlineMatch(gameType: OnlineBoardGameType, roomCode?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (roomCode) {
+      const existing = readResumableOnlineMatch(gameType);
+      if (existing && existing.roomCode !== normalizeRoomCode(roomCode)) {
+        return;
+      }
+    }
+    window.localStorage.removeItem(resumableKey(gameType));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function markResumableAutoResume(
+  gameType: OnlineBoardGameType,
+  autoResumeOnReopen: boolean
+): ResumableOnlineMatch | null {
+  const existing = readResumableOnlineMatch(gameType);
+  if (!existing) return null;
+  const next: ResumableOnlineMatch = { ...existing, autoResumeOnReopen };
+  saveResumableOnlineMatch(next);
+  return next;
 }
 
 function readStoredPlayerName(): string {
@@ -53,6 +197,13 @@ function readStoredPlayerName(): string {
 
 export type OnlineConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 export type OnlineTransportKind = 'ws' | 'http' | 'relay' | null;
+
+export interface OnlineErrorMeta {
+  code: string;
+  message: string;
+  targetGameType?: OnlineBoardGameType;
+  attemptedRoomCode?: string;
+}
 
 export interface UseOnlineBoardMatchOptions {
   gameType: OnlineBoardGameType;
@@ -78,6 +229,39 @@ interface HttpRpcResponse {
   error?: string;
 }
 
+function buildResumableFromSnapshot(
+  snap: OnlineRoomSnapshot,
+  playerToken: string,
+  autoResumeOnReopen: boolean
+): ResumableOnlineMatch | null {
+  if (snap.status !== 'playing' || !snap.yourSeat || snap.yourSeat === 'spectator') {
+    return null;
+  }
+  const otherSeat =
+    snap.gameType === 'chess'
+      ? snap.yourSeat === 'white'
+        ? 'black'
+        : 'white'
+      : snap.yourSeat === 'red'
+      ? 'black'
+      : 'red';
+  const opponentName = snap.players[otherSeat]?.name ?? null;
+  const moveCount =
+    snap.chess?.moveHistory.length ?? snap.xiangqi?.moveHistory.length ?? 0;
+
+  return {
+    roomCode: snap.roomCode,
+    gameType: snap.gameType,
+    playerToken,
+    seat: snap.yourSeat,
+    moveCount,
+    timeControl: snap.timeControl,
+    opponentName,
+    savedAt: Date.now(),
+    autoResumeOnReopen,
+  };
+}
+
 export function useOnlineBoardMatch({
   gameType,
   enabled,
@@ -89,7 +273,11 @@ export function useOnlineBoardMatch({
   const [transportKind, setTransportKind] = useState<OnlineTransportKind>(null);
   const [lobbyRooms, setLobbyRooms] = useState<OnlineRoomSummary[]>([]);
   const [roomSnapshot, setRoomSnapshot] = useState<OnlineRoomSnapshot | null>(null);
+  const [resumableMatch, setResumableMatch] = useState<ResumableOnlineMatch | null>(() =>
+    readResumableOnlineMatch(gameType)
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMeta, setErrorMeta] = useState<OnlineErrorMeta | null>(null);
   const [clockTickNow, setClockTickNow] = useState<number>(() => Date.now());
   const [connectEpoch, setConnectEpoch] = useState<number>(0);
 
@@ -104,6 +292,8 @@ export function useOnlineBoardMatch({
   const reconnectAttemptRef = useRef<number>(0);
   const pendingMessagesRef = useRef<OnlineClientMessage[]>([]);
   const autoJoinedCodeRef = useRef<string | null>(null);
+  const lastAttemptedRoomRef = useRef<string | null>(null);
+  const userSuspendedRef = useRef<boolean>(false);
   const playerTokenRef = useRef(playerToken);
   playerTokenRef.current = playerToken;
   const playerNameRef = useRef(playerName);
@@ -111,6 +301,58 @@ export function useOnlineBoardMatch({
   const serverOffsetMsRef = useRef<number>(0);
   const roomSnapshotRef = useRef<OnlineRoomSnapshot | null>(null);
   roomSnapshotRef.current = roomSnapshot;
+
+  // Keep primary token lock alive while tab is open
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const heartbeatLock = () => {
+      try {
+        const primary = window.localStorage.getItem(PRIMARY_TOKEN_STORAGE_KEY);
+        if (primary === playerTokenRef.current) {
+          tryAcquirePrimaryLock(primary);
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    heartbeatLock();
+    const timer = window.setInterval(heartbeatLock, 2000);
+    const onPageHide = () => {
+      releasePrimaryLock(playerTokenRef.current);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', onPageHide);
+      releasePrimaryLock(playerTokenRef.current);
+    };
+  }, []);
+
+  // Sync resumableMatch state whenever roomSnapshot changes
+  useEffect(() => {
+    if (!roomSnapshot || roomSnapshot.gameType !== gameType) return;
+    if (roomSnapshot.status === 'playing') {
+      const record = buildResumableFromSnapshot(
+        roomSnapshot,
+        playerTokenRef.current,
+        !userSuspendedRef.current
+      );
+      if (record) {
+        saveResumableOnlineMatch(record);
+        setResumableMatch(record);
+      }
+    } else if (roomSnapshot.status === 'finished') {
+      clearResumableOnlineMatch(gameType, roomSnapshot.roomCode);
+      setResumableMatch((prev) =>
+        prev && prev.roomCode === roomSnapshot.roomCode ? null : prev
+      );
+    }
+  }, [gameType, roomSnapshot]);
+
+  // Refresh resumableMatch when switching gameType
+  useEffect(() => {
+    setResumableMatch(readResumableOnlineMatch(gameType));
+  }, [gameType]);
 
   const setPlayerName = useCallback((nextRaw: string) => {
     setPlayerNameState(nextRaw);
@@ -140,10 +382,16 @@ export function useOnlineBoardMatch({
 
   const persistToken = useCallback((nextToken: string | undefined) => {
     if (nextToken && nextToken !== playerTokenRef.current) {
+      const prev = playerTokenRef.current;
       playerTokenRef.current = nextToken;
       setPlayerToken(nextToken);
       try {
         window.sessionStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, nextToken);
+        const primary = window.localStorage.getItem(PRIMARY_TOKEN_STORAGE_KEY);
+        if (!primary || primary === prev) {
+          window.localStorage.setItem(PRIMARY_TOKEN_STORAGE_KEY, nextToken);
+          tryAcquirePrimaryLock(nextToken);
+        }
       } catch {
         // Ignore
       }
@@ -188,9 +436,10 @@ export function useOnlineBoardMatch({
             if (item.type === 'lobby_rooms') {
               setLobbyRooms(item.rooms.filter((r) => r.gameType === gameType));
             } else if (item.type === 'room_state') {
-              if (item.snapshot.gameType === gameType) {
+              if (!userSuspendedRef.current && item.snapshot.gameType === gameType) {
                 setRoomSnapshot(item.snapshot);
                 setErrorMessage(null);
+                setErrorMeta(null);
               }
             } else if (item.type === 'room_left') {
               setRoomSnapshot((prev) =>
@@ -198,11 +447,18 @@ export function useOnlineBoardMatch({
               );
             } else if (item.type === 'error') {
               setErrorMessage(item.message);
+              setErrorMeta({
+                code: item.code,
+                message: item.message,
+                targetGameType: item.targetGameType,
+                attemptedRoomCode: lastAttemptedRoomRef.current ?? undefined,
+              });
             }
           }
-        } else if (data.snapshot && data.snapshot.gameType === gameType) {
+        } else if (!userSuspendedRef.current && data.snapshot && data.snapshot.gameType === gameType) {
           setRoomSnapshot(data.snapshot);
           setErrorMessage(null);
+          setErrorMeta(null);
         }
         return true;
       } catch {
@@ -235,11 +491,14 @@ export function useOnlineBoardMatch({
   const retryConnect = useCallback(() => {
     reconnectAttemptRef.current = 0;
     setErrorMessage(null);
+    setErrorMeta(null);
     setConnectEpoch((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
     if (!enabled) {
+      userSuspendedRef.current = false;
+      autoJoinedCodeRef.current = null;
       clearTimers();
       if (wsRef.current) {
         wsRef.current.close();
@@ -276,16 +535,27 @@ export function useOnlineBoardMatch({
             prev && prev.includes('máy chủ') ? null : prev
           );
 
-          const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
+          const cleanInviteCode = extractRoomCodeFromInput(initialRoomCode ?? '');
+          const storedResumable = readResumableOnlineMatch(gameType);
+          const resumeCode =
+            !cleanInviteCode &&
+            !userSuspendedRef.current &&
+            storedResumable?.autoResumeOnReopen &&
+            storedResumable.playerToken === parsed.playerToken
+              ? storedResumable.roomCode
+              : '';
+
+          const targetAutoCode = cleanInviteCode || resumeCode;
           if (
-            cleanInviteCode &&
-            autoJoinedCodeRef.current !== cleanInviteCode &&
-            parsed.activeRoomCode !== cleanInviteCode
+            targetAutoCode &&
+            autoJoinedCodeRef.current !== targetAutoCode &&
+            parsed.activeRoomCode !== targetAutoCode
           ) {
-            autoJoinedCodeRef.current = cleanInviteCode;
+            autoJoinedCodeRef.current = targetAutoCode;
+            lastAttemptedRoomRef.current = targetAutoCode;
             dispatchReply({
               type: 'join_room',
-              roomCode: cleanInviteCode,
+              roomCode: targetAutoCode,
               playerName: sanitizePlayerName(playerNameRef.current),
               expectedGameType: gameType,
             });
@@ -305,9 +575,10 @@ export function useOnlineBoardMatch({
         }
         case 'room_state': {
           serverOffsetMsRef.current = parsed.snapshot.serverNow - Date.now();
-          if (parsed.snapshot.gameType === gameType) {
+          if (!userSuspendedRef.current && parsed.snapshot.gameType === gameType) {
             setRoomSnapshot(parsed.snapshot);
             setErrorMessage(null);
+            setErrorMeta(null);
           }
           break;
         }
@@ -319,6 +590,23 @@ export function useOnlineBoardMatch({
         }
         case 'error': {
           setErrorMessage(parsed.message);
+          setErrorMeta({
+            code: parsed.code,
+            message: parsed.message,
+            targetGameType: parsed.targetGameType,
+            attemptedRoomCode: lastAttemptedRoomRef.current ?? undefined,
+          });
+          if (
+            parsed.code === 'ROOM_NOT_FOUND' ||
+            parsed.code === 'MATCH_FINISHED'
+          ) {
+            const attempted = lastAttemptedRoomRef.current;
+            const currentResumable = readResumableOnlineMatch(gameType);
+            if (currentResumable && (!attempted || currentResumable.roomCode === attempted)) {
+              clearResumableOnlineMatch(gameType, currentResumable.roomCode);
+              setResumableMatch(null);
+            }
+          }
           break;
         }
         case 'pong': {
@@ -373,23 +661,33 @@ export function useOnlineBoardMatch({
           serverOffsetMsRef.current = data.serverNow - Date.now();
           persistToken(data.playerToken);
           setLobbyRooms((data.lobbyRooms ?? []).filter((r) => r.gameType === gameType));
-          if (data.snapshot && data.snapshot.gameType === gameType) {
+          if (!userSuspendedRef.current && data.snapshot && data.snapshot.gameType === gameType) {
             setRoomSnapshot(data.snapshot);
           }
           setConnectionStatus('connected');
           setErrorMessage((prev) => (prev && prev.includes('máy chủ') ? null : prev));
 
           if (isInitial) {
-            const cleanInviteCode = normalizeRoomCode(initialRoomCode ?? '');
+            const cleanInviteCode = extractRoomCodeFromInput(initialRoomCode ?? '');
+            const storedResumable = readResumableOnlineMatch(gameType);
+            const resumeCode =
+              !cleanInviteCode &&
+              !userSuspendedRef.current &&
+              storedResumable?.autoResumeOnReopen &&
+              storedResumable.playerToken === data.playerToken
+                ? storedResumable.roomCode
+                : '';
+            const targetAutoCode = cleanInviteCode || resumeCode;
             if (
-              cleanInviteCode &&
-              autoJoinedCodeRef.current !== cleanInviteCode &&
-              data.activeRoomCode !== cleanInviteCode
+              targetAutoCode &&
+              autoJoinedCodeRef.current !== targetAutoCode &&
+              data.activeRoomCode !== targetAutoCode
             ) {
-              autoJoinedCodeRef.current = cleanInviteCode;
+              autoJoinedCodeRef.current = targetAutoCode;
+              lastAttemptedRoomRef.current = targetAutoCode;
               void postHttpRpc({
                 type: 'join_room',
-                roomCode: cleanInviteCode,
+                roomCode: targetAutoCode,
                 playerName: sanitizePlayerName(playerNameRef.current),
                 expectedGameType: gameType,
               });
@@ -660,7 +958,7 @@ export function useOnlineBoardMatch({
             serverOffsetMsRef.current = data.serverNow - Date.now();
             persistToken(data.playerToken);
             setLobbyRooms((data.lobbyRooms ?? []).filter((r) => r.gameType === gameType));
-            if (data.snapshot && data.snapshot.gameType === gameType) {
+            if (!userSuspendedRef.current && data.snapshot && data.snapshot.gameType === gameType) {
               setRoomSnapshot(data.snapshot);
             }
             connectWebSocket();
@@ -682,16 +980,10 @@ export function useOnlineBoardMatch({
       connectWebSocket();
     };
 
-    const handlePageUnload = () => {
-      relayRef.current?.destroy();
-    };
-    window.addEventListener('pagehide', handlePageUnload);
-
     void probeBackendAndConnect();
 
     return () => {
       disposed = true;
-      window.removeEventListener('pagehide', handlePageUnload);
       clearTimers();
       if (wsRef.current) {
         wsRef.current.close();
@@ -743,7 +1035,9 @@ export function useOnlineBoardMatch({
       isPublic?: boolean;
       timeControl?: OnlineTimeControlId;
     }) => {
+      userSuspendedRef.current = false;
       setErrorMessage(null);
+      setErrorMeta(null);
       sendMessage({
         type: 'create_room',
         gameType,
@@ -758,12 +1052,16 @@ export function useOnlineBoardMatch({
 
   const joinRoom = useCallback(
     (roomCode: string, options?: { asSpectator?: boolean }) => {
-      const clean = normalizeRoomCode(roomCode);
+      const clean = extractRoomCodeFromInput(roomCode);
       if (!clean) {
         setErrorMessage('Vui lòng nhập mã phòng hợp lệ.');
+        setErrorMeta({ code: 'INVALID_ROOM', message: 'Vui lòng nhập mã phòng hợp lệ.' });
         return;
       }
+      userSuspendedRef.current = false;
+      lastAttemptedRoomRef.current = clean;
       setErrorMessage(null);
+      setErrorMeta(null);
       sendMessage({
         type: 'join_room',
         roomCode: clean,
@@ -777,7 +1075,9 @@ export function useOnlineBoardMatch({
 
   const quickMatch = useCallback(
     (timeControl: OnlineTimeControlId = 'untimed') => {
+      userSuspendedRef.current = false;
       setErrorMessage(null);
+      setErrorMeta(null);
       sendMessage({
         type: 'quick_match',
         gameType,
@@ -788,15 +1088,116 @@ export function useOnlineBoardMatch({
     [gameType, sendMessage]
   );
 
-  const leaveRoom = useCallback(() => {
-    const code = roomSnapshot?.roomCode;
+  const suspendMatch = useCallback(() => {
+    const snap = roomSnapshotRef.current;
+    if (!snap) return;
+    if (snap.status === 'playing') {
+      userSuspendedRef.current = true;
+      const saved = buildResumableFromSnapshot(snap, playerTokenRef.current, false);
+      if (saved) {
+        saveResumableOnlineMatch(saved);
+        setResumableMatch(saved);
+      }
+      sendMessage({
+        type: 'leave_room',
+        roomCode: snap.roomCode,
+        keepSeat: true,
+      });
+      setRoomSnapshot(null);
+      setErrorMessage(null);
+      setErrorMeta(null);
+      return;
+    }
     sendMessage({
       type: 'leave_room',
-      roomCode: code,
+      roomCode: snap.roomCode,
+      keepSeat: false,
     });
     setRoomSnapshot(null);
     setErrorMessage(null);
-  }, [roomSnapshot?.roomCode, sendMessage]);
+    setErrorMeta(null);
+  }, [sendMessage]);
+
+  const leaveRoom = useCallback(() => {
+    const code = roomSnapshotRef.current?.roomCode;
+    userSuspendedRef.current = false;
+    clearResumableOnlineMatch(gameType, code);
+    setResumableMatch(null);
+    sendMessage({
+      type: 'leave_room',
+      roomCode: code,
+      keepSeat: false,
+    });
+    setRoomSnapshot(null);
+    setErrorMessage(null);
+    setErrorMeta(null);
+  }, [gameType, sendMessage]);
+
+  const resumeMatch = useCallback(
+    (targetRoomCode?: string) => {
+      const code = normalizeRoomCode(targetRoomCode ?? resumableMatch?.roomCode ?? '');
+      if (!code) return;
+      userSuspendedRef.current = false;
+      const updated = markResumableAutoResume(gameType, true);
+      if (updated) {
+        setResumableMatch(updated);
+      }
+      lastAttemptedRoomRef.current = code;
+      setErrorMessage(null);
+      setErrorMeta(null);
+      sendMessage({
+        type: 'join_room',
+        roomCode: code,
+        playerName: sanitizePlayerName(playerNameRef.current),
+        expectedGameType: gameType,
+      });
+    },
+    [gameType, resumableMatch?.roomCode, sendMessage]
+  );
+
+  const abandonResumableMatch = useCallback(
+    (targetRoomCode?: string) => {
+      const code = normalizeRoomCode(targetRoomCode ?? resumableMatch?.roomCode ?? '');
+      clearResumableOnlineMatch(gameType, code || undefined);
+      setResumableMatch(null);
+      if (code) {
+        sendMessage({
+          type: 'leave_room',
+          roomCode: code,
+          keepSeat: false,
+        });
+      }
+    },
+    [gameType, resumableMatch?.roomCode, sendMessage]
+  );
+
+  const refreshLobby = useCallback(() => {
+    if (transportKindRef.current === 'http') {
+      void fetch(`/api/board-online/rooms?gameType=${gameType}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { rooms?: OnlineRoomSummary[] } | null) => {
+          if (data && Array.isArray(data.rooms)) {
+            setLobbyRooms(data.rooms.filter((r) => r.gameType === gameType));
+          }
+        })
+        .catch(() => {
+          // Ignore transient fetch error
+        });
+      return;
+    }
+    if (
+      (transportKindRef.current === 'ws' && wsRef.current?.readyState === WebSocket.OPEN) ||
+      (transportKindRef.current === 'relay' && relayRef.current)
+    ) {
+      sendMessage({ type: 'subscribe_lobby', gameType });
+      return;
+    }
+    retryConnect();
+  }, [gameType, retryConnect, sendMessage]);
 
   const submitMove = useCallback(
     (
@@ -849,7 +1250,10 @@ export function useOnlineBoardMatch({
     [roomSnapshot, sendMessage]
   );
 
-  const clearError = useCallback(() => setErrorMessage(null), []);
+  const clearError = useCallback(() => {
+    setErrorMessage(null);
+    setErrorMeta(null);
+  }, []);
 
   return {
     playerToken,
@@ -859,14 +1263,20 @@ export function useOnlineBoardMatch({
     transportKind,
     lobbyRooms,
     roomSnapshot,
+    resumableMatch,
     displayClocksMs,
     errorMessage,
+    errorMeta,
     clearError,
     retryConnect,
+    refreshLobby,
     createRoom,
     joinRoom,
     quickMatch,
     leaveRoom,
+    suspendMatch,
+    resumeMatch,
+    abandonResumableMatch,
     submitMove,
     resign,
     offerDraw,

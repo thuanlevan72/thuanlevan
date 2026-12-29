@@ -96,7 +96,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
         {/* Brand */}
         <div className="flex items-center justify-between px-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] font-mono text-sm font-semibold shadow-[0_6px_14px_-6px_rgba(106,87,242,0.5)]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] font-mono text-sm font-semibold shadow-[0_6px_14px_-6px_rgba(22,156,104,0.48)]">
               CF
             </div>
             <div>

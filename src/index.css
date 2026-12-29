@@ -9,82 +9,82 @@
   --font-sans: "Plus Jakarta Sans", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Noto Sans", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-paper: #F4F2EE;
+  --color-paper: #F3F5EF;
   --color-paper-card: #FFFFFF;
-  --color-paper-muted: #F5F3EF;
-  --color-paper-border: #E5E1D9;
-  --color-ink: #16151B;
-  --color-ink-muted: #57535F;
+  --color-paper-muted: #ECF0E6;
+  --color-paper-border: #DCE2D5;
+  --color-ink: #121A15;
+  --color-ink-muted: #49574E;
 
-  --color-lacquer: #07080D;
-  --color-lacquer-card: #13141C;
-  --color-lacquer-border: #252632;
-  --color-ivory: #F4F0E8;
-  --color-ivory-muted: #B0AAB8;
+  --color-lacquer: #070C09;
+  --color-lacquer-card: #0F1713;
+  --color-lacquer-border: #1F2B24;
+  --color-ivory: #F2F5ED;
+  --color-ivory-muted: #A7B8AE;
 
-  --color-navy-deep: #16151B;
-  --color-cobalt: #6A57F2;
-  --color-ocean: #2F8FE0;
-  --color-ocean-bright: #7DB4FF;
+  --color-navy-deep: #121A15;
+  --color-cobalt: #169C68;
+  --color-ocean: #0EA5A4;
+  --color-ocean-bright: #5CD1C5;
 }
 
-/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+/* Lucian UX/UI Prompt theme tokens · Mộc Liễu / Dương Mộc Palette */
 :root {
   color-scheme: light;
-  --ux-page: #F4F2EE;
+  --ux-page: #F3F5EF;
   --ux-surface: #FFFFFF;
-  --ux-surface-2: #F5F3EF;
-  --ux-surface-3: #EAE7E1;
-  --ux-ink: #16151B;
-  --ux-ink-2: #57535F;
-  --ux-ink-3: #8E8A97;
-  --ux-ink-muted: #57535F;
-  --ux-line: rgba(22, 21, 27, 0.09);
-  --ux-line-2: rgba(22, 21, 27, 0.17);
-  --ux-line-strong: rgba(22, 21, 27, 0.17);
-  --ux-accent: #6A57F2;
-  --ux-accent-hover: #5846DE;
-  --ux-accent-2: #2F8FE0;
-  --ux-accent-soft: rgba(106, 87, 242, 0.11);
+  --ux-surface-2: #ECF0E6;
+  --ux-surface-3: #E0E6D8;
+  --ux-ink: #121A15;
+  --ux-ink-2: #49574E;
+  --ux-ink-3: #7A8A80;
+  --ux-ink-muted: #49574E;
+  --ux-line: rgba(18, 26, 21, 0.09);
+  --ux-line-2: rgba(18, 26, 21, 0.17);
+  --ux-line-strong: rgba(18, 26, 21, 0.17);
+  --ux-accent: #169C68;
+  --ux-accent-hover: #117E53;
+  --ux-accent-2: #0D9488;
+  --ux-accent-soft: rgba(22, 156, 104, 0.12);
   --ux-accent-ink: #FFFFFF;
-  --ux-mint: #119C72;
-  --ux-warn: #D6731E;
+  --ux-mint: #10B981;
+  --ux-warn: #C97A2B;
   --ux-danger: #D93A55;
-  --ux-glass: rgba(255, 255, 255, 0.68);
-  --ux-glass-line: rgba(255, 255, 255, 0.88);
-  --ux-shadow: rgba(40, 30, 80, 0.08);
-  --ux-shadow-strong: rgba(40, 30, 80, 0.22);
-  --ux-grad: linear-gradient(120deg, #7B61FF, #3D8BFF 55%, #1FB89A);
+  --ux-glass: rgba(255, 255, 255, 0.72);
+  --ux-glass-line: rgba(255, 255, 255, 0.9);
+  --ux-shadow: rgba(18, 44, 30, 0.08);
+  --ux-shadow-strong: rgba(16, 42, 28, 0.22);
+  --ux-grad: linear-gradient(120deg, #169C68, #0EA5A4 55%, #65A30D);
   --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
 .dark {
   color-scheme: dark;
-  --ux-page: #07080D;
-  --ux-surface: #13141C;
-  --ux-surface-2: #1A1B25;
-  --ux-surface-3: #252632;
-  --ux-ink: #F4F0E8;
-  --ux-ink-2: rgba(244, 240, 232, 0.72);
-  --ux-ink-3: rgba(244, 240, 232, 0.45);
-  --ux-ink-muted: rgba(244, 240, 232, 0.65);
-  --ux-line: rgba(255, 255, 255, 0.09);
-  --ux-line-2: rgba(255, 255, 255, 0.17);
-  --ux-line-strong: rgba(255, 255, 255, 0.17);
-  --ux-accent: #B7A4FF;
-  --ux-accent-hover: #C8B9FF;
-  --ux-accent-2: #7DB4FF;
-  --ux-accent-soft: rgba(183, 164, 255, 0.16);
-  --ux-accent-ink: #0B0C12;
-  --ux-mint: #7EE8C0;
+  --ux-page: #070C09;
+  --ux-surface: #0F1713;
+  --ux-surface-2: #16201B;
+  --ux-surface-3: #202D26;
+  --ux-ink: #F2F5ED;
+  --ux-ink-2: rgba(242, 245, 237, 0.76);
+  --ux-ink-3: rgba(242, 245, 237, 0.48);
+  --ux-ink-muted: rgba(242, 245, 237, 0.68);
+  --ux-line: rgba(242, 245, 237, 0.09);
+  --ux-line-2: rgba(242, 245, 237, 0.17);
+  --ux-line-strong: rgba(242, 245, 237, 0.17);
+  --ux-accent: #5CE2AE;
+  --ux-accent-hover: #7EECC0;
+  --ux-accent-2: #5CD1C5;
+  --ux-accent-soft: rgba(92, 226, 174, 0.16);
+  --ux-accent-ink: #07140E;
+  --ux-mint: #86EFAC;
   --ux-warn: #FFB26B;
   --ux-danger: #FF7D8C;
-  --ux-glass: rgba(19, 20, 28, 0.68);
-  --ux-glass-line: rgba(255, 255, 255, 0.16);
-  --ux-shadow: rgba(0, 0, 0, 0.42);
-  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
-  --ux-grad: linear-gradient(120deg, #B7A4FF, #7DB4FF 55%, #A5F2D3);
+  --ux-glass: rgba(15, 23, 19, 0.72);
+  --ux-glass-line: rgba(242, 245, 237, 0.16);
+  --ux-shadow: rgba(0, 0, 0, 0.44);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.74);
+  --ux-grad: linear-gradient(120deg, #5CE2AE, #5CD1C5 55%, #BEF264);
 }
 
 @layer base {
@@ -112,20 +112,20 @@
   }
 }
 
-/* Warm gallery-paper / deep-lacquer canvas inspired by Lucian UX/UI Prompt */
+/* Mộc Liễu spring mist / deep pine lacquer canvas inspired by Lucian UX/UI Prompt */
 .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 72% 44% at 14% -6%, rgba(106, 87, 242, 0.065), transparent 62%),
-    radial-gradient(ellipse 62% 38% at 86% 4%, rgba(47, 143, 224, 0.055), transparent 58%);
+    radial-gradient(ellipse 72% 44% at 14% -6%, rgba(22, 156, 104, 0.075), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 86% 4%, rgba(14, 165, 164, 0.055), transparent 58%);
   background-attachment: scroll;
 }
 
 .dark .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 72% 44% at 16% -6%, rgba(183, 164, 255, 0.09), transparent 62%),
-    radial-gradient(ellipse 62% 38% at 84% 4%, rgba(125, 180, 255, 0.07), transparent 58%);
+    radial-gradient(ellipse 72% 44% at 16% -6%, rgba(92, 226, 174, 0.095), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 84% 4%, rgba(134, 239, 172, 0.065), transparent 58%);
 }
 
 /* Lucian single-elevation layered shadow + 1px hairline ring */

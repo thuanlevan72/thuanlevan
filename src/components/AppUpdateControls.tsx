@@ -135,7 +135,7 @@ export function AppUpdateModal({
       aria-modal="true"
       aria-label="Kiểm tra và cập nhật phiên bản web"
       data-testid="web-update-modal"
-      className="fixed inset-0 z-[80] bg-[#07080D]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div

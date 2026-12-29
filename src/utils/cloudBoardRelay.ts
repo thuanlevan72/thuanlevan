@@ -1,5 +1,6 @@
 import { MqttBrowserClient, type MqttIncomingPublish } from './mqttBrowserClient.ts';
 import {
+  extractRoomCodeFromInput,
   normalizeRoomCode,
   type OnlineBoardGameType,
   type OnlineBoardSeat,
@@ -10,7 +11,11 @@ import {
   type OnlineTimeControlId,
   sanitizePlayerName,
 } from './onlineBoardProtocol.ts';
-import { OnlineBoardRoomManager, type RoomActionResult } from './onlineBoardRoomManager.ts';
+import {
+  OnlineBoardRoomManager,
+  type PersistedOnlineRoom,
+  type RoomActionResult,
+} from './onlineBoardRoomManager.ts';
 
 export const RELAY_BROKER_URLS = [
   'wss://broker.emqx.io:8084/mqtt',
@@ -18,8 +23,11 @@ export const RELAY_BROKER_URLS = [
 ] as const;
 
 const RELAY_PREFIX = 'lumina-board/v1';
-const ROOM_HEARTBEAT_TTL_MS = 95_000;
+const ROOM_HEARTBEAT_TTL_MS = 120_000;
 const HOST_HEARTBEAT_INTERVAL_MS = 12_000;
+const QUICK_MATCH_WARMUP_MS = 750;
+const JOIN_ROOM_TIMEOUT_MS = 7_500;
+const CLOCK_SKEW_HARD_MAX_MS = 12 * 60 * 60_000;
 
 export interface RelayLobbyRecord extends OnlineRoomSummary {
   hostToken: string;
@@ -90,12 +98,19 @@ export function pickQuickMatchRelayRoom(
   return exactTc ?? fresh[0] ?? null;
 }
 
+export interface RelayStorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+}
+
 export interface CloudBoardRelayOptions {
   playerToken: string;
   playerName: string;
   gameType: OnlineBoardGameType;
   onStatusChange: (status: 'connecting' | 'connected' | 'reconnecting' | 'error') => void;
   onServerMessage: (msg: OnlineServerMessage) => void;
+  storage?: RelayStorageLike | null;
 }
 
 export class CloudBoardRelay {
@@ -107,16 +122,21 @@ export class CloudBoardRelay {
   private gameType: OnlineBoardGameType;
 
   private lobbyMap = new Map<string, RelayLobbyRecord>();
+  private lobbyReceivedAt = new Map<string, number>();
   private hostManager = new OnlineBoardRoomManager();
   private hostedRoomCode: string | null = null;
   private activeRoomCode: string | null = null;
+  private suspendedRoomCode: string | null = null;
   private subscribedRoomTopics = new Set<string>();
+  private connectedAtMs = 0;
 
   private pendingJoinCode: string | null = null;
   private pendingJoinSentForCode: string | null = null;
   private pendingJoinAsSpectator = false;
   private pendingJoinTimer: number | null = null;
   private pendingQuickMatchTc: OnlineTimeControlId | null = null;
+  private pendingQuickMatchWarmupTc: OnlineTimeControlId | null = null;
+  private quickMatchWarmupTimer: number | null = null;
 
   private heartbeatTimer: number | null = null;
   private clockTimeoutTimer: number | null = null;
@@ -124,12 +144,75 @@ export class CloudBoardRelay {
   private options: CloudBoardRelayOptions;
   private reconnectTimer: number | null = null;
   private retryTimer: number | null = null;
+  private secondRetryTimer: number | null = null;
+  private storage: RelayStorageLike | null;
 
   constructor(options: CloudBoardRelayOptions) {
     this.options = options;
     this.playerToken = options.playerToken;
     this.playerName = sanitizePlayerName(options.playerName);
     this.gameType = options.gameType;
+    this.storage =
+      options.storage !== undefined
+        ? options.storage
+        : typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage
+        : null;
+  }
+
+  private hostStorageKey(): string {
+    return `lumina-board-host-v1-${this.gameType}-${this.playerToken}`;
+  }
+
+  private persistHostedRoom(roomCode: string): void {
+    if (!this.storage) return;
+    try {
+      const state = this.hostManager.exportSingleRoomState(roomCode);
+      if (!state || state.status !== 'playing') {
+        this.storage.removeItem(this.hostStorageKey());
+        return;
+      }
+      this.storage.setItem(this.hostStorageKey(), JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private clearPersistedHostedRoom(): void {
+    if (!this.storage) return;
+    try {
+      this.storage.removeItem(this.hostStorageKey());
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  private restoreHostedRoomIfAny(): void {
+    if (!this.storage) return;
+    try {
+      const raw = this.storage.getItem(this.hostStorageKey());
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as PersistedOnlineRoom;
+      if (!parsed || parsed.gameType !== this.gameType || parsed.status !== 'playing') {
+        this.storage.removeItem(this.hostStorageKey());
+        return;
+      }
+      const imported = this.hostManager.importPersistedState([parsed], {
+        markDisconnectedOnBoot: false,
+      });
+      if (imported > 0 && this.hostManager.getPlayerRoomCode(this.playerToken) === parsed.roomCode) {
+        this.hostedRoomCode = parsed.roomCode;
+        this.activeRoomCode = parsed.roomCode;
+        this.hostManager.markConnected(this.playerToken, true);
+        this.startHostLoops(parsed.roomCode);
+        const snap = this.hostManager.getSnapshotForToken(parsed.roomCode, this.playerToken);
+        if (snap) {
+          this.options.onServerMessage({ type: 'room_state', snapshot: snap });
+        }
+      }
+    } catch {
+      this.clearPersistedHostedRoom();
+    }
   }
 
   updatePlayerName(name: string): void {
@@ -138,6 +221,7 @@ export class CloudBoardRelay {
 
   start(): void {
     if (this.disposed) return;
+    this.restoreHostedRoomIfAny();
     this.options.onStatusChange('connecting');
     this.connectNextBroker();
 
@@ -189,6 +273,7 @@ export class CloudBoardRelay {
             client.close();
             return;
           }
+          this.connectedAtMs = Date.now();
           this.subscribedRoomTopics.clear();
           const baseTopics = [`${RELAY_PREFIX}/lobby/${this.gameType}/+`];
           if (this.hostedRoomCode) {
@@ -205,6 +290,32 @@ export class CloudBoardRelay {
 
           if (this.hostedRoomCode) {
             this.publishHostedRoomState(this.hostedRoomCode);
+          }
+
+          if (
+            this.pendingJoinCode &&
+            this.pendingJoinCode !== this.hostedRoomCode &&
+            this.pendingJoinSentForCode !== this.pendingJoinCode
+          ) {
+            const joinCode = this.pendingJoinCode;
+            this.pendingJoinSentForCode = joinCode;
+            this.publishRoomRequest(joinCode, {
+              type: 'join_room',
+              roomCode: joinCode,
+              playerName: this.playerName,
+              asSpectator: this.pendingJoinAsSpectator,
+              expectedGameType: this.gameType,
+            });
+          }
+
+          if (this.pendingQuickMatchWarmupTc !== null && this.quickMatchWarmupTimer === null) {
+            const tc = this.pendingQuickMatchWarmupTc;
+            this.quickMatchWarmupTimer = window.setTimeout(() => {
+              this.quickMatchWarmupTimer = null;
+              if (this.disposed || this.pendingQuickMatchWarmupTc !== tc) return;
+              this.pendingQuickMatchWarmupTc = null;
+              this.completeQuickMatchAfterWarmup(tc);
+            }, QUICK_MATCH_WARMUP_MS);
           }
 
           this.options.onStatusChange('connected');
@@ -249,12 +360,23 @@ export class CloudBoardRelay {
     this.client.subscribe(fresh);
   }
 
+  private isLobbyEntryFresh(entry: RelayLobbyRecord, now: number): boolean {
+    if (Math.abs(now - entry.heartbeatAt) > CLOCK_SKEW_HARD_MAX_MS) {
+      return false;
+    }
+    const receivedAt = this.lobbyReceivedAt.get(entry.roomCode);
+    if (receivedAt !== undefined && now - receivedAt <= ROOM_HEARTBEAT_TTL_MS) {
+      return true;
+    }
+    return now - entry.heartbeatAt <= ROOM_HEARTBEAT_TTL_MS && entry.heartbeatAt - now <= 120_000;
+  }
+
   private emitLobbyRooms(): void {
     const now = Date.now();
     const list: OnlineRoomSummary[] = [];
     for (const entry of this.lobbyMap.values()) {
       if (entry.gameType !== this.gameType) continue;
-      if (now - entry.heartbeatAt > ROOM_HEARTBEAT_TTL_MS) continue;
+      if (!this.isLobbyEntryFresh(entry, now)) continue;
       list.push({
         roomCode: entry.roomCode,
         gameType: entry.gameType,
@@ -276,13 +398,22 @@ export class CloudBoardRelay {
     const now = Date.now();
     let changed = false;
     for (const [code, entry] of this.lobbyMap.entries()) {
-      if (now - entry.heartbeatAt > ROOM_HEARTBEAT_TTL_MS) {
+      if (!this.isLobbyEntryFresh(entry, now)) {
         this.lobbyMap.delete(code);
+        this.lobbyReceivedAt.delete(code);
         changed = true;
       }
     }
     if (changed) {
       this.emitLobbyRooms();
+    }
+  }
+
+  private clearQuickMatchWarmup(): void {
+    this.pendingQuickMatchWarmupTc = null;
+    if (this.quickMatchWarmupTimer !== null) {
+      window.clearTimeout(this.quickMatchWarmupTimer);
+      this.quickMatchWarmupTimer = null;
     }
   }
 
@@ -294,6 +425,10 @@ export class CloudBoardRelay {
     if (this.retryTimer !== null) {
       window.clearTimeout(this.retryTimer);
       this.retryTimer = null;
+    }
+    if (this.secondRetryTimer !== null) {
+      window.clearTimeout(this.secondRetryTimer);
+      this.secondRetryTimer = null;
     }
   }
 
@@ -380,7 +515,9 @@ export class CloudBoardRelay {
         });
         break;
       case 'leave_room':
-        result = this.hostManager.leaveRoom(senderToken, roomCode);
+        result = this.hostManager.leaveRoom(senderToken, roomCode, {
+          keepSeat: Boolean(msg.keepSeat),
+        });
         break;
       case 'make_move':
         result = this.hostManager.submitMove(
@@ -416,21 +553,71 @@ export class CloudBoardRelay {
           type: 'error',
           code: result.code,
           message: result.message,
+          ...(result.targetGameType ? { targetGameType: result.targetGameType } : {}),
         });
       } else if (this.client?.isConnected()) {
         this.client.publish(
           this.roomErrTopic(roomCode, senderToken),
-          JSON.stringify({ code: result.code, message: result.message }),
+          JSON.stringify({
+            code: result.code,
+            message: result.message,
+            ...(result.targetGameType ? { targetGameType: result.targetGameType } : {}),
+          }),
           false
         );
       }
       return;
     }
 
+    this.persistHostedRoom(roomCode);
     this.publishHostedRoomState(roomCode);
     const localSnap = this.hostManager.getSnapshotForToken(roomCode, this.playerToken);
     if (localSnap) {
       this.options.onServerMessage({ type: 'room_state', snapshot: localSnap });
+    }
+  }
+
+  private completeQuickMatchAfterWarmup(tc: OnlineTimeControlId): void {
+    const now = Date.now();
+    const freshEntries = Array.from(this.lobbyMap.values()).filter((entry) =>
+      this.isLobbyEntryFresh(entry, now)
+    );
+    const candidate = pickQuickMatchRelayRoom(
+      freshEntries,
+      this.gameType,
+      tc,
+      this.playerToken,
+      // Pass normalized reference now if skew-safe entries already passed freshness
+      now
+    ) ??
+      freshEntries.find(
+        (r) =>
+          r.gameType === this.gameType &&
+          r.isPublic &&
+          r.status === 'waiting' &&
+          r.openSeat !== null &&
+          r.hostToken !== this.playerToken
+      ) ??
+      null;
+
+    if (candidate) {
+      this.pendingQuickMatchTc = tc;
+      this.send({
+        type: 'join_room',
+        roomCode: candidate.roomCode,
+        playerName: this.playerName,
+        expectedGameType: this.gameType,
+      });
+    } else {
+      this.pendingQuickMatchTc = null;
+      this.send({
+        type: 'create_room',
+        gameType: this.gameType,
+        playerName: this.playerName,
+        seatPref: 'random',
+        isPublic: true,
+        timeControl: tc,
+      });
     }
   }
 
@@ -440,7 +627,9 @@ export class CloudBoardRelay {
       const code = normalizeRoomCode(pkt.topic.slice(lobbyPrefix.length));
       if (!code) return;
       if (!pkt.payload.trim()) {
-        if (this.lobbyMap.delete(code)) {
+        const deleted = this.lobbyMap.delete(code);
+        this.lobbyReceivedAt.delete(code);
+        if (deleted) {
           this.emitLobbyRooms();
         }
         return;
@@ -448,8 +637,27 @@ export class CloudBoardRelay {
       try {
         const parsed = JSON.parse(pkt.payload) as RelayLobbyRecord;
         if (!parsed || !parsed.roomCode) return;
+        const now = Date.now();
+        if (Math.abs(now - parsed.heartbeatAt) > CLOCK_SKEW_HARD_MAX_MS) {
+          return;
+        }
         this.lobbyMap.set(code, parsed);
+        this.lobbyReceivedAt.set(code, now);
         this.emitLobbyRooms();
+
+        if (this.pendingQuickMatchWarmupTc !== null) {
+          const tc = this.pendingQuickMatchWarmupTc;
+          const freshMatch =
+            parsed.gameType === this.gameType &&
+            parsed.isPublic &&
+            parsed.status === 'waiting' &&
+            parsed.openSeat !== null &&
+            parsed.hostToken !== this.playerToken;
+          if (freshMatch) {
+            this.clearQuickMatchWarmup();
+            this.completeQuickMatchAfterWarmup(tc);
+          }
+        }
       } catch {
         // Ignore malformed lobby entry
       }
@@ -478,7 +686,11 @@ export class CloudBoardRelay {
 
     if (sub === `err/${this.playerToken}`) {
       try {
-        const errPayload = JSON.parse(pkt.payload) as { code?: string; message?: string };
+        const errPayload = JSON.parse(pkt.payload) as {
+          code?: string;
+          message?: string;
+          targetGameType?: OnlineBoardGameType;
+        };
         if (
           errPayload.code === 'ROOM_FULL' &&
           this.pendingQuickMatchTc !== null &&
@@ -501,10 +713,13 @@ export class CloudBoardRelay {
         }
         if (typeof errPayload.message === 'string') {
           this.clearPendingJoinTimer();
+          this.pendingJoinCode = null;
+          this.pendingJoinSentForCode = null;
           this.options.onServerMessage({
             type: 'error',
             code: errPayload.code ?? 'ERROR',
             message: errPayload.message,
+            ...(errPayload.targetGameType ? { targetGameType: errPayload.targetGameType } : {}),
           });
         }
       } catch {
@@ -526,24 +741,36 @@ export class CloudBoardRelay {
       try {
         const record = JSON.parse(pkt.payload) as RelayRoomStateRecord;
         if (!record || record.roomCode !== code) return;
-        if (Date.now() - record.heartbeatAt > ROOM_HEARTBEAT_TTL_MS * 1.5) {
+        const isExplicitTarget =
+          this.pendingJoinCode === code || this.activeRoomCode === code;
+        if (!isExplicitTarget && Date.now() - record.heartbeatAt > ROOM_HEARTBEAT_TTL_MS * 2) {
           return;
         }
         if (record.snapshot.gameType !== this.gameType) {
           if (this.pendingJoinCode === code) {
             this.clearPendingJoinTimer();
             this.pendingJoinCode = null;
+            this.pendingJoinSentForCode = null;
+            const targetLabel = record.snapshot.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng';
             this.options.onServerMessage({
               type: 'error',
-              code: 'GAME_TYPE_MISMATCH',
-              message: `Phòng #${code} là phòng ${record.snapshot.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}.`,
+              code: 'GAME_MISMATCH',
+              message: `Phòng #${code} là phòng ${targetLabel}. Bạn có thể chuyển sang bàn ${targetLabel} để vào ngay.`,
+              targetGameType: record.snapshot.gameType,
             });
           }
           return;
         }
 
         const yourSeat = resolveRelayYourSeat(record, this.playerToken);
-        if (this.pendingJoinCode === code && !yourSeat && this.pendingJoinSentForCode !== code) {
+        const existingSeatObj =
+          yourSeat && yourSeat !== 'spectator' ? record.snapshot.players[yourSeat] : null;
+        const needsSeatRefresh =
+          this.pendingJoinCode === code &&
+          (!yourSeat ||
+            (existingSeatObj !== null && (!existingSeatObj.connected || existingSeatObj.left)));
+
+        if (needsSeatRefresh && this.pendingJoinSentForCode !== code) {
           this.pendingJoinSentForCode = code;
           this.publishRoomRequest(code, {
             type: 'join_room',
@@ -552,14 +779,23 @@ export class CloudBoardRelay {
             asSpectator: this.pendingJoinAsSpectator,
             expectedGameType: this.gameType,
           });
-          return;
         }
 
         if (yourSeat || this.activeRoomCode === code) {
-          this.clearPendingJoinTimer();
-          if (this.pendingJoinCode === code) {
-            this.pendingJoinCode = null;
-            this.pendingQuickMatchTc = null;
+          if (this.suspendedRoomCode === code && this.pendingJoinCode !== code) {
+            return;
+          }
+          if (
+            yourSeat &&
+            (yourSeat === 'spectator' ||
+              (existingSeatObj !== null && existingSeatObj.connected && !existingSeatObj.left))
+          ) {
+            this.clearPendingJoinTimer();
+            if (this.pendingJoinCode === code) {
+              this.pendingJoinCode = null;
+              this.pendingJoinSentForCode = null;
+              this.pendingQuickMatchTc = null;
+            }
           }
           this.activeRoomCode = code;
           const snapshot = materializeRelaySnapshot(record, this.playerToken);
@@ -596,35 +832,65 @@ export class CloudBoardRelay {
     }
 
     if (msg.type === 'quick_match') {
-      const candidate = pickQuickMatchRelayRoom(
-        Array.from(this.lobbyMap.values()),
-        msg.gameType,
-        msg.timeControl ?? 'untimed',
-        this.playerToken
+      const tc = msg.timeControl ?? 'untimed';
+      this.clearQuickMatchWarmup();
+      const now = Date.now();
+      const freshEntries = Array.from(this.lobbyMap.values()).filter((entry) =>
+        this.isLobbyEntryFresh(entry, now)
       );
-      if (candidate) {
-        this.pendingQuickMatchTc = msg.timeControl ?? 'untimed';
+      const immediateCandidate =
+        freshEntries.find(
+          (r) =>
+            r.gameType === msg.gameType &&
+            r.isPublic &&
+            r.status === 'waiting' &&
+            r.openSeat !== null &&
+            r.hostToken !== this.playerToken &&
+            r.timeControl === tc
+        ) ??
+        freshEntries.find(
+          (r) =>
+            r.gameType === msg.gameType &&
+            r.isPublic &&
+            r.status === 'waiting' &&
+            r.openSeat !== null &&
+            r.hostToken !== this.playerToken
+        ) ??
+        null;
+
+      if (immediateCandidate) {
+        this.pendingQuickMatchTc = tc;
         this.send({
           type: 'join_room',
-          roomCode: candidate.roomCode,
+          roomCode: immediateCandidate.roomCode,
           playerName: msg.playerName,
           expectedGameType: msg.gameType,
         });
-      } else {
-        this.pendingQuickMatchTc = null;
-        this.send({
-          type: 'create_room',
-          gameType: msg.gameType,
-          playerName: msg.playerName,
-          seatPref: 'random',
-          isPublic: true,
-          timeControl: msg.timeControl ?? 'untimed',
-        });
+        return;
       }
+
+      const recentlyConnected =
+        !this.client?.isConnected() || now - this.connectedAtMs < QUICK_MATCH_WARMUP_MS;
+      if (recentlyConnected) {
+        this.pendingQuickMatchWarmupTc = tc;
+        if (this.client?.isConnected()) {
+          this.quickMatchWarmupTimer = window.setTimeout(() => {
+            this.quickMatchWarmupTimer = null;
+            if (this.disposed || this.pendingQuickMatchWarmupTc !== tc) return;
+            this.pendingQuickMatchWarmupTc = null;
+            this.completeQuickMatchAfterWarmup(tc);
+          }, QUICK_MATCH_WARMUP_MS);
+        }
+        return;
+      }
+
+      this.completeQuickMatchAfterWarmup(tc);
       return;
     }
 
     if (msg.type === 'create_room') {
+      this.suspendedRoomCode = null;
+      this.clearQuickMatchWarmup();
       if (this.hostedRoomCode) {
         this.clearHostedRoomRetained(this.hostedRoomCode);
         this.hostManager.leaveRoom(this.playerToken, this.hostedRoomCode);
@@ -665,7 +931,11 @@ export class CloudBoardRelay {
     }
 
     if (msg.type === 'join_room') {
-      const cleanCode = normalizeRoomCode(msg.roomCode);
+      this.clearQuickMatchWarmup();
+      const cleanCode = extractRoomCodeFromInput(msg.roomCode);
+      if (this.suspendedRoomCode === cleanCode) {
+        this.suspendedRoomCode = null;
+      }
       if (!cleanCode) {
         this.options.onServerMessage({
           type: 'error',
@@ -675,8 +945,21 @@ export class CloudBoardRelay {
         return;
       }
 
-      if (this.hostedRoomCode === cleanCode) {
-        this.handleHostAction(cleanCode, this.playerToken, msg.playerName, msg);
+      if (
+        this.hostedRoomCode === cleanCode ||
+        this.hostManager.getPlayerRoomCode(this.playerToken) === cleanCode
+      ) {
+        this.hostedRoomCode = cleanCode;
+        this.activeRoomCode = cleanCode;
+        this.subscribeTopicsIfConnected([
+          this.roomReqTopic(cleanCode),
+          this.roomStateTopic(cleanCode),
+        ]);
+        this.startHostLoops(cleanCode);
+        this.handleHostAction(cleanCode, this.playerToken, msg.playerName, {
+          ...msg,
+          roomCode: cleanCode,
+        });
         return;
       }
 
@@ -690,13 +973,24 @@ export class CloudBoardRelay {
         this.roomErrTopic(cleanCode, this.playerToken),
       ]);
 
-      this.retryTimer = window.setTimeout(() => {
+      if (this.client?.isConnected()) {
+        this.pendingJoinSentForCode = cleanCode;
+        this.publishRoomRequest(cleanCode, {
+          type: 'join_room',
+          roomCode: cleanCode,
+          playerName: this.playerName,
+          asSpectator: this.pendingJoinAsSpectator,
+          expectedGameType: this.gameType,
+        });
+      }
+
+      const sendRetryJoin = () => {
         if (
           this.pendingJoinCode === cleanCode &&
           this.activeRoomCode !== cleanCode &&
-          this.pendingJoinSentForCode === cleanCode &&
           this.client?.isConnected()
         ) {
+          this.pendingJoinSentForCode = cleanCode;
           this.publishRoomRequest(cleanCode, {
             type: 'join_room',
             roomCode: cleanCode,
@@ -705,16 +999,21 @@ export class CloudBoardRelay {
             expectedGameType: this.gameType,
           });
         }
-      }, 1600);
+      };
+
+      this.retryTimer = window.setTimeout(sendRetryJoin, 1400);
+      this.secondRetryTimer = window.setTimeout(sendRetryJoin, 3200);
 
       this.pendingJoinTimer = window.setTimeout(() => {
         if (this.pendingJoinCode === cleanCode && this.activeRoomCode !== cleanCode) {
           this.pendingJoinCode = null;
           this.pendingJoinSentForCode = null;
+          this.clearPendingJoinTimer();
           if (this.pendingQuickMatchTc !== null) {
             const tc = this.pendingQuickMatchTc;
             this.pendingQuickMatchTc = null;
             this.lobbyMap.delete(cleanCode);
+            this.lobbyReceivedAt.delete(cleanCode);
             this.emitLobbyRooms();
             this.send({
               type: 'create_room',
@@ -732,11 +1031,12 @@ export class CloudBoardRelay {
             message: `Không tìm thấy phòng #${cleanCode} hoặc chủ phòng đã thoát.`,
           });
         }
-      }, 5000);
+      }, JOIN_ROOM_TIMEOUT_MS);
       return;
     }
 
     if (msg.type === 'leave_room') {
+      this.clearQuickMatchWarmup();
       const code = normalizeRoomCode(msg.roomCode ?? this.activeRoomCode ?? '');
       this.clearPendingJoinTimer();
       this.pendingJoinCode = null;
@@ -745,9 +1045,23 @@ export class CloudBoardRelay {
 
       if (this.hostedRoomCode && (!code || code === this.hostedRoomCode)) {
         const hostCode = this.hostedRoomCode;
+        const keepSeat = Boolean(msg.keepSeat);
+        if (keepSeat) {
+          this.suspendedRoomCode = hostCode;
+          this.hostManager.leaveRoom(this.playerToken, hostCode, { keepSeat: true });
+          this.persistHostedRoom(hostCode);
+          this.publishHostedRoomState(hostCode);
+          this.stopHostLoops();
+          this.hostedRoomCode = null;
+          this.activeRoomCode = null;
+          this.options.onServerMessage({ type: 'room_left', roomCode: hostCode });
+          return;
+        }
+        this.suspendedRoomCode = null;
         this.stopHostLoops();
         this.hostManager.leaveRoom(this.playerToken, hostCode);
         this.clearHostedRoomRetained(hostCode);
+        this.clearPersistedHostedRoom();
         this.hostedRoomCode = null;
         this.activeRoomCode = null;
         this.options.onServerMessage({ type: 'room_left', roomCode: hostCode });
@@ -755,6 +1069,7 @@ export class CloudBoardRelay {
       }
 
       if (code) {
+        this.suspendedRoomCode = msg.keepSeat ? code : null;
         this.publishRoomRequest(code, msg);
         if (this.activeRoomCode === code) {
           this.activeRoomCode = null;
@@ -780,10 +1095,19 @@ export class CloudBoardRelay {
   destroy(): void {
     if (this.disposed) return;
     if (this.hostedRoomCode) {
-      this.clearHostedRoomRetained(this.hostedRoomCode);
+      const hostSnap = this.hostManager.getSnapshotForToken(this.hostedRoomCode, this.playerToken);
+      if (hostSnap?.status === 'playing') {
+        this.hostManager.markConnected(this.playerToken, false);
+        this.persistHostedRoom(this.hostedRoomCode);
+        this.publishHostedRoomState(this.hostedRoomCode);
+      } else {
+        this.clearHostedRoomRetained(this.hostedRoomCode);
+        this.clearPersistedHostedRoom();
+      }
       this.hostedRoomCode = null;
     }
     this.disposed = true;
+    this.clearQuickMatchWarmup();
     this.clearPendingJoinTimer();
     this.stopHostLoops();
     if (this.lobbyPruneTimer !== null) {

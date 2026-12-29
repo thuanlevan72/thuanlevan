@@ -121,3 +121,32 @@ test('pickQuickMatchRelayRoom skips stale, self-hosted, and wrong-game rooms whi
   const fallback = pickQuickMatchRelayRoom(rooms, 'chess', 'rapid_15', 'pl-me', now);
   assert.equal(fallback?.roomCode, 'OTHER1');
 });
+
+test('exportSingleRoomState preserves only requested active room for CloudBoardRelay host storage recovery', () => {
+  let now = 3_000_000_000_000;
+  const mgr1 = new OnlineBoardRoomManager({ now: () => now, random: () => 0.35 });
+  const r = mgr1.createRoom('host-1', 'Kỳ Thủ A', {
+    gameType: 'chess',
+    seatPref: 'first',
+    isPublic: true,
+    timeControl: 'blitz_5',
+  });
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+
+  assert.equal(mgr1.joinRoom('guest-1', r.roomCode, 'Kỳ Thủ B').ok, true);
+  now += 2_000;
+  assert.equal(mgr1.submitMove('host-1', r.roomCode, { row: 6, col: 3 }, { row: 4, col: 3 }).ok, true);
+
+  const singleState = mgr1.exportSingleRoomState(r.roomCode);
+  assert.ok(singleState);
+  assert.equal(singleState?.status, 'playing');
+
+  const mgr2 = new OnlineBoardRoomManager({ now: () => now + 4_000 });
+  assert.equal(mgr2.importPersistedState([singleState!], { markDisconnectedOnBoot: false }), 1);
+  const restored = mgr2.getSnapshotForToken(r.roomCode, 'host-1');
+  assert.equal(restored?.status, 'playing');
+  assert.equal(restored?.chess?.moveHistory.length, 1);
+  assert.equal(restored?.chess?.lastMove?.notation, 'd4');
+});
+

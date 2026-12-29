@@ -37,9 +37,9 @@ function getActiveAccentClasses(id: string): string {
     case 'introvert':
       return 'bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-[0_0_0_1px_var(--ux-line-2)] font-semibold';
     case 'extrovert':
-      return 'bg-[#6A57F2] text-white shadow-[0_8px_18px_-6px_rgba(106,87,242,0.55)] font-semibold';
+      return 'bg-[#169C68] text-white shadow-[0_8px_18px_-6px_rgba(22,156,104,0.55)] font-semibold';
     case 'youthful':
-      return 'bg-[#2563EB] dark:bg-[#0D9488] text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.45)] font-semibold';
+      return 'bg-[#0D9488] dark:bg-[#10B981] text-white dark:text-[#07140E] shadow-[0_8px_18px_-6px_rgba(13,148,136,0.45)] font-semibold';
     case 'retro':
       return 'bg-[#F4ECD8] dark:bg-[#261E16] text-[#6B3F1D] dark:text-[#FBBF24] border border-dashed border-[#B45309]/55 dark:border-[#F59E0B]/55 font-semibold';
     default:

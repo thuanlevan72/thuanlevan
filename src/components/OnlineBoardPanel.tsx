@@ -8,6 +8,8 @@ import {
   Handshake,
   LogOut,
   MessageSquare,
+  PauseCircle,
+  Play,
   RefreshCw,
   Send,
   Swords,
@@ -16,19 +18,23 @@ import {
   WifiOff,
   Zap,
 } from 'lucide-react';
-import type { OnlineConnectionStatus } from '../hooks/useOnlineBoardMatch.ts';
+import type {
+  OnlineConnectionStatus,
+  OnlineErrorMeta,
+} from '../hooks/useOnlineBoardMatch.ts';
 import {
   buildOnlineInviteUrl,
+  extractRoomCodeFromInput,
   getSeatLabel,
   getSeatsForGame,
   getTimeControlConfig,
-  normalizeRoomCode,
   ONLINE_TIME_CONTROLS,
   OnlineBoardGameType,
   OnlineRoomSnapshot,
   OnlineRoomSummary,
   OnlineSeatPreference,
   OnlineTimeControlId,
+  type ResumableOnlineMatch,
 } from '../utils/onlineBoardProtocol.ts';
 
 interface OnlineBoardLobbyOverlayProps {
@@ -38,7 +44,9 @@ interface OnlineBoardLobbyOverlayProps {
   onChangePlayerName: (name: string) => void;
   lobbyRooms: OnlineRoomSummary[];
   roomSnapshot: OnlineRoomSnapshot | null;
+  resumableMatch?: ResumableOnlineMatch | null;
   errorMessage: string | null;
+  errorMeta?: OnlineErrorMeta | null;
   onClearError: () => void;
   onQuickMatch: (timeControl: OnlineTimeControlId) => void;
   onCreateRoom: (options: {
@@ -47,6 +55,10 @@ interface OnlineBoardLobbyOverlayProps {
     timeControl: OnlineTimeControlId;
   }) => void;
   onJoinRoom: (roomCode: string, options?: { asSpectator?: boolean }) => void;
+  onResumeMatch?: (roomCode: string) => void;
+  onAbandonResumable?: (roomCode: string) => void;
+  onRefreshLobby?: () => void;
+  onSwitchGameWithRoom?: (targetGame: OnlineBoardGameType, roomCode: string) => void;
   onLeaveRoom: () => void;
   onBackOffline: () => void;
   onRetryConnection?: () => void;
@@ -59,11 +71,17 @@ export function OnlineBoardLobbyOverlay({
   onChangePlayerName,
   lobbyRooms,
   roomSnapshot,
+  resumableMatch = null,
   errorMessage,
+  errorMeta = null,
   onClearError,
   onQuickMatch,
   onCreateRoom,
   onJoinRoom,
+  onResumeMatch,
+  onAbandonResumable,
+  onRefreshLobby,
+  onSwitchGameWithRoom,
   onLeaveRoom,
   onBackOffline,
   onRetryConnection,
@@ -73,6 +91,9 @@ export function OnlineBoardLobbyOverlay({
   const [timeControl, setTimeControl] = useState<OnlineTimeControlId>('untimed');
   const [isPublic, setIsPublic] = useState(true);
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
+  const [isRefreshingLobby, setIsRefreshingLobby] = useState(false);
+
+  const extractedJoinCode = extractRoomCodeFromInput(joinCodeInput);
 
   useEffect(() => {
     if (!copiedType) return;
@@ -221,10 +242,10 @@ export function OnlineBoardLobbyOverlay({
       role="region"
       aria-label={`Sảnh Chơi Online ${gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'}`}
       data-testid="online-lobby-overlay"
-      className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-4 text-white overflow-y-auto overscroll-contain"
+      className="absolute inset-0 flex flex-col items-center p-3 sm:p-4 text-white overflow-y-auto overscroll-contain"
       style={{ backgroundColor: 'rgba(10, 15, 28, 0.92)' }}
     >
-      <div className="w-full max-w-md space-y-2.5 text-left">
+      <div className="w-full max-w-md my-auto space-y-2.5 text-left">
         {/* Header + Server Connection Status */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -280,17 +301,79 @@ export function OnlineBoardLobbyOverlay({
           <div
             role="alert"
             data-testid="online-error-banner"
-            className="flex items-center justify-between gap-2 rounded-xl bg-rose-950/90 border border-rose-500/60 px-3 py-2 text-xs text-rose-100"
+            className="rounded-xl bg-rose-950/90 border border-rose-500/60 px-3 py-2 text-xs text-rose-100 space-y-1.5"
           >
-            <span>{errorMessage}</span>
-            <button
-              type="button"
-              onClick={onClearError}
-              className="text-rose-300 hover:text-white font-bold px-1.5 cursor-pointer"
-              aria-label="Đóng thông báo lỗi"
-            >
-              ×
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <span>{errorMessage}</span>
+              <button
+                type="button"
+                onClick={onClearError}
+                className="text-rose-300 hover:text-white font-bold px-1.5 cursor-pointer"
+                aria-label="Đóng thông báo lỗi"
+              >
+                ×
+              </button>
+            </div>
+            {errorMeta?.code === 'GAME_MISMATCH' &&
+              errorMeta.targetGameType &&
+              errorMeta.attemptedRoomCode &&
+              onSwitchGameWithRoom && (
+                <button
+                  type="button"
+                  data-testid="online-switch-game-room-btn"
+                  onClick={() => {
+                    onClearError();
+                    onSwitchGameWithRoom(errorMeta.targetGameType!, errorMeta.attemptedRoomCode!);
+                  }}
+                  className="w-full min-h-[34px] px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Chuyển sang {errorMeta.targetGameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'} &amp; Vào Phòng #{errorMeta.attemptedRoomCode}
+                </button>
+              )}
+          </div>
+        )}
+
+        {resumableMatch && (
+          <div
+            data-testid="online-resumable-banner"
+            className="rounded-xl bg-emerald-950/80 border border-emerald-500/60 px-3 py-2.5 text-xs space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  Ván Đấu Đang Dở · Phòng #{resumableMatch.roomCode}
+                </p>
+                <p className="text-[11px] text-emerald-100/85 truncate mt-0.5">
+                  Đối thủ: {resumableMatch.opponentName ?? 'Kỳ thủ'} · {resumableMatch.moveCount} nước ·{' '}
+                  {getTimeControlConfig(resumableMatch.timeControl).shortLabel}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                data-testid="online-resume-match-btn"
+                disabled={connectionStatus !== 'connected'}
+                onClick={() =>
+                  onResumeMatch
+                    ? onResumeMatch(resumableMatch.roomCode)
+                    : onJoinRoom(resumableMatch.roomCode)
+                }
+                className="col-span-2 min-h-[36px] px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                Tiếp Tục Đánh Ngay
+              </button>
+              <button
+                type="button"
+                data-testid="online-abandon-resumable-btn"
+                onClick={() => onAbandonResumable?.(resumableMatch.roomCode)}
+                className="min-h-[36px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-200 hover:text-rose-200 border border-slate-700 font-semibold text-[11px] cursor-pointer"
+              >
+                Hủy Ván
+              </button>
+            </div>
           </div>
         )}
 
@@ -400,46 +483,71 @@ export function OnlineBoardLobbyOverlay({
           </div>
         </div>
 
-        {/* Join by Room Code */}
+        {/* Join by Room Code or Invite URL */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onJoinRoom(joinCodeInput);
+            if (extractedJoinCode.length >= 4) {
+              onJoinRoom(extractedJoinCode);
+            }
           }}
-          className="flex items-end gap-1.5"
+          className="space-y-1"
         >
-          <div className="flex-1 space-y-1">
-            <label
-              htmlFor={`online-code-${gameType}`}
-              className="block text-[10px] font-mono uppercase tracking-wider text-slate-400"
+          <div className="flex items-end gap-1.5">
+            <div className="flex-1 space-y-1">
+              <label
+                htmlFor={`online-code-${gameType}`}
+                className="block text-[10px] font-mono uppercase tracking-wider text-slate-400"
+              >
+                Hoặc Nhập Mã Phòng / Dán Link Mời
+              </label>
+              <input
+                id={`online-code-${gameType}`}
+                data-testid="online-join-code-input"
+                type="text"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value)}
+                placeholder="VD: K7M9P2 hoặc link ?room=..."
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-400 focus:outline-none font-mono text-base sm:text-sm text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              data-testid="online-join-code-btn"
+              disabled={connectionStatus !== 'connected' || extractedJoinCode.length < 4}
+              className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 touch-manipulation"
             >
-              Hoặc Nhập Mã Phòng
-            </label>
-            <input
-              id={`online-code-${gameType}`}
-              data-testid="online-join-code-input"
-              type="text"
-              maxLength={8}
-              value={joinCodeInput}
-              onChange={(e) => setJoinCodeInput(normalizeRoomCode(e.target.value))}
-              placeholder="VD: K7M9P2"
-              className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 focus:outline-none font-mono uppercase tracking-widest text-base sm:text-sm text-white"
-            />
+              Vào Phòng
+            </button>
           </div>
-          <button
-            type="submit"
-            data-testid="online-join-code-btn"
-            disabled={connectionStatus !== 'connected' || joinCodeInput.length < 4}
-            className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-45 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0 touch-manipulation"
-          >
-            Vào Phòng
-          </button>
+          {joinCodeInput.trim().length > 8 && extractedJoinCode.length >= 4 && (
+            <p className="text-[11px] font-mono text-emerald-300">
+              Mã phòng nhận diện: #{extractedJoinCode}
+            </p>
+          )}
         </form>
 
         {/* Public Open Rooms List */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
-            <span>Phòng Đang Mở ({lobbyRooms.length})</span>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+            <div className="flex items-center gap-2">
+              <span>Phòng Đang Mở ({lobbyRooms.length})</span>
+              {onRefreshLobby && (
+                <button
+                  type="button"
+                  data-testid="online-refresh-lobby-btn"
+                  onClick={() => {
+                    setIsRefreshingLobby(true);
+                    onRefreshLobby();
+                    window.setTimeout(() => setIsRefreshingLobby(false), 600);
+                  }}
+                  className="inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200 font-sans font-semibold normal-case cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isRefreshingLobby ? 'animate-spin' : ''}`} />
+                  Làm mới
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={onBackOffline}
@@ -506,6 +614,7 @@ interface OnlineMatchSidebarPanelProps {
   onOfferDraw: () => void;
   onRespondDraw: (accept: boolean) => void;
   onRequestRematch: () => void;
+  onSuspendMatch?: () => void;
   onLeaveRoom: () => void;
   onSendChat: (text: string) => void;
 }
@@ -522,6 +631,7 @@ export function OnlineMatchSidebarPanel({
   onOfferDraw,
   onRespondDraw,
   onRequestRematch,
+  onSuspendMatch,
   onLeaveRoom,
   onSendChat,
 }: OnlineMatchSidebarPanelProps) {
@@ -597,7 +707,7 @@ export function OnlineMatchSidebarPanel({
         <button
           type="button"
           onClick={() => void handleCopyInvite()}
-          className="px-2 py-1 rounded-lg border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8] inline-flex items-center gap-1 cursor-pointer shrink-0"
+          className="px-2 py-1 rounded-lg border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F5F9F6] dark:bg-[#11221A] text-[11px] font-semibold text-[#169C68] dark:text-[#5CE2AE] inline-flex items-center gap-1 cursor-pointer shrink-0"
         >
           {copiedLink ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
           {copiedLink ? 'Đã Chép' : 'Link Mời'}
@@ -666,7 +776,7 @@ export function OnlineMatchSidebarPanel({
               data-testid="online-offer-draw-btn"
               disabled={sentDrawOffer}
               onClick={onOfferDraw}
-              className="min-h-[38px] px-2 py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="min-h-[38px] px-2 py-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F5F9F6] dark:bg-[#11221A] hover:border-[#169C68] disabled:opacity-45 text-xs font-semibold text-[#121A15] dark:text-[#F2F5ED] inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <Handshake className="w-3.5 h-3.5 text-amber-500" />
               Cầu Hòa
@@ -697,23 +807,36 @@ export function OnlineMatchSidebarPanel({
           </button>
         )}
 
-        <button
-          type="button"
-          data-testid="online-leave-room-btn"
-          onClick={onLeaveRoom}
-          className={`${
-            isPlaying && isPlayer ? '' : isFinished && isPlayer && !opponentLeft ? '' : 'col-span-3'
-          } min-h-[38px] px-2 py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-rose-400 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 cursor-pointer`}
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          Rời Phòng
-        </button>
+        {isPlaying && isPlayer && onSuspendMatch ? (
+          <button
+            type="button"
+            data-testid="online-suspend-match-btn"
+            title="Tạm rời nhưng vẫn giữ chỗ và bàn cờ để quay lại đánh tiếp"
+            onClick={onSuspendMatch}
+            className="min-h-[38px] px-2 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:border-emerald-500 text-xs font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <PauseCircle className="w-3.5 h-3.5" />
+            Tạm Rời
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-testid="online-leave-room-btn"
+            onClick={onLeaveRoom}
+            className={`${
+              isPlaying && isPlayer ? '' : isFinished && isPlayer && !opponentLeft ? '' : 'col-span-3'
+            } min-h-[38px] px-2 py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-rose-400 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 cursor-pointer`}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Rời Phòng
+          </button>
+        )}
       </div>
 
-        <div id={`online-chat-section-${gameType}`} className="rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] p-2.5 space-y-2">
+        <div id={`online-chat-section-${gameType}`} className="rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F5F9F6] dark:bg-[#11221A] p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] inline-flex items-center gap-1 whitespace-nowrap">
-            <MessageSquare className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#49574E] dark:text-[#A7B8AE] inline-flex items-center gap-1 whitespace-nowrap">
+            <MessageSquare className="w-3.5 h-3.5 text-[#169C68] dark:text-[#5CE2AE] shrink-0" />
             Trò Chuyện
           </span>
           <div className="flex flex-wrap items-center gap-1">
@@ -722,7 +845,7 @@ export function OnlineMatchSidebarPanel({
                 key={phrase}
                 type="button"
                 onClick={() => onSendChat(phrase)}
-                className="min-h-[30px] px-2 py-0.5 rounded bg-white dark:bg-[#1E293B] border border-[#DCE6F2] dark:border-[#334155] text-[11px] text-[#334155] dark:text-[#CBD5E1] hover:border-[#0284C7] whitespace-nowrap cursor-pointer touch-manipulation"
+                className="min-h-[30px] px-2 py-0.5 rounded bg-white dark:bg-[#162820] border border-[#DCE6D8] dark:border-[#244235] text-[11px] text-[#3B4A40] dark:text-[#D3E0D7] hover:border-[#169C68] whitespace-nowrap cursor-pointer touch-manipulation"
               >
                 {phrase}
               </button>
@@ -732,16 +855,16 @@ export function OnlineMatchSidebarPanel({
 
         <div className="max-h-24 overflow-y-auto space-y-1 text-xs pr-1">
           {roomSnapshot.chat.length === 0 ? (
-            <p className="text-[11px] text-[#94A3B8] text-center py-1.5">
+            <p className="text-[11px] text-[#7A8A80] text-center py-1.5">
               Chưa có tin nhắn. Chúc hai kỳ thủ thi đấu đẹp!
             </p>
           ) : (
             roomSnapshot.chat.map((msg) => (
               <div key={msg.id} className="leading-snug">
-                <span className="font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                <span className="font-semibold text-[#169C68] dark:text-[#5CE2AE]">
                   {msg.senderName}:{' '}
                 </span>
-                <span className="text-[#070B14] dark:text-[#E2E8F0]">{msg.text}</span>
+                <span className="text-[#121A15] dark:text-[#E5ECE6]">{msg.text}</span>
               </div>
             ))
           )}
@@ -764,13 +887,13 @@ export function OnlineMatchSidebarPanel({
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Nhắn tin với đối thủ..."
-            className="flex-1 min-h-[40px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#0B1222] border border-[#DCE6F2] dark:border-[#1E2E4A] text-base sm:text-xs text-[#070B14] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0284C7]"
+            className="flex-1 min-h-[40px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#0B1410] border border-[#DCE6D8] dark:border-[#1E3B2E] text-base sm:text-xs text-[#121A15] dark:text-[#F2F5ED] focus:outline-none focus:border-[#169C68]"
           />
           <button
             type="submit"
             aria-label="Gửi tin nhắn"
             disabled={!chatInput.trim()}
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 text-white cursor-pointer touch-manipulation"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-[#169C68] hover:bg-[#117E53] disabled:opacity-45 text-white cursor-pointer touch-manipulation"
           >
             <Send className="w-4 h-4" />
           </button>

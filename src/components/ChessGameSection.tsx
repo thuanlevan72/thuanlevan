@@ -60,7 +60,11 @@ import {
 } from '../utils/chessCanvasRenderer.ts';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { formatClockMs } from '../utils/onlineBoardProtocol.ts';
-import { useOnlineBoardMatch } from '../hooks/useOnlineBoardMatch.ts';
+import {
+  markResumableAutoResume,
+  readResumableOnlineMatch,
+  useOnlineBoardMatch,
+} from '../hooks/useOnlineBoardMatch.ts';
 import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
 import type { PixelFxCanvasEngine } from '../utils/pixelFxCanvasEngine.ts';
 import {
@@ -79,6 +83,7 @@ interface ChessGameSectionProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   initialOnlineRoomCode?: string | null;
+  onSwitchGameWithRoom?: (targetGame: 'chess' | 'xiangqi', roomCode: string) => void;
 }
 
 interface SnapshotHistoryItem {
@@ -245,6 +250,7 @@ export function ChessGameSection({
   theme,
   onToggleTheme,
   initialOnlineRoomCode = null,
+  onSwitchGameWithRoom,
 }: ChessGameSectionProps) {
   const [gameState, setGameState] = useState<GameState>(() => {
     if (typeof window !== 'undefined') {
@@ -254,9 +260,16 @@ export function ChessGameSection({
     return 'title';
   });
 
-  const [gameMode, setGameMode] = useState<ChessGameMode>(() =>
-    initialOnlineRoomCode ? 'online' : 'ai'
-  );
+  const [gameMode, setGameMode] = useState<ChessGameMode>(() => {
+    if (initialOnlineRoomCode) return 'online';
+    if (typeof window !== 'undefined') {
+      const autostart = new URLSearchParams(window.location.search).get('autostart');
+      if (autostart !== '1' && readResumableOnlineMatch('chess')?.autoResumeOnReopen) {
+        return 'online';
+      }
+    }
+    return 'ai';
+  });
   const [difficulty, setDifficulty] = useState<ChessDifficulty>(5);
   const [playerSide, setPlayerSide] = useState<ChessSide>('white');
   const [manualFlip, setManualFlip] = useState<boolean>(false);
@@ -1460,9 +1473,9 @@ export function ChessGameSection({
       className="scroll-mt-24 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-3.5 mobile-ls:py-0.5 mobile-ls:pb-1 mobile-ls:space-y-1.5"
     >
       {/* Top Game Utility Bar */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2 border-b border-[#DCE6F2] dark:border-[#1E2E4A] pb-1.5 sm:pb-3 mobile-ls:flex-row mobile-ls:items-center mobile-ls:justify-end mobile-ls:pb-1 mobile-ls:gap-1.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2 border-b border-[#DCE6D8] dark:border-[#1E3B2E] pb-1.5 sm:pb-3 mobile-ls:flex-row mobile-ls:items-center mobile-ls:justify-end mobile-ls:pb-1 mobile-ls:gap-1.5">
         <div className="space-y-0.5 mobile-ls:hidden">
-          <p className="hidden sm:block text-[11px] font-mono uppercase tracking-[0.16em] text-[#0284C7] dark:text-[#38BDF8]">
+          <p className="hidden sm:block text-[11px] font-mono uppercase tracking-[0.16em] text-[#169C68] dark:text-[#5CE2AE]">
             Khu Giải Trí Chiến Thuật · Chuẩn FIDE 8×8 · Online WebSocket
           </p>
           <h1 className="font-display text-lg sm:text-3xl font-bold text-[#070B14] dark:text-[#F1F5F9] leading-tight">
@@ -1475,7 +1488,7 @@ export function ChessGameSection({
           <div
             role="group"
             aria-label="Chọn chất liệu bàn cờ vua"
-            className="inline-flex items-center p-0.5 sm:p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] shrink-0"
+            className="inline-flex items-center p-0.5 sm:p-1 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] shrink-0"
           >
             {(Object.keys(CHESS_BOARD_THEMES) as ChessBoardThemeId[]).map((tid) => (
               <button
@@ -1484,7 +1497,7 @@ export function ChessGameSection({
                 onClick={() => setBoardTheme(tid)}
                 className={`min-h-[34px] sm:min-h-[38px] mobile-ls:min-h-[28px] px-1.5 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
                   boardTheme === tid
-                    ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                    ? 'bg-[#121A15] text-white dark:bg-[#169C68]'
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
                 }`}
               >
@@ -1505,9 +1518,9 @@ export function ChessGameSection({
             onClick={() => setManualFlip((prev) => !prev)}
             aria-label="Xoay chiều bàn cờ vua"
             title="Xoay chiều bàn cờ"
-            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors shrink-0 cursor-pointer touch-manipulation"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#169C68] dark:hover:border-[#5CE2AE] transition-colors shrink-0 cursor-pointer touch-manipulation"
           >
-            <ArrowUpDown className="w-4 h-4 text-[#0284C7]" />
+            <ArrowUpDown className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE]" />
             <span className="hidden sm:inline mobile-ls:hidden">Xoay Bàn</span>
           </button>
 
@@ -1530,7 +1543,7 @@ export function ChessGameSection({
             title="Đổi bộ 246 hiệu ứng PixelFX"
             className={`min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-3 py-1 text-[10.5px] sm:text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation ${
               fxMode === 'off'
-                ? 'border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#64748B]'
+                ? 'border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-[#64748B]'
                 : 'border-amber-400/60 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:border-amber-500'
             }`}
           >
@@ -1547,16 +1560,16 @@ export function ChessGameSection({
             type="button"
             onClick={() => setSoundEnabled((prev) => !prev)}
             aria-label={soundEnabled ? 'Tắt âm thanh bàn cờ' : 'Bật âm thanh bàn cờ'}
-            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors shrink-0 cursor-pointer touch-manipulation"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] min-w-[34px] sm:min-w-[40px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-1 text-xs font-semibold rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#169C68] dark:hover:border-[#5CE2AE] transition-colors shrink-0 cursor-pointer touch-manipulation"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-[#0284C7]" /> : <VolumeX className="w-4 h-4 text-[#64748B]" />}
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE]" /> : <VolumeX className="w-4 h-4 text-[#64748B]" />}
             <span className="hidden sm:inline mobile-ls:hidden">{soundEnabled ? 'Âm Bật' : 'Tắt Tiếng'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleTheme}
-            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] px-2 sm:px-3 py-1 text-[10.5px] sm:text-xs font-semibold rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#0284C7] transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+            className="min-h-[36px] sm:min-h-[40px] mobile-ls:min-h-[30px] px-2 sm:px-3 py-1 text-[10.5px] sm:text-xs font-semibold rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-[#070B14] dark:text-[#F1F5F9] hover:border-[#169C68] dark:hover:border-[#5CE2AE] transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
           >
             <span className="sm:hidden">{theme === 'dark' ? 'Tối' : 'Sáng'}</span>
             <span className="hidden sm:inline">{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
@@ -1647,11 +1660,17 @@ export function ChessGameSection({
                 onChangePlayerName={online.setPlayerName}
                 lobbyRooms={online.lobbyRooms}
                 roomSnapshot={onlineSnap}
+                resumableMatch={online.resumableMatch}
                 errorMessage={online.errorMessage}
+                errorMeta={online.errorMeta}
                 onClearError={online.clearError}
                 onQuickMatch={(tc) => online.quickMatch(tc)}
                 onCreateRoom={(opts) => online.createRoom(opts)}
                 onJoinRoom={(code, opts) => online.joinRoom(code, opts)}
+                onResumeMatch={online.resumeMatch}
+                onAbandonResumable={online.abandonResumableMatch}
+                onRefreshLobby={online.refreshLobby}
+                onSwitchGameWithRoom={onSwitchGameWithRoom}
                 onLeaveRoom={online.leaveRoom}
                 onBackOffline={() => setGameMode('ai')}
                 onRetryConnection={online.retryConnect}
@@ -1826,6 +1845,25 @@ export function ChessGameSection({
                         </button>
                       </div>
                     </div>
+                  )}
+
+                  {online.resumableMatch && (
+                    <button
+                      type="button"
+                      data-testid="chess-title-resume-online-btn"
+                      onClick={() => {
+                        clearAiTimer();
+                        markResumableAutoResume('chess', true);
+                        setGameMode('online');
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Tiếp Tục Ván Online Đang Dở (#{online.resumableMatch.roomCode} ·{' '}
+                        {online.resumableMatch.moveCount} nước)
+                      </span>
+                    </button>
                   )}
 
                   <button
@@ -2138,14 +2176,14 @@ export function ChessGameSection({
                   type="button"
                   onClick={() => {
                     if (gameMode !== 'ai') {
-                      if (isOnlineMode && onlineSnap) online.leaveRoom();
+                      if (isOnlineMode && onlineSnap) online.suspendMatch();
                       setGameMode('ai');
                       startNewGame(playerSide, 'ai');
                     }
                   }}
                   className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
                     gameMode === 'ai'
-                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      ? 'bg-[#121A15] text-white dark:bg-[#169C68]'
                       : 'text-[#475569] dark:text-[#CBD5E1]'
                   }`}
                 >
@@ -2156,14 +2194,14 @@ export function ChessGameSection({
                   type="button"
                   onClick={() => {
                     if (gameMode !== 'pvp') {
-                      if (isOnlineMode && onlineSnap) online.leaveRoom();
+                      if (isOnlineMode && onlineSnap) online.suspendMatch();
                       setGameMode('pvp');
                       startNewGame(playerSide, 'pvp');
                     }
                   }}
                   className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
                     gameMode === 'pvp'
-                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      ? 'bg-[#121A15] text-white dark:bg-[#169C68]'
                       : 'text-[#475569] dark:text-[#CBD5E1]'
                   }`}
                 >
@@ -2180,7 +2218,7 @@ export function ChessGameSection({
                   }}
                   className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer touch-manipulation ${
                     isOnlineMode
-                      ? 'bg-[#0A192F] text-white dark:bg-[#0284C7]'
+                      ? 'bg-[#121A15] text-white dark:bg-[#169C68]'
                       : 'text-[#475569] dark:text-[#CBD5E1]'
                   }`}
                 >
@@ -2193,7 +2231,7 @@ export function ChessGameSection({
                 <div
                   role="group"
                   aria-label="Điều chỉnh cấp độ AI nhanh"
-                  className="inline-flex items-center p-1 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] shrink-0"
+                  className="inline-flex items-center p-1 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] shrink-0"
                 >
                   <button
                     type="button"
@@ -2204,7 +2242,7 @@ export function ChessGameSection({
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-2 font-mono text-xs font-bold tabular-nums text-[#0284C7] dark:text-[#38BDF8] whitespace-nowrap">
+                  <span className="px-2 font-mono text-xs font-bold tabular-nums text-[#169C68] dark:text-[#5CE2AE] whitespace-nowrap">
                     AI C{difficulty}
                   </span>
                   <button
@@ -2293,18 +2331,22 @@ export function ChessGameSection({
                         .getElementById('online-chat-section-chess')
                         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }}
-                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                   >
-                    <MessageSquare className="w-4 h-4 text-[#0284C7] shrink-0" />
+                    <MessageSquare className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE] shrink-0" />
                     Chat{onlineSnap.chat.length > 0 ? ` (${onlineSnap.chat.length})` : ''}
                   </button>
                   <button
                     type="button"
-                    onClick={online.leaveRoom}
-                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                    onClick={
+                      onlineSnap.status === 'playing' && isOnlinePlayer
+                        ? online.suspendMatch
+                        : online.leaveRoom
+                    }
+                    className="min-h-[44px] px-2 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                   >
                     <LogOut className="w-4 h-4 shrink-0" />
-                    Rời
+                    {onlineSnap.status === 'playing' && isOnlinePlayer ? 'Tạm Rời' : 'Rời'}
                   </button>
                 </div>
               )
@@ -2314,16 +2356,16 @@ export function ChessGameSection({
                   type="button"
                   onClick={handleUndoMove}
                   disabled={snapshots.length <= 1 || gameState === 'title'}
-                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                 >
-                  <Undo2 className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <Undo2 className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE] shrink-0" />
                   <span>Đi Lại</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleShowHint}
                   disabled={!isHumanTurn}
-                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                 >
                   <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
                   <span>Gợi Ý</span>
@@ -2339,7 +2381,7 @@ export function ChessGameSection({
                     }
                   }}
                   disabled={gameState !== 'playing' && gameState !== 'paused'}
-                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  className="min-h-[44px] px-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] disabled:opacity-45 text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                 >
                   {gameState === 'paused' ? (
                     <>
@@ -2356,7 +2398,7 @@ export function ChessGameSection({
                 <button
                   type="button"
                   onClick={() => startNewGame()}
-                  className="min-h-[44px] px-1.5 rounded-xl bg-[#0A192F] dark:bg-[#0284C7] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
+                  className="min-h-[44px] px-1.5 rounded-xl bg-[#121A15] dark:bg-[#169C68] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer touch-manipulation"
                 >
                   <RotateCcw className="w-4 h-4 shrink-0" />
                   <span>Ván Mới</span>
@@ -2369,7 +2411,7 @@ export function ChessGameSection({
         {/* Right Side Control Dock & Live Match Log */}
         <aside className="lg:col-span-5 xl:col-span-5 space-y-3 sm:space-y-4 mobile-ls:max-h-[calc(100dvh-100px)] mobile-ls:overflow-y-auto mobile-ls:pr-1 mobile-ls:space-y-2">
           {/* Action Toolbar */}
-          <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] p-3.5 sm:p-5 mobile-ls:p-2.5 space-y-3 sm:space-y-4 mobile-ls:space-y-2">
+          <div className="rounded-2xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] p-3.5 sm:p-5 mobile-ls:p-2.5 space-y-3 sm:space-y-4 mobile-ls:space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#070B14] dark:text-[#F1F5F9] whitespace-nowrap truncate">
                 Bảng Điều Khiển Ván Đấu
@@ -2385,15 +2427,15 @@ export function ChessGameSection({
                 type="button"
                 onClick={() => {
                   if (gameMode !== 'ai') {
-                    if (isOnlineMode && onlineSnap) online.leaveRoom();
+                    if (isOnlineMode && onlineSnap) online.suspendMatch();
                     setGameMode('ai');
                     startNewGame(playerSide, 'ai');
                   }
                 }}
                 className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   gameMode === 'ai'
-                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
-                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                    ? 'bg-[#121A15] text-white border-[#121A15] dark:bg-[#169C68] dark:border-[#5CE2AE]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6D8] dark:border-[#1E3B2E]'
                 }`}
               >
                 <Bot className="w-3.5 h-3.5 shrink-0" />
@@ -2403,15 +2445,15 @@ export function ChessGameSection({
                 type="button"
                 onClick={() => {
                   if (gameMode !== 'pvp') {
-                    if (isOnlineMode && onlineSnap) online.leaveRoom();
+                    if (isOnlineMode && onlineSnap) online.suspendMatch();
                     setGameMode('pvp');
                     startNewGame(playerSide, 'pvp');
                   }
                 }}
                 className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   gameMode === 'pvp'
-                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
-                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                    ? 'bg-[#121A15] text-white border-[#121A15] dark:bg-[#169C68] dark:border-[#5CE2AE]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6D8] dark:border-[#1E3B2E]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5 shrink-0" />
@@ -2428,14 +2470,38 @@ export function ChessGameSection({
                 }}
                 className={`min-h-[38px] mobile-ls:min-h-[34px] px-2 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                   isOnlineMode
-                    ? 'bg-[#0A192F] text-white border-[#0A192F] dark:bg-[#0284C7] dark:border-[#38BDF8]'
-                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6F2] dark:border-[#1E2E4A]'
+                    ? 'bg-[#121A15] text-white border-[#121A15] dark:bg-[#169C68] dark:border-[#5CE2AE]'
+                    : 'bg-[#F8FAFC] dark:bg-[#111C33] text-[#475569] dark:text-[#CBD5E1] border-[#DCE6D8] dark:border-[#1E3B2E]'
                 }`}
               >
                 <Globe className="w-3.5 h-3.5 shrink-0" />
                 Online
               </button>
             </div>
+
+            {!isOnlineMode && online.resumableMatch && (
+              <div className="rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-emerald-800 dark:text-emerald-300 truncate">
+                    Ván Online Đang Dở (#{online.resumableMatch.roomCode})
+                  </p>
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-200/80 truncate">
+                    {online.resumableMatch.opponentName ?? 'Đối thủ'} · {online.resumableMatch.moveCount} nước
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearAiTimer();
+                    markResumableAutoResume('chess', true);
+                    setGameMode('online');
+                  }}
+                  className="min-h-[34px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0 cursor-pointer"
+                >
+                  Đánh Tiếp
+                </button>
+              </div>
+            )}
 
             {isOnlineMode ? (
               onlineSnap ? (
@@ -2449,11 +2515,12 @@ export function ChessGameSection({
                   onOfferDraw={online.offerDraw}
                   onRespondDraw={online.respondDraw}
                   onRequestRematch={online.requestRematch}
+                  onSuspendMatch={online.suspendMatch}
                   onLeaveRoom={online.leaveRoom}
                   onSendChat={online.sendChat}
                 />
               ) : (
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#111C33] rounded-xl p-3 border border-[#DCE6F2] dark:border-[#1E2E4A]">
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#111C33] rounded-xl p-3 border border-[#DCE6D8] dark:border-[#1E3B2E]">
                   Tạo phòng, bấm <strong>Ghép Nhanh</strong> hoặc nhập mã phòng ngay trên khung bàn cờ để thi đấu Cờ Vua trực tuyến.
                 </p>
               )
@@ -2465,9 +2532,9 @@ export function ChessGameSection({
                     type="button"
                     onClick={handleUndoMove}
                     disabled={snapshots.length <= 1 || gameState === 'title'}
-                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#169C68] dark:hover:border-[#5CE2AE] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
-                    <Undo2 className="w-4 h-4 text-[#0284C7]" />
+                    <Undo2 className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE]" />
                     Đi Lại (Z)
                   </button>
 
@@ -2475,7 +2542,7 @@ export function ChessGameSection({
                     type="button"
                     onClick={handleShowHint}
                     disabled={!isHumanTurn}
-                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#169C68] dark:hover:border-[#5CE2AE] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
                     <Lightbulb className="w-4 h-4 text-amber-500" />
                     Gợi Ý (H)
@@ -2492,7 +2559,7 @@ export function ChessGameSection({
                       }
                     }}
                     disabled={gameState !== 'playing' && gameState !== 'paused'}
-                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#0284C7] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#F8FAFC] dark:bg-[#111C33] hover:border-[#169C68] dark:hover:border-[#5CE2AE] disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm mobile-ls:text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
                     {gameState === 'paused' ? (
                       <>
@@ -2510,7 +2577,7 @@ export function ChessGameSection({
                   <button
                     type="button"
                     onClick={() => startNewGame()}
-                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-xs sm:text-sm mobile-ls:text-xs font-semibold inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
+                    className="min-h-[44px] mobile-ls:min-h-[38px] px-3 mobile-ls:px-2 py-2 mobile-ls:py-1.5 rounded-xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-[#121A15] hover:bg-[#1C2A22] dark:bg-[#169C68] dark:hover:bg-[#0D7B52] text-white text-xs sm:text-sm mobile-ls:text-xs font-semibold inline-flex items-center justify-center gap-2 mobile-ls:gap-1 transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                     Ván Mới (R)
@@ -2518,13 +2585,13 @@ export function ChessGameSection({
                 </div>
 
                 {/* Quick 10-Level AI Selector + Resign during play */}
-                <div className="pt-2.5 border-t border-[#DCE6F2] dark:border-[#1E2E4A] space-y-2">
+                <div className="pt-2.5 border-t border-[#DCE6D8] dark:border-[#1E3B2E] space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#070B14] dark:text-[#F1F5F9]">
                       {gameMode === 'ai' ? (
                         <>
                           Trình độ AI:{' '}
-                          <span className="text-[#0284C7] dark:text-[#38BDF8]">
+                          <span className="text-[#169C68] dark:text-[#5CE2AE]">
                             {activeLevelInfo.badge} · {activeLevelInfo.name}
                           </span>
                         </>
@@ -2555,7 +2622,7 @@ export function ChessGameSection({
                           onClick={() => setDifficulty(cfg.level)}
                           className={`min-h-[40px] mobile-ls:min-h-[34px] py-1.5 mobile-ls:py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
                             difficulty === cfg.level
-                              ? 'bg-[#0284C7] text-white shadow-sm'
+                              ? 'bg-[#169C68] text-white shadow-sm'
                               : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#475569] dark:text-[#94A3B8] hover:text-[#070B14] dark:hover:text-white'
                           }`}
                         >
@@ -2570,10 +2637,10 @@ export function ChessGameSection({
           </div>
 
           {/* Captured Pieces & SAN Move History */}
-          <div className="rounded-2xl border border-[#DCE6F2] dark:border-[#1E2E4A] bg-white dark:bg-[#0B1222] p-4 sm:p-5 mobile-ls:p-2.5 space-y-3 mobile-ls:space-y-2">
+          <div className="rounded-2xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] p-4 sm:p-5 mobile-ls:p-2.5 space-y-3 mobile-ls:space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold uppercase tracking-wider text-[#070B14] dark:text-[#F1F5F9] inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#0284C7]" />
+                <Sparkles className="w-4 h-4 text-[#169C68] dark:text-[#5CE2AE]" />
                 Biên Bản Nước Đi
               </h3>
               <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">

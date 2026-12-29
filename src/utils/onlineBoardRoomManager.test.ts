@@ -1,12 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OnlineBoardRoomManager } from './onlineBoardRoomManager.ts';
-import { buildOnlineInviteUrl, normalizeRoomCode, sanitizePlayerName } from './onlineBoardProtocol.ts';
+import {
+  buildOnlineInviteUrl,
+  extractRoomCodeFromInput,
+  normalizeRoomCode,
+  sanitizePlayerName,
+} from './onlineBoardProtocol.ts';
 
-test('Protocol helpers sanitize names, room codes, and build shareable invite URLs', () => {
+test('Protocol helpers sanitize names, extract room codes from invite URLs, and build URLs', () => {
   assert.equal(sanitizePlayerName('  Minh <script>  '), 'Minh script');
   assert.equal(sanitizePlayerName('   '), 'Kỳ Thủ');
   assert.equal(normalizeRoomCode('ab-c 123'), 'ABC123');
+  assert.equal(extractRoomCodeFromInput('  #k7m9p2  '), 'K7M9P2');
+  assert.equal(
+    extractRoomCodeFromInput('https://lucian.dev/game?play=chess&room=ab45cd&utm=share'),
+    'AB45CD'
+  );
+  assert.equal(
+    extractRoomCodeFromInput('/game?play=xiangqi&room=xq99zz'),
+    'XQ99ZZ'
+  );
   assert.equal(
     buildOnlineInviteUrl('https://thuan.dev/', 'xiangqi', 'k7m9p2'),
     'https://thuan.dev/game?play=xiangqi&room=K7M9P2'
@@ -87,10 +101,13 @@ test('Xiangqi online room: quickMatch pairs players, validates Cannon & Flying G
   assert.equal(mgr.listPublicRooms('xiangqi').length, 1);
   assert.equal(mgr.listPublicRooms('chess').length, 0);
 
-  // Joining Xiangqi room while expecting Chess fails cleanly
+  // Joining Xiangqi room while expecting Chess fails cleanly with targetGameType
   const mismatch = mgr.joinRoom('xq2', q1.roomCode, 'Wrong Game', { expectedGameType: 'chess' });
   assert.equal(mismatch.ok, false);
-  if (!mismatch.ok) assert.equal(mismatch.code, 'GAME_MISMATCH');
+  if (!mismatch.ok) {
+    assert.equal(mismatch.code, 'GAME_MISMATCH');
+    assert.equal(mismatch.targetGameType, 'xiangqi');
+  }
 
   // P2 quick-matches -> pairs into P1's room
   const q2 = mgr.quickMatch('xq2', 'xiangqi', 'Kỳ Thủ Đen', 'rapid_10');
@@ -186,3 +203,63 @@ test('Reconnection, spectator cap/join, chat sanitization, and clock timeout fla
   assert.equal(timeoutSnap?.chess?.result.winner, 'black');
   assert.equal(timeoutSnap?.chess?.result.reason, 'timeout');
 });
+
+test('keepSeat soft-pause preserves active match across leave & server persistence restore, while full leave forfeits', () => {
+  let clock = 8_000_000;
+  const mgr1 = new OnlineBoardRoomManager({ now: () => clock, random: () => 0.25 });
+
+  const c = mgr1.createRoom('w-tok', 'Minh Trắng', {
+    gameType: 'chess',
+    seatPref: 'first',
+    isPublic: false,
+    timeControl: 'rapid_10',
+  });
+  assert.equal(c.ok, true);
+  if (!c.ok) return;
+
+  assert.equal(mgr1.joinRoom('b-tok', c.roomCode, 'Lan Đen').ok, true);
+  clock += 3_000;
+  assert.equal(mgr1.submitMove('w-tok', c.roomCode, { row: 6, col: 4 }, { row: 4, col: 4 }).ok, true);
+
+  // Soft-leave (Tạm Rời) keeps seat and keeps room 'playing', while marking w-tok suspended
+  const softLeave = mgr1.leaveRoom('w-tok', c.roomCode, { keepSeat: true });
+  assert.equal(softLeave.ok, true);
+  if (softLeave.ok) {
+    assert.deepEqual(softLeave.affectedTokens, ['b-tok']);
+  }
+  assert.equal(mgr1.isPlayerSuspended('w-tok'), true);
+  assert.equal(mgr1.isPlayerSuspended('b-tok'), false);
+  const snapAfterSoft = mgr1.getSnapshotForToken(c.roomCode, 'b-tok');
+  assert.equal(snapAfterSoft?.status, 'playing');
+  assert.equal(snapAfterSoft?.players.white?.connected, false);
+  assert.equal(snapAfterSoft?.players.white?.left, false);
+  assert.equal(mgr1.getPlayerRoomCode('w-tok'), c.roomCode);
+
+  // Persist to JSON and restore into a brand new manager instance (simulating server restart)
+  const persisted = mgr1.exportPersistedState();
+  assert.equal(persisted.length, 1);
+
+  const mgr2 = new OnlineBoardRoomManager({ now: () => clock + 5_000 });
+  const restoredCount = mgr2.importPersistedState(persisted, { markDisconnectedOnBoot: true });
+  assert.equal(restoredCount, 1);
+  assert.equal(mgr2.isPlayerSuspended('w-tok'), true);
+
+  // Both players reclaim seats seamlessly with move history preserved
+  assert.equal(mgr2.getPlayerRoomCode('w-tok'), c.roomCode);
+  const rejoinW = mgr2.joinRoom('w-tok', c.roomCode, 'Minh Trắng');
+  assert.equal(rejoinW.ok, true);
+  assert.equal(mgr2.isPlayerSuspended('w-tok'), false);
+  const resumedSnap = mgr2.getSnapshotForToken(c.roomCode, 'w-tok');
+  assert.equal(resumedSnap?.status, 'playing');
+  assert.equal(resumedSnap?.chess?.moveHistory.length, 1);
+  assert.equal(resumedSnap?.chess?.lastMove?.notation, 'e4');
+  assert.equal(resumedSnap?.players.white?.connected, true);
+
+  // Full leave forfeits the match
+  assert.equal(mgr2.leaveRoom('w-tok', c.roomCode, { keepSeat: false }).ok, true);
+  const forfeited = mgr2.getSnapshotForToken(c.roomCode, 'b-tok');
+  assert.equal(forfeited?.status, 'finished');
+  assert.equal(forfeited?.chess?.result.winner, 'black');
+  assert.equal(forfeited?.chess?.result.reason, 'resign');
+});
+

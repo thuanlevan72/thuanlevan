@@ -177,11 +177,11 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
         const bh = Math.max(3, level * (h - 2));
         ctx.fillStyle = isPlaying
           ? theme === 'dark'
-            ? '#B7A4FF'
-            : '#6A57F2'
+            ? '#5CE2AE'
+            : '#169C68'
           : theme === 'dark'
-          ? 'rgba(244, 240, 232, 0.25)'
-          : 'rgba(22, 21, 27, 0.2)';
+          ? 'rgba(242, 245, 237, 0.25)'
+          : 'rgba(18, 26, 21, 0.2)';
         ctx.beginPath();
         ctx.roundRect(i * (bw + gap), h - bh, bw, bh, 1.5);
         ctx.fill();
@@ -261,7 +261,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full blur-2xl transition-opacity duration-500 ${
-          isPlaying ? 'opacity-70 bg-[#6A57F2]/30' : 'opacity-25 bg-[#2F8FE0]/20'
+          isPlaying ? 'opacity-70 bg-[#169C68]/30' : 'opacity-25 bg-[#0EA5A4]/20'
         }`}
       />
 
@@ -306,7 +306,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             aria-label={isPlaying ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền'}
             className={`w-7 h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
               isPlaying
-                ? 'bg-[var(--ux-mint)] text-[#07080D]'
+                ? 'bg-[var(--ux-mint)] text-[#070C09]'
                 : 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] hover:opacity-90'
             }`}
           >

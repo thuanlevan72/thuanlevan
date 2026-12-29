@@ -254,12 +254,12 @@ export function GallerySection({
           <figure
             id="timelapse-featured-stage"
             data-gallery-card="true"
-            className="lg:col-span-12 rounded-3xl overflow-hidden shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_28px_60px_-24px_rgba(10,8,30,0.65)] bg-[#0B0C13] text-[#F4F0E8] grid grid-cols-1 lg:grid-cols-12 items-stretch"
+            className="lg:col-span-12 rounded-3xl overflow-hidden shadow-[0_0_0_1px_rgba(242,245,237,0.12),0_28px_60px_-24px_rgba(7,20,14,0.65)] bg-[#0B120E] text-[#F2F5ED] grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
-            <div className="lg:col-span-7 relative min-h-[380px] sm:min-h-[470px] lg:min-h-[520px] bg-[#07080D] flex items-center justify-center overflow-hidden">
+            <div className="lg:col-span-7 relative min-h-[380px] sm:min-h-[470px] lg:min-h-[520px] bg-[#070C09] flex items-center justify-center overflow-hidden">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(106,87,242,0.18),transparent_68%)] pointer-events-none"
+                className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(22,156,104,0.18),transparent_68%)] pointer-events-none"
               />
 
               {inlinePlayingVideoId === videoSpotlight.id ? (
@@ -271,7 +271,7 @@ export function GallerySection({
                   loop
                   muted
                   playsInline
-                  className="relative z-10 w-full h-full max-h-[540px] object-contain bg-[#07080D]"
+                  className="relative z-10 w-full h-full max-h-[540px] object-contain bg-[#070C09]"
                 />
               ) : (
                 <button
@@ -289,8 +289,8 @@ export function GallerySection({
                     decoding="async"
                     className="w-full h-full max-h-[540px] object-cover object-[50%_58%] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#07080D]/85 via-[#07080D]/20 to-transparent flex flex-col items-center justify-center gap-3">
-                    <span className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#6A57F2]/90 hover:bg-[#6A57F2] text-white border border-white/35 flex items-center justify-center shadow-[0_18px_40px_-8px_rgba(106,87,242,0.75)] transition-transform duration-200 group-hover:scale-105">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#070C09]/85 via-[#070C09]/20 to-transparent flex flex-col items-center justify-center gap-3">
+                    <span className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#169C68]/90 hover:bg-[#169C68] text-white border border-white/35 flex items-center justify-center shadow-[0_18px_40px_-8px_rgba(22,156,104,0.75)] transition-transform duration-200 group-hover:scale-105">
                       <Play className="w-7 h-7 ml-1" aria-hidden="true" />
                     </span>
                     <span className="text-xs sm:text-sm font-medium text-white/95 tracking-wide">
@@ -303,7 +303,7 @@ export function GallerySection({
 
             <figcaption className="lg:col-span-5 p-6 sm:p-9 lg:p-10 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-l border-white/10">
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#B7A4FF] font-medium">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#5CE2AE] font-medium">
                   <Film className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Không Gian Tâm Điểm · Video Timelapse</span>
                   <span aria-hidden="true" className="text-white/30">
@@ -319,17 +319,17 @@ export function GallerySection({
                     <button
                       type="button"
                       onClick={() => onSelectArtwork(videoSpotlight, visibleArtworks)}
-                      className="text-left hover:text-[#B7A4FF] transition-colors cursor-pointer"
+                      className="text-left hover:text-[#5CE2AE] transition-colors cursor-pointer"
                     >
                       {videoSpotlight.title}
                     </button>
                   </h2>
-                  <p className="text-xs sm:text-sm font-medium text-[#7DB4FF]">
+                  <p className="text-xs sm:text-sm font-medium text-[#5CD1C5]">
                     {videoSpotlight.subtitle}
                   </p>
                 </div>
 
-                <p className="text-sm sm:text-base text-[#F4F0E8]/75 leading-relaxed text-pretty">
+                <p className="text-sm sm:text-base text-[#F2F5ED]/75 leading-relaxed text-pretty">
                   {videoSpotlight.story}
                 </p>
               </div>
@@ -361,7 +361,7 @@ export function GallerySection({
                     <button
                       type="button"
                       onClick={() => setInlinePlayingVideoId(videoSpotlight.id)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#6A57F2] hover:bg-[#5B47E6] text-white text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-8px_rgba(106,87,242,0.65)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white text-xs sm:text-sm font-semibold shadow-[0_10px_24px_-8px_rgba(22,156,104,0.65)] transition-colors cursor-pointer"
                     >
                       <Play className="w-4 h-4" aria-hidden="true" />
                       <span>Phát Video Ngay</span>
@@ -370,7 +370,7 @@ export function GallerySection({
                   <button
                     type="button"
                     onClick={() => onSelectArtwork(videoSpotlight, visibleArtworks)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 hover:border-[#B7A4FF]/60 bg-white/5 text-[#F4F0E8] hover:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 hover:border-[#5CE2AE]/60 bg-white/5 text-[#F2F5ED] hover:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                   >
                     <Expand className="w-4 h-4" aria-hidden="true" />
                     <span>Mở Toàn Màn Hình</span>
@@ -411,7 +411,7 @@ export function GallerySection({
               setSearchQuery('');
               setSelectedCategory('all');
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#13294B] dark:bg-[#0284C7] dark:hover:bg-[#0369A1] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#121A15] hover:bg-[#169C68] dark:bg-[#169C68] dark:hover:bg-[#117E53] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
           >
             Xem Toàn Bộ ({counts.all} Tác Phẩm)
           </button>
@@ -445,10 +445,10 @@ export function GallerySection({
                     type="button"
                     onClick={() => onSelectArtwork(artwork, visibleArtworks)}
                     aria-label={`Xem chi tiết tác phẩm ${artwork.title}`}
-                    className="relative sm:col-span-6 min-h-[280px] sm:min-h-[360px] overflow-hidden bg-[#07080D] text-left cursor-pointer"
+                    className="relative sm:col-span-6 min-h-[280px] sm:min-h-[360px] overflow-hidden bg-[#070C09] text-left cursor-pointer"
                   >
                     {hasFailed ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#07080D] text-[#F4F0E8]">
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#070C09] text-[#F4F0E8]">
                         <p className="font-display text-xl font-semibold">{artwork.title}</p>
                         <p className="text-xs text-white/60 mt-1">{artwork.specs.format}</p>
                       </div>
@@ -467,7 +467,7 @@ export function GallerySection({
                         className={`w-full h-full object-cover ${objectPosClass} transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]`}
                       />
                     )}
-                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#07080D]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#070C09]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                       <Expand className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </button>
@@ -518,7 +518,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className={`${spanClass} cv-gallery-card group relative rounded-3xl overflow-hidden bg-[#07080D] shadow-[0_0_0_1px_var(--ux-line),0_16px_38px_-20px_var(--ux-shadow-strong)] hover:shadow-[0_0_0_1px_var(--ux-accent),0_22px_48px_-18px_var(--ux-shadow-strong)] transition-all duration-300`}
+                className={`${spanClass} cv-gallery-card group relative rounded-3xl overflow-hidden bg-[#070C09] shadow-[0_0_0_1px_var(--ux-line),0_16px_38px_-20px_var(--ux-shadow-strong)] hover:shadow-[0_0_0_1px_var(--ux-accent),0_22px_48px_-18px_var(--ux-shadow-strong)] transition-all duration-300`}
               >
                 <button
                   type="button"
@@ -527,7 +527,7 @@ export function GallerySection({
                   className="relative w-full h-[300px] sm:h-[340px] lg:h-[360px] block text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ux-accent)]"
                 >
                   {hasFailed ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#07080D] text-[#F4F0E8]">
+                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#13141C] to-[#070C09] text-[#F4F0E8]">
                       <p className="font-display text-xl font-semibold">{artwork.title}</p>
                       <p className="text-xs text-white/60 mt-1">{artwork.specs.format}</p>
                     </div>
@@ -547,21 +547,21 @@ export function GallerySection({
                     />
                   )}
 
-                  <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#07080D]/95 via-[#0D0E16]/65 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#070C09]/95 via-[#0F1713]/65 to-transparent pointer-events-none" />
 
                   <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
                     {isVideo && (
-                      <span className="w-8 h-8 rounded-full bg-[#6A57F2]/90 text-white border border-white/30 flex items-center justify-center shadow-md">
+                      <span className="w-8 h-8 rounded-full bg-[#169C68]/90 text-white border border-white/30 flex items-center justify-center shadow-md">
                         <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
                       </span>
                     )}
-                    <span className="w-8 h-8 rounded-full bg-[#07080D]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
+                    <span className="w-8 h-8 rounded-full bg-[#070C09]/80 border border-white/25 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
                       <Expand className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </div>
 
                   <figcaption className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-white space-y-1.5">
-                    <div className="flex items-center gap-2 text-[11px] text-[#B7A4FF] font-medium">
+                    <div className="flex items-center gap-2 text-[11px] text-[#5CE2AE] font-medium">
                       <span className="truncate">{artwork.categoryLabel}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums text-white/75 shrink-0">
@@ -737,7 +737,7 @@ export function GallerySection({
                     <button
                       type="button"
                       onClick={() => onSelectArtwork(artwork, visibleArtworks)}
-                      className="text-left hover:text-[#0284C7] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+                      className="text-left hover:text-[#169C68] dark:hover:text-[#5CE2AE] transition-colors cursor-pointer"
                     >
                       {artwork.title}
                     </button>
@@ -769,7 +769,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className={`cv-gallery-card group flex flex-col justify-between rounded-3xl overflow-hidden border border-[#BFDBFE] dark:border-[#1E3A5F] bg-white dark:bg-[#0B1220] shadow-[0_18px_40px_-20px_rgba(29,78,216,0.28)] ${
+                className={`cv-gallery-card group flex flex-col justify-between rounded-3xl overflow-hidden border border-[#CBE6D6] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1410] shadow-[0_18px_40px_-20px_rgba(22,156,104,0.24)] ${
                   isWideStage ? 'md:col-span-2' : ''
                 }`}
               >
@@ -777,7 +777,7 @@ export function GallerySection({
                   type="button"
                   onClick={() => onSelectArtwork(artwork, visibleArtworks)}
                   aria-label={`Xem chi tiết tác phẩm ${artwork.title}`}
-                  className="relative w-full h-[280px] sm:h-[320px] overflow-hidden bg-[#060B14] block text-left cursor-pointer"
+                  className="relative w-full h-[280px] sm:h-[320px] overflow-hidden bg-[#06100B] block text-left cursor-pointer"
                 >
                   {hasFailed ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white">
@@ -798,7 +798,7 @@ export function GallerySection({
                       className={`w-full h-full object-cover ${objectPosClass} transition-transform duration-500 group-hover:scale-[1.04]`}
                     />
                   )}
-                  <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0284C7] text-white flex items-center justify-center shadow-lg opacity-90 group-hover:opacity-100">
+                  <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#169C68] text-white flex items-center justify-center shadow-lg opacity-90 group-hover:opacity-100">
                     {isVideo ? (
                       <Play className="w-4 h-4 ml-0.5" aria-hidden="true" />
                     ) : (
@@ -807,31 +807,31 @@ export function GallerySection({
                   </span>
                 </button>
 
-                <figcaption className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between bg-gradient-to-b from-white to-[#F4F8FF] dark:from-[#0B1220] dark:to-[#08101D]">
+                <figcaption className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between bg-gradient-to-b from-white to-[#F2FAF5] dark:from-[#0F1713] dark:to-[#08100C]">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                      <span className="font-bold text-[#1D4ED8] dark:text-[#38BDF8] truncate">
+                      <span className="font-bold text-[#169C68] dark:text-[#5CE2AE] truncate">
                         {artwork.categoryLabel}
                       </span>
-                      <span className="text-[#475569] dark:text-[#94A3B8] shrink-0">
+                      <span className="text-[#49574E] dark:text-[#94A3B8] shrink-0">
                         {artwork.year}
                       </span>
                     </div>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#070B14] dark:text-white leading-snug">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#121A15] dark:text-white leading-snug">
                       <button
                         type="button"
                         onClick={() => onSelectArtwork(artwork, visibleArtworks)}
-                        className="text-left hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+                        className="text-left hover:text-[#169C68] dark:hover:text-[#5CE2AE] transition-colors cursor-pointer"
                       >
                         {artwork.title}
                       </button>
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed line-clamp-3">
+                    <p className="text-xs sm:text-sm text-[#49574E] dark:text-[#CBD5E1] leading-relaxed line-clamp-3">
                       {artwork.story}
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-[#DBEAFE] dark:border-[#1E3A5F] flex items-center justify-between text-xs font-mono text-[#0369A1] dark:text-[#7DD3FC]">
+                  <div className="pt-3 border-t border-[#DCEAE1] dark:border-[#1E3B2E] flex items-center justify-between text-xs font-mono text-[#117E53] dark:text-[#5CD1C5]">
                     <span>{artwork.specs.fileSize}</span>
                     <span>{artwork.specs.aspect}</span>
                   </div>
@@ -856,7 +856,7 @@ export function GallerySection({
               <figure
                 key={artwork.id}
                 data-gallery-card="true"
-                className="cv-gallery-card break-inside-avoid mb-5 sm:mb-6 group rounded-2xl overflow-hidden border-2 border-[#0F172A] dark:border-[#2DD4BF]/60 bg-white dark:bg-[#0B1220] shadow-[6px_6px_0px_#2563EB] dark:shadow-[6px_6px_0px_#0D9488]"
+                className="cv-gallery-card break-inside-avoid mb-5 sm:mb-6 group rounded-2xl overflow-hidden border-2 border-[#121A15] dark:border-[#5CE2AE]/60 bg-white dark:bg-[#0F1713] shadow-[6px_6px_0px_#169C68] dark:shadow-[6px_6px_0px_#0D9488]"
               >
                 <button
                   type="button"
@@ -865,7 +865,7 @@ export function GallerySection({
                   className="relative w-full block text-left cursor-pointer overflow-hidden"
                 >
                   {hasFailed ? (
-                    <div className="aspect-[4/3] w-full flex flex-col items-center justify-center p-6 text-center bg-[#0B1220] text-white">
+                    <div className="aspect-[4/3] w-full flex flex-col items-center justify-center p-6 text-center bg-[#0F1713] text-white">
                       <p className="font-display text-xl font-bold">{artwork.title}</p>
                     </div>
                   ) : (
@@ -883,26 +883,26 @@ export function GallerySection({
                       className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   )}
-                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#2563EB] dark:bg-[#0D9488] text-white font-mono text-[11px] font-bold shadow">
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#169C68] dark:bg-[#0D9488] text-white font-mono text-[11px] font-bold shadow">
                     #{String(index + 1).padStart(2, '0')}
                   </span>
                   {isVideo && (
-                    <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0F172A] text-white flex items-center justify-center">
+                    <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#121A15] text-white flex items-center justify-center">
                       <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
                     </span>
                   )}
                 </button>
 
-                <figcaption className="p-4 sm:p-5 space-y-1.5 bg-white dark:bg-[#0B1220] border-t-2 border-[#0F172A] dark:border-[#1E3A5F]">
-                  <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#0D9488] dark:text-[#2DD4BF]">
+                <figcaption className="p-4 sm:p-5 space-y-1.5 bg-white dark:bg-[#0F1713] border-t-2 border-[#121A15] dark:border-[#1E3B2E]">
+                  <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#0D9488] dark:text-[#5CE2AE]">
                     <span className="truncate">{artwork.categoryLabel}</span>
                     <span className="shrink-0">{artwork.year}</span>
                   </div>
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F172A] dark:text-white leading-snug">
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#121A15] dark:text-white leading-snug">
                     <button
                       type="button"
                       onClick={() => onSelectArtwork(artwork, visibleArtworks)}
-                      className="text-left hover:text-[#2563EB] dark:hover:text-[#38BDF8] transition-colors cursor-pointer"
+                      className="text-left hover:text-[#169C68] dark:hover:text-[#5CE2AE] transition-colors cursor-pointer"
                     >
                       {artwork.title}
                     </button>

@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../utils/portfolioLogic.ts';
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts';
-import { normalizeRoomCode } from '../utils/onlineBoardProtocol.ts';
+import { extractRoomCodeFromInput, type OnlineBoardGameType } from '../utils/onlineBoardProtocol.ts';
+import {
+  markResumableAutoResume,
+  readLatestResumableOnlineMatch,
+} from '../hooks/useOnlineBoardMatch.ts';
 import { LazyLoadErrorBoundary } from './LazyLoadErrorBoundary.tsx';
 import { PwaInstallButton } from './PwaInstallControls.tsx';
 
@@ -440,14 +444,20 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
       ) {
         return 'fe_academy';
       }
+      if (!playParam) {
+        const resumable = readLatestResumableOnlineMatch();
+        if (resumable?.autoResumeOnReopen) {
+          return resumable.gameType;
+        }
+      }
     }
     return 'xiangqi';
   });
 
-  const [initialOnlineRoom] = useState<{ game: GameId; roomCode: string } | null>(() => {
+  const [initialOnlineRoom, setInitialOnlineRoom] = useState<{ game: GameId; roomCode: string } | null>(() => {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
-    const cleanCode = normalizeRoomCode(params.get('room') ?? '');
+    const cleanCode = extractRoomCodeFromInput(params.get('room') ?? '');
     if (cleanCode.length < 4) return null;
     const playParam = (params.get('play') ?? '').toLowerCase();
     if (playParam === 'chess' || playParam === 'covua' || playParam === 'co-vua' || playParam === 'co_vua') {
@@ -455,6 +465,25 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
     }
     return { game: 'xiangqi', roomCode: cleanCode };
   });
+
+  const [backgroundResumable, setBackgroundResumable] = useState(() =>
+    readLatestResumableOnlineMatch()
+  );
+
+  useEffect(() => {
+    setBackgroundResumable(readLatestResumableOnlineMatch());
+  }, [activeGame]);
+
+  const handleSwitchGameWithRoom = useCallback(
+    (targetGame: OnlineBoardGameType, roomCode: string) => {
+      const cleanCode = extractRoomCodeFromInput(roomCode);
+      if (cleanCode.length >= 4) {
+        setInitialOnlineRoom({ game: targetGame, roomCode: cleanCode });
+      }
+      setActiveGame(targetGame);
+    },
+    []
+  );
 
   const [selectedCategory, setSelectedCategory] = useState<GameHubCategoryId>('all');
   const [hubExpanded, setHubExpanded] = useState<boolean>(false);
@@ -571,7 +600,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
           <div className="flex items-center gap-2 shrink-0">
             <div
               aria-hidden="true"
-              className="w-8 h-8 mobile-ls:w-6 mobile-ls:h-6 rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgba(106,87,242,0.5)]"
+              className="w-8 h-8 mobile-ls:w-6 mobile-ls:h-6 rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgba(22,156,104,0.48)]"
             >
               <Gamepad2 className="w-4 h-4 mobile-ls:w-3.5 mobile-ls:h-3.5" />
             </div>
@@ -780,6 +809,34 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
         )}
       </div>
 
+      {backgroundResumable && activeGame !== backgroundResumable.gameType && (
+        <div
+          data-testid="hub-background-resumable-banner"
+          className="rounded-xl border border-[var(--ux-accent)]/40 bg-[var(--ux-accent-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="font-medium text-[var(--ux-ink)]">
+            Bạn đang có ván{' '}
+            <strong>{backgroundResumable.gameType === 'chess' ? 'Cờ Vua' : 'Cờ Tướng'} Online</strong>{' '}
+            đánh dở tại phòng <span className="font-mono font-bold">#{backgroundResumable.roomCode}</span>
+            {backgroundResumable.opponentName ? ` (vs ${backgroundResumable.opponentName})` : ''}.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              markResumableAutoResume(backgroundResumable.gameType, true);
+              setInitialOnlineRoom({
+                game: backgroundResumable.gameType,
+                roomCode: backgroundResumable.roomCode,
+              });
+              setActiveGame(backgroundResumable.gameType);
+            }}
+            className="min-h-[32px] px-3 py-1 rounded-lg bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] font-bold text-xs cursor-pointer"
+          >
+            Quay Lại Đánh Tiếp
+          </button>
+        </div>
+      )}
+
       {/* Active Game Viewport (supports native + CSS fallback Fullscreen via F11 / Esc) */}
       <div
         ref={gameViewportRef}
@@ -841,6 +898,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                   initialOnlineRoomCode={
                     initialOnlineRoom?.game === 'xiangqi' ? initialOnlineRoom.roomCode : null
                   }
+                  onSwitchGameWithRoom={handleSwitchGameWithRoom}
                 />
               )}
               {activeGame === 'chess' && (
@@ -850,6 +908,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                   initialOnlineRoomCode={
                     initialOnlineRoom?.game === 'chess' ? initialOnlineRoom.roomCode : null
                   }
+                  onSwitchGameWithRoom={handleSwitchGameWithRoom}
                 />
               )}
               {activeGame === 'cat_finder' && (
