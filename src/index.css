@@ -188,6 +188,7 @@
   /* Apple Liquid Glass surface upgrade for soft cards */
   .soft-card,
   .ux-surface-card {
+    contain: layout style;
     background: var(--lg-meniscus), var(--lg-bg);
     -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.02);
     backdrop-filter: blur(20px) saturate(190%) brightness(1.02);
@@ -324,6 +325,7 @@
 }
 
 .ux-aurora-orb {
+  will-change: transform;
   animation: ux-aurora-drift 12s ease-in-out infinite alternate;
 }
 
@@ -791,6 +793,12 @@
   .ux-liquid-dark {
     background: rgba(11, 19, 15, 0.96);
   }
+}
+
+html[data-tab-hidden="true"] *,
+html[data-tab-hidden="true"] *::before,
+html[data-tab-hidden="true"] *::after {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

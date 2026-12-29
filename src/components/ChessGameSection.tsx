@@ -70,6 +70,7 @@ import { BoardPuzzleModal } from './BoardPuzzleModal.tsx';
 import { CHESS_PUZZLES } from '../utils/boardPuzzles.ts';
 import { loadGameHubProfile, recordBoardMatchResult } from '../utils/gameHubProfile.ts';
 import type { BoardPixelFxCanvasEngine } from '../utils/boardPixelFxEngine.ts';
+import { BoardElapsedClock } from './BoardElapsedClock.tsx';
 import {
   BoardFxEventKind,
   PIXEL_FX_PACK_LABELS,
@@ -310,7 +311,8 @@ export function ChessGameSection({
     winner: null,
   });
   const [isAiThinking, setIsAiThinking] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [elapsedResetEpoch, setElapsedResetEpoch] = useState(0);
+  const elapsedSecondsRef = useRef(0);
   const [reviewPlyIndex, setReviewPlyIndex] = useState<number | null>(null);
   const [hintThinking, setHintThinking] = useState<boolean>(false);
   const [timeControlId, setTimeControlId] = useState<OfflineChessTimeControlId>('unlimited');
@@ -543,14 +545,7 @@ export function ChessGameSection({
     };
   }, [effectiveGameState]);
 
-  // Match timer
-  useEffect(() => {
-    if (effectiveGameState !== 'playing') return;
-    const id = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [effectiveGameState]);
+  // Match timer lives inside memoized <BoardElapsedClock /> to prevent full-tree 1s re-renders
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current !== null) {
@@ -1040,7 +1035,8 @@ export function ChessGameSection({
       setLegalTargets([]);
       setPendingPromotion(null);
       setHintMove(null);
-      setElapsedSeconds(0);
+      elapsedSecondsRef.current = 0;
+      setElapsedResetEpoch((e) => e + 1);
       slideAnimRef.current = null;
       prevOnlineSyncRef.current = {
         roomCode: onlineSnap.roomCode,
@@ -1177,7 +1173,8 @@ export function ChessGameSection({
       const tc = OFFLINE_CHESS_TIME_CONTROLS.find((t) => t.id === timeControlId);
       setOfflineClocksMs({ white: tc?.baseMs ?? 0, black: tc?.baseMs ?? 0 });
       setGameResult({ status: 'ongoing', reason: null, winner: null });
-      setElapsedSeconds(0);
+      elapsedSecondsRef.current = 0;
+      setElapsedResetEpoch((e) => e + 1);
       setIsAiThinking(activeMode === 'ai' && activeSide === 'black');
       setGameState('playing');
       slideAnimRef.current = null;
@@ -1201,6 +1198,7 @@ export function ChessGameSection({
       return;
     }
     const tick = window.setInterval(() => {
+      if (document.hidden) return;
       setOfflineClocksMs((prev) => {
         const nextVal = Math.max(0, prev[sideToMove] - 250);
         if (nextVal <= 0 && prev[sideToMove] > 0) {
@@ -1941,9 +1939,15 @@ export function ChessGameSection({
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                 }`}
               >
-                {isOnlineMode && online.displayClocksMs
-                  ? formatClockMs(online.displayClocksMs[topSide] ?? 0)
-                  : formatDuration(elapsedSeconds)}
+                {isOnlineMode && online.displayClocksMs ? (
+                  formatClockMs(online.displayClocksMs[topSide] ?? 0)
+                ) : (
+                  <BoardElapsedClock
+                    running={effectiveGameState === 'playing'}
+                    resetEpoch={elapsedResetEpoch}
+                    elapsedRef={elapsedSecondsRef}
+                  />
+                )}
               </span>
             </div>
           </div>
@@ -2287,7 +2291,7 @@ export function ChessGameSection({
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
                       <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
-                        {formatDuration(elapsedSeconds)}
+                        {formatDuration(elapsedSecondsRef.current)}
                       </div>
                     </div>
                   </div>
@@ -2351,7 +2355,7 @@ export function ChessGameSection({
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
                       <div className="font-mono text-base font-bold tabular-nums">
-                        {formatDuration(elapsedSeconds)}
+                        {formatDuration(elapsedSecondsRef.current)}
                       </div>
                     </div>
                     <div>

@@ -1,4 +1,5 @@
 import type { CatSoundCategory } from './catFinderEngine.ts';
+import { bindAutoDisconnect } from './audioCleanup.ts';
 
 class CatFinderAudioEngine {
   private ctx: AudioContext | null = null;
@@ -66,6 +67,7 @@ class CatFinderAudioEngine {
       sub.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
+      bindAutoDisconnect(osc, sub, filter, gain);
 
       osc.start(now);
       sub.start(now);
@@ -364,6 +366,7 @@ class CatFinderAudioEngine {
     this.ensureContext();
     const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46];
     this.bgmTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running') return;
       const freq = melody[this.bgmStep % melody.length];
@@ -378,6 +381,7 @@ class CatFinderAudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      bindAutoDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.56);
     }, 620);

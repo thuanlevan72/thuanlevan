@@ -600,11 +600,9 @@ export function ThanhMinhGameSection({
     if (io && observedCanvas) io.observe(observedCanvas);
 
     const frame = (now: number) => {
+      rafId = 0;
       if (typeof document !== 'undefined' && document.hidden) {
         lastTime = now;
-        if (screenMode === 'playing' || screenMode === 'ending_cutscene') {
-          rafId = requestAnimationFrame(frame);
-        }
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -769,9 +767,24 @@ export function ThanhMinhGameSection({
       }
     };
 
-    rafId = requestAnimationFrame(frame);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0 && (screenMode === 'playing' || screenMode === 'ending_cutscene')) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(frame);
+    }
     return () => {
-      cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
       io?.disconnect();
     };
   }, [screenMode]);
@@ -810,7 +823,7 @@ export function ThanhMinhGameSection({
   useEffect(() => {
     if (screenMode !== 'playing') return;
     const id = window.setInterval(() => {
-      if (screenModeRef.current === 'playing') {
+      if (!document.hidden && screenModeRef.current === 'playing') {
         performSave('auto', true);
       }
     }, 10000);

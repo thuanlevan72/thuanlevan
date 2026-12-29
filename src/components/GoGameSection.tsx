@@ -417,43 +417,72 @@ export default function GoGameSection({
     };
   }, [difficulty, getGoWorker, isOnline, mode, playerSide, scoringMode, state]);
 
-  // Canvas animation loop
+  const canvasSizeRef = useRef<{ width: number; height: number }>({ width: 520, height: 520 });
+
+  // Track canvas size via ResizeObserver (avoids forced layout reflow on every frame)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const syncSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvasSizeRef.current = { width: rect.width, height: rect.height };
+      }
+    };
+    syncSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', syncSize);
+      return () => window.removeEventListener('resize', syncSize);
+    }
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+
+  // On-demand Canvas render & animation loop (0% CPU when idle or tab is hidden)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let rafId = 0;
+    let cancelled = false;
     let lastTs = performance.now();
 
     const draw = (ts: number) => {
-      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      rafId = 0;
+      if (cancelled) return;
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const rect = canvas.getBoundingClientRect();
-      const targetW = Math.max(240, Math.round(rect.width * dpr));
-      const targetH = Math.max(240, Math.round(rect.height * dpr));
+      const { width, height } = canvasSizeRef.current;
+      const targetW = Math.max(240, Math.round(width * dpr));
+      const targetH = Math.max(240, Math.round(height * dpr));
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Update FX
-      particlesRef.current = particlesRef.current
-        .map((p) => ({
-          ...p,
-          x: p.x + p.vx * dt,
-          y: p.y + p.vy * dt,
-          life: p.life - dt,
-        }))
-        .filter((p) => p.life > 0);
-      shockwavesRef.current = shockwavesRef.current
-        .map((s) => ({ ...s, life: s.life - dt }))
-        .filter((s) => s.life > 0);
+      // Update FX only when active (zero idle array allocations)
+      if (particlesRef.current.length > 0) {
+        particlesRef.current = particlesRef.current
+          .map((p) => ({
+            ...p,
+            x: p.x + p.vx * dt,
+            y: p.y + p.vy * dt,
+            life: p.life - dt,
+          }))
+          .filter((p) => p.life > 0);
+      }
+      if (shockwavesRef.current.length > 0) {
+        shockwavesRef.current = shockwavesRef.current
+          .map((s) => ({ ...s, life: s.life - dt }))
+          .filter((s) => s.life > 0);
+      }
 
-      const geo = computeGoGeometry(rect.width, rect.height, activeState.boardSize);
+      const geo = computeGoGeometry(width, height, activeState.boardSize);
       renderGoBoard(ctx, geo, {
         board: activeState.board,
         sideToMove: activeState.sideToMove,
@@ -470,11 +499,34 @@ export default function GoGameSection({
         timeSec: ts / 1000,
       });
 
-      rafId = window.requestAnimationFrame(draw);
+      const needsLoop =
+        particlesRef.current.length > 0 ||
+        shockwavesRef.current.length > 0 ||
+        atariKeys.size > 0;
+      if (needsLoop && !document.hidden) {
+        rafId = window.requestAnimationFrame(draw);
+      }
     };
 
-    rafId = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    draw(performance.now());
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
   }, [activeState, atariKeys, canInteract, deadScorePreview, deadStoneKeys, hintCoord, hoverCoord, scoringMode, theme]);
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {

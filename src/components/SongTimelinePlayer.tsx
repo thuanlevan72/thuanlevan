@@ -825,25 +825,50 @@ export function SongTimelinePlayer({
     ctx.restore();
   };
 
+  const drawTimelineRef = useRef(drawTimeline);
+  drawTimelineRef.current = drawTimeline;
+
+  // Redraw immediately when timeline state updates
   useEffect(() => {
+    drawTimelineRef.current();
+  });
+
+  // Stable single resize listener
+  useEffect(() => {
+    const handleResize = () => drawTimelineRef.current();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Playback rAF loop (pauses cleanly when tab is hidden)
+  useEffect(() => {
+    if (!isPlaying) return;
     let rafId = 0;
     const renderLoop = () => {
-      drawTimeline();
-      if (isPlaying) {
+      rafId = 0;
+      if (document.hidden) return;
+      drawTimelineRef.current();
+      rafId = requestAnimationFrame(renderLoop);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
         rafId = requestAnimationFrame(renderLoop);
       }
     };
-    drawTimeline();
-    if (isPlaying) {
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) {
       rafId = requestAnimationFrame(renderLoop);
     }
-    const handleResize = () => drawTimeline();
-    window.addEventListener('resize', handleResize);
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
-  });
+  }, [isPlaying]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

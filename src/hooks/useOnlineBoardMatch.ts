@@ -319,10 +319,11 @@ export function useOnlineBoardMatch({
   const roomSnapshotRef = useRef<OnlineRoomSnapshot | null>(null);
   roomSnapshotRef.current = roomSnapshot;
 
-  // Keep primary token lock alive while tab is open
+  // Keep primary token lock alive only when online mode is active & tab is visible
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!enabled || typeof window === 'undefined') return;
     const heartbeatLock = () => {
+      if (document.hidden) return;
       try {
         const primary = window.localStorage.getItem(PRIMARY_TOKEN_STORAGE_KEY);
         if (primary === playerTokenRef.current) {
@@ -343,7 +344,7 @@ export function useOnlineBoardMatch({
       window.removeEventListener('pagehide', onPageHide);
       releasePrimaryLock(playerTokenRef.current);
     };
-  }, []);
+  }, [enabled]);
 
   // Sync resumableMatch state & clear pending move whenever roomSnapshot updates
   useEffect(() => {
@@ -1033,7 +1034,7 @@ export function useOnlineBoardMatch({
       return;
     }
     const id = window.setInterval(() => {
-      setClockTickNow(Date.now());
+      if (!document.hidden) setClockTickNow(Date.now());
     }, 250);
     return () => window.clearInterval(id);
   }, [enabled, roomSnapshot]);

@@ -418,25 +418,50 @@ export function PianoRollCanvas({
     ctx.restore();
   };
 
+  const drawRollRef = useRef(drawRoll);
+  drawRollRef.current = drawRoll;
+
+  // Redraw immediately when notes/selection/playhead state changes
   useEffect(() => {
+    drawRollRef.current();
+  });
+
+  // Stable single resize listener
+  useEffect(() => {
+    const handleResize = () => drawRollRef.current();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Playback / recording rAF loop (pauses cleanly when tab is hidden)
+  useEffect(() => {
+    if (!isPlaying && !isRecording) return;
     let rafId = 0;
     const renderFrame = () => {
-      drawRoll();
-      if (isPlaying || isRecording) {
+      rafId = 0;
+      if (document.hidden) return;
+      drawRollRef.current();
+      rafId = requestAnimationFrame(renderFrame);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
-    drawRoll();
-    if (isPlaying || isRecording) {
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) {
       rafId = requestAnimationFrame(renderFrame);
     }
-    const handleResize = () => drawRoll();
-    window.addEventListener('resize', handleResize);
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
-  });
+  }, [isPlaying, isRecording]);
 
   const coordsToGrid = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

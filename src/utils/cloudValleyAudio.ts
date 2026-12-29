@@ -1,3 +1,5 @@
+import { bindAutoDisconnect } from './audioCleanup.ts';
+
 export type CloudValleySfx =
   | 'hoe'
   | 'water'
@@ -45,6 +47,7 @@ class CloudValleyAudioController {
     const melody = [523.25, 659.25, 587.33, 783.99, 659.25, 523.25, 440.0, 587.33];
     const playStep = () => {
       if (this.muted || !this.bgmEnabled) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const ctx = this.ensureContext();
       if (!ctx || ctx.state !== 'running') return;
       const freq = melody[this.bgmStep % melody.length];
@@ -59,6 +62,7 @@ class CloudValleyAudioController {
       gain.gain.linearRampToValueAtTime(0.022, now + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
       osc.connect(gain).connect(ctx.destination);
+      bindAutoDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.9);
       if (bass > 0) {
@@ -70,6 +74,7 @@ class CloudValleyAudioController {
         bGain.gain.linearRampToValueAtTime(0.014, now + 0.08);
         bGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4);
         bOsc.connect(bGain).connect(ctx.destination);
+        bindAutoDisconnect(bOsc, bGain);
         bOsc.start(now);
         bOsc.stop(now + 1.5);
       }
@@ -246,6 +251,7 @@ class CloudValleyAudioController {
       gain.gain.setValueAtTime(0.025, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
       osc.connect(gain).connect(ctx.destination);
+      bindAutoDisconnect(osc, gain);
       osc.start(now);
       osc.stop(now + 0.045);
       return;

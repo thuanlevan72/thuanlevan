@@ -69,6 +69,7 @@ import {
   XiangqiSlideAnim,
 } from '../utils/xiangqiCanvasRenderer.ts';
 import type { BoardPixelFxCanvasEngine } from '../utils/boardPixelFxEngine.ts';
+import { BoardElapsedClock } from './BoardElapsedClock.tsx';
 import {
   BoardFxEventKind,
   PIXEL_FX_PACK_LABELS,
@@ -243,7 +244,8 @@ export function XiangqiGameSection({
     winner: null,
   });
   const [isAiThinking, setIsAiThinking] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [elapsedResetEpoch, setElapsedResetEpoch] = useState(0);
+  const elapsedSecondsRef = useRef(0);
   const [confirmMobileResign, setConfirmMobileResign] = useState(false);
 
   useEffect(() => {
@@ -461,14 +463,7 @@ export function XiangqiGameSection({
     };
   }, [effectiveGameState]);
 
-  // Match timer
-  useEffect(() => {
-    if (effectiveGameState !== 'playing') return;
-    const id = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [effectiveGameState]);
+  // Match timer lives inside memoized <BoardElapsedClock /> to prevent full-tree 1s re-renders
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current !== null) {
@@ -1008,7 +1003,8 @@ export function XiangqiGameSection({
       setSelectedSquare(null);
       setLegalTargets([]);
       setHintMove(null);
-      setElapsedSeconds(0);
+      elapsedSecondsRef.current = 0;
+      setElapsedResetEpoch((e) => e + 1);
       slideAnimRef.current = null;
       prevOnlineSyncRef.current = {
         roomCode: onlineSnap.roomCode,
@@ -1146,7 +1142,8 @@ export function XiangqiGameSection({
       setOfflineClocksMs({ red: tc?.baseMs ?? 0, black: tc?.baseMs ?? 0 });
       setPliesWithoutCapture(0);
       setGameResult({ status: 'ongoing', reason: null, winner: null });
-      setElapsedSeconds(0);
+      elapsedSecondsRef.current = 0;
+      setElapsedResetEpoch((e) => e + 1);
       setIsAiThinking(activeMode === 'ai' && activePlayerSide === 'black');
       setGameState('playing');
       slideAnimRef.current = null;
@@ -1170,6 +1167,7 @@ export function XiangqiGameSection({
       return;
     }
     const tick = window.setInterval(() => {
+      if (document.hidden) return;
       setOfflineClocksMs((prev) => {
         const nextVal = Math.max(0, prev[sideToMove] - 250);
         if (nextVal <= 0 && prev[sideToMove] > 0) {
@@ -1852,9 +1850,15 @@ export function XiangqiGameSection({
                     : 'bg-[#F1F5F9] dark:bg-[#13203A] text-[#070B14] dark:text-[#E2E8F0]'
                 }`}
               >
-                {isOnlineMode && online.displayClocksMs
-                  ? formatClockMs(online.displayClocksMs[topSide] ?? 0)
-                  : formatDuration(elapsedSeconds)}
+                {isOnlineMode && online.displayClocksMs ? (
+                  formatClockMs(online.displayClocksMs[topSide] ?? 0)
+                ) : (
+                  <BoardElapsedClock
+                    running={effectiveGameState === 'playing'}
+                    resetEpoch={elapsedResetEpoch}
+                    elapsedRef={elapsedSecondsRef}
+                  />
+                )}
               </span>
             </div>
           </div>
@@ -2157,7 +2161,7 @@ export function XiangqiGameSection({
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
                       <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
-                        {formatDuration(elapsedSeconds)}
+                        {formatDuration(elapsedSecondsRef.current)}
                       </div>
                     </div>
                   </div>
@@ -2221,7 +2225,7 @@ export function XiangqiGameSection({
                     <div>
                       <div className="text-[10px] uppercase text-slate-400">Thời Gian</div>
                       <div className="font-mono text-sm sm:text-base font-bold tabular-nums">
-                        {formatDuration(elapsedSeconds)}
+                        {formatDuration(elapsedSecondsRef.current)}
                       </div>
                     </div>
                     <div>

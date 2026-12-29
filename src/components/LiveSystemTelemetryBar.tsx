@@ -44,10 +44,17 @@ export function LiveSystemTelemetryBar({ locale }: { locale: SiteLocale }) {
       }
     };
     void poll();
-    const id = window.setInterval(() => void poll(), 15_000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void poll();
+    }, 15_000);
+    const onVisibility = () => {
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       active = false;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 

@@ -5,6 +5,7 @@
 // waterphone horror stings & monster kill animation sound design.
 
 import { type RealmMode } from './thanhMinhEngine.ts';
+import { bindAutoDisconnect } from './audioCleanup.ts';
 
 export class ThanhMinhAudioEngine {
   private ctx: AudioContext | null = null;
@@ -186,6 +187,7 @@ export class ThanhMinhAudioEngine {
     exhausted = false,
     inAudioVacuum = false
   ): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (
       !this.ctx ||
       !this.rainHighGain ||
@@ -320,6 +322,7 @@ export class ThanhMinhAudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
     osc.connect(g);
     g.connect(this.breathMuffleFilter);
+    bindAutoDisconnect(osc, g);
     osc.start(now);
     osc.stop(now + 0.05);
   }
@@ -347,6 +350,7 @@ export class ThanhMinhAudioEngine {
     osc.connect(bp);
     bp.connect(g);
     g.connect(this.breathMuffleFilter);
+    bindAutoDisconnect(osc, bp, g);
     osc.start(now);
     osc.stop(now + 0.48);
   }
@@ -381,6 +385,7 @@ export class ThanhMinhAudioEngine {
     osc.connect(hornBp);
     hornBp.connect(g);
     g.connect(this.breathMuffleFilter);
+    bindAutoDisconnect(osc, vib, vibGain, hornBp, g);
     osc.start(now);
     vib.start(now);
     osc.stop(now + 1.0);
@@ -400,6 +405,7 @@ export class ThanhMinhAudioEngine {
       nSrc.connect(clackBp);
       clackBp.connect(cg);
       cg.connect(this.breathMuffleFilter);
+      bindAutoDisconnect(nSrc, clackBp, cg);
       nSrc.start(now);
       nSrc.stop(now + 0.055);
     }
@@ -421,6 +427,7 @@ export class ThanhMinhAudioEngine {
     crack.connect(crackBp);
     crackBp.connect(cg);
     cg.connect(this.masterGain);
+    bindAutoDisconnect(crack, crackBp, cg);
     crack.start(now);
     crack.stop(now + 0.38);
 
@@ -438,6 +445,7 @@ export class ThanhMinhAudioEngine {
     rumble.connect(lp);
     lp.connect(rg);
     rg.connect(this.masterGain);
+    bindAutoDisconnect(rumble, lp, rg);
     rumble.start(now);
     rumble.stop(now + 3.3);
   }
@@ -457,6 +465,7 @@ export class ThanhMinhAudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
       osc.connect(g);
       g.connect(this.masterGain);
+      bindAutoDisconnect(osc, g);
       osc.start(t);
       osc.stop(t + 0.19);
     }

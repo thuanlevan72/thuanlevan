@@ -237,7 +237,7 @@ export function CloudValleyGameSection({
   // Auto-save every 8 seconds and on pagehide/beforeunload
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (phaseRef.current === 'playing') {
+      if (!document.hidden && phaseRef.current === 'playing') {
         void saveCloudValleyState(simRef.current);
       }
     }, 8000);
@@ -577,8 +577,9 @@ export function CloudValleyGameSection({
     return () => ro.disconnect();
   }, [phase]);
 
-  // Main Canvas & Avatar Kinematics Loop decoupled from React state
+  // Main Canvas & Avatar Kinematics Loop decoupled from React state (runs only while playing & visible)
   useEffect(() => {
+    if (phase !== 'playing') return;
     let rafId = 0;
     let lastTs = performance.now();
     let lastPaintTs = 0;
@@ -599,16 +600,16 @@ export function CloudValleyGameSection({
     if (io && mountEl) io.observe(mountEl);
 
     const frame = (now: number) => {
-      rafId = window.requestAnimationFrame(frame);
+      rafId = 0;
       if (typeof document !== 'undefined' && document.hidden) {
         lastTs = now;
         return;
       }
+      if (phaseRef.current !== 'playing') return;
+      rafId = window.requestAnimationFrame(frame);
       const rawDt = Math.max(0, (now - lastTs) / 1000);
       lastTs = now;
       const dt = Math.min(rawDt, 0.05);
-
-      if (phaseRef.current === 'title' || phaseRef.current === 'paused') return;
 
       const renderer = rendererRef.current!;
       const sim = simRef.current;
@@ -711,12 +712,27 @@ export function CloudValleyGameSection({
       }
     };
 
-    rafId = window.requestAnimationFrame(frame);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0 && phaseRef.current === 'playing') {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(frame);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       io?.disconnect();
     };
-  }, [showToast]);
+  }, [phase, showToast]);
 
   // Unified Keyboard Shortcuts & Movement Keys
   useEffect(() => {
