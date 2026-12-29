@@ -55,6 +55,13 @@ import {
   OnlineBoardLobbyOverlay,
   OnlineMatchSidebarPanel,
 } from './OnlineBoardPanel.tsx';
+import { BoardMoveCoachPanel } from './BoardMoveCoachPanel.tsx';
+import {
+  analyzeGoMove,
+  type MoveCoachReview,
+} from '../utils/boardMoveCoach.ts';
+
+const COACH_ENABLED_STORAGE_KEY = 'thuan_board_coach_enabled_v1';
 
 interface GoGameSectionProps {
   onBackHub?: () => void;
@@ -150,6 +157,86 @@ export default function GoGameSection({
   const [undoStack, setUndoStack] = useState<GoGameState[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [hintCoord, setHintCoord] = useState<GoCoord | null>(null);
+  const [coachEnabled, setCoachEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(COACH_ENABLED_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [coachReviews, setCoachReviews] = useState<MoveCoachReview[]>([]);
+  const [coachAnalyzing, setCoachAnalyzing] = useState(false);
+  const coachWorkerRef = useRef<Worker | null>(null);
+  const coachReqIdRef = useRef(0);
+
+  const toggleCoachEnabled = useCallback(() => {
+    setCoachEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COACH_ENABLED_STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      coachWorkerRef.current?.terminate();
+      coachWorkerRef.current = null;
+    };
+  }, []);
+
+  const triggerGoCoachAnalysis = useCallback(
+    (beforeState: GoGameState, coord: GoCoord | null, plyNumber: number) => {
+      if (!coachEnabled || mode === 'online') return;
+      if (mode === 'ai' && beforeState.sideToMove !== playerSide) return;
+
+      const reqId = ++coachReqIdRef.current;
+      setCoachAnalyzing(true);
+      const applyReview = (review: MoveCoachReview | null) => {
+        if (coachReqIdRef.current !== reqId) return;
+        setCoachAnalyzing(false);
+        if (review) {
+          setCoachReviews((prev) => [...prev.filter((r) => r.plyNumber < plyNumber), review]);
+        }
+      };
+
+      try {
+        if (!coachWorkerRef.current) {
+          coachWorkerRef.current = new Worker(
+            new URL('../utils/boardAiWorker.ts', import.meta.url),
+            { type: 'module' }
+          );
+        }
+        const worker = coachWorkerRef.current;
+        const onMessage = (ev: MessageEvent<{ id: number; review?: MoveCoachReview | null }>) => {
+          if (ev.data.id !== reqId) return;
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          applyReview(ev.data.review ?? null);
+        };
+        const onError = () => {
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          applyReview(analyzeGoMove(beforeState, coord, plyNumber));
+        };
+        worker.addEventListener('message', onMessage);
+        worker.addEventListener('error', onError);
+        worker.postMessage({
+          id: reqId,
+          kind: 'analyze_go',
+          beforeState,
+          coord,
+          plyNumber,
+        });
+      } catch {
+        applyReview(analyzeGoMove(beforeState, coord, plyNumber));
+      }
+    },
+    [coachEnabled, mode, playerSide]
+  );
   const [aiThinking, setAiThinking] = useState(false);
   const [hintThinking, setHintThinking] = useState(false);
   const [hoverCoord, setHoverCoord] = useState<GoCoord | null>(null);
@@ -329,6 +416,9 @@ export default function GoGameSection({
     setState(createInitialGoState(nextSize, 6.5));
     setUndoStack([]);
     setHintCoord(null);
+    setCoachReviews([]);
+    setCoachAnalyzing(false);
+    coachReqIdRef.current += 1;
     setNotice(null);
     setScoringMode(false);
     setDeadStoneKeys(new Set());
@@ -582,7 +672,10 @@ export default function GoGameSection({
     } else {
       setUndoStack((prev) => [...prev.slice(-40), state]);
       const res = executeGoMove(state, coord.row, coord.col);
-      if (res) setState(res.nextState);
+      if (res) {
+        setState(res.nextState);
+        triggerGoCoachAnalysis(state, coord, res.nextState.moveHistory.length);
+      }
     }
   };
 
@@ -600,6 +693,7 @@ export default function GoGameSection({
       setUndoStack((prev) => [...prev.slice(-40), state]);
       const res = executeGoPass(state);
       setState(res.nextState);
+      triggerGoCoachAnalysis(state, null, res.nextState.moveHistory.length);
       setNotice('Đã bỏ lượt. Nếu đối thủ cũng bỏ lượt sẽ vào bước đánh dấu quân chết.');
     }
   };
@@ -641,6 +735,9 @@ export default function GoGameSection({
     if (target) {
       setState(target);
       setUndoStack((prev) => prev.slice(0, prev.length - stepsBack));
+      setCoachReviews((prev) => prev.filter((r) => r.plyNumber <= target.moveHistory.length));
+      setCoachAnalyzing(false);
+      coachReqIdRef.current += 1;
       setHintCoord(null);
       setNotice(null);
     }
@@ -1105,6 +1202,20 @@ export default function GoGameSection({
               </span>
             </div>
           )}
+
+          {/* Post-Move Learning Coach (Fair-Play Locked Online) */}
+          <BoardMoveCoachPanel
+            game="go"
+            enabled={coachEnabled}
+            onToggleEnabled={toggleCoachEnabled}
+            isOnlineActive={isOnline}
+            analyzing={coachAnalyzing}
+            reviews={coachReviews}
+            firstSideLabel="Đen"
+            secondSideLabel="Trắng"
+            canRetry={undoStack.length > 0}
+            onRetryMove={handleUndo}
+          />
 
           {/* Rules Summary */}
           <div className="rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/5 p-2.5 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">

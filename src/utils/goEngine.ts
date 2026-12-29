@@ -519,7 +519,7 @@ function isSimpleOwnEye(board: GoBoard, row: number, col: number, side: GoSide):
   return diagTotal < 4 ? diagEnemy === 0 : diagEnemy <= 1;
 }
 
-function evaluateGoBoardPosition(
+export function evaluateGoBoardPosition(
   board: GoBoard,
   perspective: GoSide,
   komi: number,
@@ -841,4 +841,42 @@ export function findBestGoMove(
   }
 
   return bestCoord;
+}
+
+export interface GoRootCandidateEval {
+  evalBefore: number;
+  bestCoord: GoCoord | null;
+  bestScore: number;
+  secondBestScore: number | null;
+  candidates: Array<{ coord: GoCoord; score: number; capturesCount: number }>;
+}
+
+/**
+ * Deterministic candidate evaluator for post-move Go learning feedback.
+ */
+export function evaluateGoRootCandidates(state: GoGameState): GoRootCandidateEval {
+  const side = state.sideToMove;
+  const evalBefore = evaluateGoBoardPosition(
+    state.board,
+    side,
+    state.komi,
+    state.capturesByBlack,
+    state.capturesByWhite
+  );
+  const raw = generateGoCandidates(state, 4, () => 0.5, false);
+  const candidates = raw.map((c) => ({
+    coord: c.coord,
+    score: c.score,
+    capturesCount: c.captures.length,
+  }));
+  if (candidates.length === 0) {
+    return { evalBefore, bestCoord: null, bestScore: 0, secondBestScore: null, candidates: [] };
+  }
+  return {
+    evalBefore,
+    bestCoord: candidates[0].coord,
+    bestScore: candidates[0].score,
+    secondBestScore: candidates.length > 1 ? candidates[1].score : null,
+    candidates,
+  };
 }

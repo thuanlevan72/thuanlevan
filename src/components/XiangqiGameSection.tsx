@@ -56,6 +56,13 @@ import {
 } from '../hooks/useOnlineBoardMatch.ts';
 import { OnlineBoardLobbyOverlay, OnlineMatchSidebarPanel } from './OnlineBoardPanel.tsx';
 import { BoardPuzzleModal } from './BoardPuzzleModal.tsx';
+import { BoardMoveCoachPanel } from './BoardMoveCoachPanel.tsx';
+import {
+  analyzeXiangqiMove,
+  type MoveCoachReview,
+} from '../utils/boardMoveCoach.ts';
+
+const COACH_ENABLED_STORAGE_KEY = 'thuan_board_coach_enabled_v1';
 import { XIANGQI_PUZZLES } from '../utils/boardPuzzles.ts';
 import { loadGameHubProfile, recordBoardMatchResult } from '../utils/gameHubProfile.ts';
 import {
@@ -210,6 +217,94 @@ export function XiangqiGameSection({
   const [legalTargets, setLegalTargets] = useState<BoardCoord[]>([]);
   const [lastMove, setLastMove] = useState<XiangqiMove | null>(null);
   const [hintMove, setHintMove] = useState<XiangqiMove | null>(null);
+  const [coachEnabled, setCoachEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(COACH_ENABLED_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [coachReviews, setCoachReviews] = useState<MoveCoachReview[]>([]);
+  const [coachAnalyzing, setCoachAnalyzing] = useState(false);
+  const coachWorkerRef = useRef<Worker | null>(null);
+  const coachReqIdRef = useRef(0);
+
+  const toggleCoachEnabled = useCallback(() => {
+    setCoachEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COACH_ENABLED_STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      coachWorkerRef.current?.terminate();
+      coachWorkerRef.current = null;
+    };
+  }, []);
+
+  const triggerXiangqiCoachAnalysis = useCallback(
+    (
+      beforeBoard: XiangqiBoard,
+      side: XiangqiSide,
+      from: BoardCoord,
+      to: BoardCoord,
+      plyNumber: number
+    ) => {
+      if (!coachEnabled || gameMode === 'online') return;
+      if (gameMode === 'ai' && side !== playerSide) return;
+
+      const reqId = ++coachReqIdRef.current;
+      setCoachAnalyzing(true);
+      const applyReview = (review: MoveCoachReview | null) => {
+        if (coachReqIdRef.current !== reqId) return;
+        setCoachAnalyzing(false);
+        if (review) {
+          setCoachReviews((prev) => [...prev.filter((r) => r.plyNumber < plyNumber), review]);
+        }
+      };
+
+      try {
+        if (!coachWorkerRef.current) {
+          coachWorkerRef.current = new Worker(
+            new URL('../utils/boardAiWorker.ts', import.meta.url),
+            { type: 'module' }
+          );
+        }
+        const worker = coachWorkerRef.current;
+        const onMessage = (ev: MessageEvent<{ id: number; review?: MoveCoachReview | null }>) => {
+          if (ev.data.id !== reqId) return;
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          applyReview(ev.data.review ?? null);
+        };
+        const onError = () => {
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          applyReview(analyzeXiangqiMove(beforeBoard, side, from, to, plyNumber));
+        };
+        worker.addEventListener('message', onMessage);
+        worker.addEventListener('error', onError);
+        worker.postMessage({
+          id: reqId,
+          kind: 'analyze_xiangqi',
+          beforeBoard,
+          side,
+          playedFrom: from,
+          playedTo: to,
+          plyNumber,
+        });
+      } catch {
+        applyReview(analyzeXiangqiMove(beforeBoard, side, from, to, plyNumber));
+      }
+    },
+    [coachEnabled, gameMode, playerSide]
+  );
   const [moveHistory, setMoveHistory] = useState<XiangqiMove[]>([]);
   const [snapshots, setSnapshots] = useState<SnapshotHistoryItem[]>(() => {
     const init = createInitialBoard();
@@ -949,6 +1044,9 @@ export function XiangqiGameSection({
       setSnapshots(nextSnapshots);
       setReviewPlyIndex(null);
       setGameResult(nextResult);
+      if (activePuzzleIdx === null) {
+        triggerXiangqiCoachAnalysis(currentBoard, move.piece.side, from, to, nextSnapshots.length - 1);
+      }
 
       // Offline clock increment
       const tc = OFFLINE_TIME_CONTROLS.find((t) => t.id === timeControlId);
@@ -971,6 +1069,7 @@ export function XiangqiGameSection({
       gameMode,
       isOnlineMode,
       playerSide,
+      triggerXiangqiCoachAnalysis,
       scheduleAnimationLoop,
       soundEnabled,
       spawnBurstParticles,
@@ -1124,6 +1223,9 @@ export function XiangqiGameSection({
       setLegalTargets([]);
       setLastMove(null);
       setHintMove(null);
+      setCoachReviews([]);
+      setCoachAnalyzing(false);
+      coachReqIdRef.current += 1;
       setMoveHistory([]);
       setSnapshots([
         {
@@ -1357,6 +1459,9 @@ export function XiangqiGameSection({
     setSelectedSquare(null);
     setLegalTargets([]);
     setHintMove(null);
+    setCoachReviews((prev) => prev.filter((r) => r.plyNumber <= targetIdx));
+    setCoachAnalyzing(false);
+    coachReqIdRef.current += 1;
     setGameResult({ status: 'ongoing', reason: null, winner: null });
     setGameState('playing');
   }, [clearAiTimer, gameMode, gameState, isOnlineMode, moveHistory, playerSide, snapshots]);
@@ -2910,6 +3015,20 @@ export function XiangqiGameSection({
               </>
             )}
           </div>
+
+          {/* Post-Move Learning Coach (Fair-Play Locked Online) */}
+          <BoardMoveCoachPanel
+            game="xiangqi"
+            enabled={coachEnabled}
+            onToggleEnabled={toggleCoachEnabled}
+            isOnlineActive={isOnlineMode}
+            analyzing={coachAnalyzing}
+            reviews={coachReviews}
+            firstSideLabel="Đỏ"
+            secondSideLabel="Đen"
+            canRetry={snapshots.length > 1 && activePuzzleIdx === null}
+            onRetryMove={handleUndoMove}
+          />
 
           {/* Captured Pieces & Move Notation History */}
           <div className="rounded-2xl border border-[#DCE6D8] dark:border-[#1E3B2E] bg-white dark:bg-[#0B1222] p-4 sm:p-5 mobile-ls:p-2.5 space-y-3 mobile-ls:space-y-2">

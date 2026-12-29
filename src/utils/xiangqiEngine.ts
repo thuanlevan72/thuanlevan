@@ -2232,3 +2232,136 @@ export function findBestXiangqiMove(
   if (fallbackMoves.length === 0) return null;
   return executeMove(board, fallbackMoves[0].from, fallbackMoves[0].to)?.move ?? null;
 }
+
+export interface XiangqiRootMoveScore {
+  from: BoardCoord;
+  to: BoardCoord;
+  scoreCp: number;
+  notation: string;
+  capturedValue: number;
+  isCheck: boolean;
+}
+
+export interface XiangqiRootMoveEval {
+  bestMove: XiangqiMove | null;
+  bestScoreCp: number;
+  secondBestScoreCp: number | null;
+  scoredMoves: XiangqiRootMoveScore[];
+}
+
+const XIANGQI_EVAL_PIECE_VALUES: Record<XiangqiPieceType, number> = {
+  K: 0,
+  R: 900,
+  C: 450,
+  H: 400,
+  E: 200,
+  A: 200,
+  P: 100,
+};
+
+/**
+ * Deterministic full-window root-move evaluator for post-move learning analysis.
+ * Returns scores in centipawns from `side`'s perspective.
+ */
+export function evaluateXiangqiRootMoves(
+  board: XiangqiBoard,
+  side: XiangqiSide,
+  depth = 2,
+  timeBudgetMs = 170
+): XiangqiRootMoveEval {
+  const safeDepth = Math.max(1, Math.min(3, depth));
+  const baseCfg = getXiangqiLevelConfig(4);
+  const config: XiangqiLevelConfig = {
+    ...baseCfg,
+    depth: safeDepth,
+    quiescenceDepth: safeDepth >= 2 ? 2 : 1,
+    timeBudgetMs,
+    noiseCp: 0,
+    mistakeRate: 0,
+    useBook: false,
+    useLmr: false,
+    useNullMove: false,
+  };
+
+  const deadlineMs = Date.now() + timeBudgetMs;
+  const state = boardToFastState(board, side, deadlineMs, config);
+
+  const pseudoMoves: number[] = [];
+  generatePseudoMovesFast(state.cells, state.side, false, pseudoMoves);
+  const legalRootMoves: number[] = [];
+  for (let i = 0; i < pseudoMoves.length; i++) {
+    const m = pseudoMoves[i];
+    const movedSide = state.side;
+    const undo = makeFastMove(state, m);
+    if (!isSideInCheckFast(state.cells, movedSide, state.rkIdx, state.bkIdx)) {
+      legalRootMoves.push(m);
+    }
+    unmakeFastMove(state, m, undo);
+  }
+
+  if (legalRootMoves.length === 0) {
+    return { bestMove: null, bestScoreCp: 0, secondBestScoreCp: null, scoredMoves: [] };
+  }
+
+  // Always complete depth 1 cleanly so every legal move gets a deterministic score
+  let scoredPacked: { move: number; score: number }[] = [];
+  for (let i = 0; i < legalRootMoves.length; i++) {
+    const m = legalRootMoves[i];
+    const undo = makeFastMove(state, m);
+    const score = -negamax(state, 0, -INF, INF, 1, true);
+    unmakeFastMove(state, m, undo);
+    scoredPacked.push({ move: m, score });
+  }
+  scoredPacked.sort((a, b) => b.score - a.score);
+
+  for (let iterDepth = 2; iterDepth <= safeDepth; iterDepth++) {
+    if (Date.now() >= deadlineMs) break;
+    state.aborted = false;
+    const nextScored: { move: number; score: number }[] = [];
+    let completed = true;
+    for (let i = 0; i < scoredPacked.length; i++) {
+      const m = scoredPacked[i].move;
+      const undo = makeFastMove(state, m);
+      const score = -negamax(state, iterDepth - 1, -INF, INF, 1, true);
+      unmakeFastMove(state, m, undo);
+      if (state.aborted) {
+        completed = false;
+        break;
+      }
+      nextScored.push({ move: m, score });
+    }
+    if (completed && nextScored.length === scoredPacked.length) {
+      nextScored.sort((a, b) => b.score - a.score);
+      scoredPacked = nextScored;
+    } else {
+      break;
+    }
+  }
+
+  const scoredMoves: XiangqiRootMoveScore[] = scoredPacked.map((item) => {
+    const fIdx = moveFrom(item.move);
+    const tIdx = moveTo(item.move);
+    const from = { row: (fIdx / 9) | 0, col: fIdx % 9 };
+    const to = { row: (tIdx / 9) | 0, col: tIdx % 9 };
+    const exec = executeMove(board, from, to);
+    const moveObj = exec?.move;
+    return {
+      from,
+      to,
+      scoreCp: item.score,
+      notation: moveObj?.notation ?? `(${from.row},${from.col})→(${to.row},${to.col})`,
+      capturedValue: moveObj?.captured ? XIANGQI_EVAL_PIECE_VALUES[moveObj.captured.type] : 0,
+      isCheck: Boolean(moveObj?.isCheck),
+    };
+  });
+
+  const top = scoredMoves[0];
+  const bestExec = executeMove(board, top.from, top.to);
+
+  return {
+    bestMove: bestExec?.move ?? null,
+    bestScoreCp: top.scoreCp,
+    secondBestScoreCp: scoredMoves.length > 1 ? scoredMoves[1].scoreCp : null,
+    scoredMoves,
+  };
+}

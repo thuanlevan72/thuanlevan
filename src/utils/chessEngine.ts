@@ -2431,3 +2431,139 @@ export function findBestChessMove(
   const fb = fallbackMoves[0];
   return executeMove(pos, fb.from, fb.to, fb.promotion)?.move ?? null;
 }
+
+export interface ChessRootMoveScore {
+  from: BoardCoord;
+  to: BoardCoord;
+  promotion?: ChessPromotionType;
+  scoreCp: number;
+  notation: string;
+  capturedValue: number;
+  isCheck: boolean;
+}
+
+export interface ChessRootMoveEval {
+  bestMove: ChessMove | null;
+  bestScoreCp: number;
+  secondBestScoreCp: number | null;
+  scoredMoves: ChessRootMoveScore[];
+}
+
+const CHESS_EVAL_PIECE_VALUES: Record<ChessPieceType, number> = {
+  P: 100,
+  N: 320,
+  B: 330,
+  R: 500,
+  Q: 900,
+  K: 0,
+};
+
+/**
+ * Deterministic full-window root-move evaluator for post-move learning analysis.
+ * Returns scores in centipawns from `pos.sideToMove`'s perspective.
+ */
+export function evaluateChessRootMoves(
+  pos: ChessPosition,
+  depth = 2,
+  timeBudgetMs = 150
+): ChessRootMoveEval {
+  const safeDepth = Math.max(1, Math.min(3, depth));
+  const baseCfg = getChessLevelConfig(4);
+  const config: ChessLevelConfig = {
+    ...baseCfg,
+    depth: safeDepth,
+    quiescenceDepth: safeDepth >= 2 ? 2 : 1,
+    timeBudgetMs,
+    noiseCp: 0,
+    mistakeRate: 0,
+    useBook: false,
+    useLmr: false,
+    useNullMove: false,
+  };
+
+  const deadlineMs = Date.now() + timeBudgetMs;
+  const state = positionToFastState(pos, deadlineMs, config);
+
+  const pseudoMoves: number[] = [];
+  generatePseudoMovesFast(state, false, pseudoMoves);
+  const legalRootMoves: number[] = [];
+  for (let i = 0; i < pseudoMoves.length; i++) {
+    const m = pseudoMoves[i];
+    const movedSide = state.side;
+    const undo = makeFastMove(state, m);
+    if (!isSideInCheckFast(state, movedSide)) {
+      legalRootMoves.push(m);
+    }
+    unmakeFastMove(state, m, undo);
+  }
+
+  if (legalRootMoves.length === 0) {
+    return { bestMove: null, bestScoreCp: 0, secondBestScoreCp: null, scoredMoves: [] };
+  }
+
+  // Always complete depth 1 cleanly so every legal move gets a deterministic score
+  let scoredPacked: { move: number; score: number }[] = [];
+  for (let i = 0; i < legalRootMoves.length; i++) {
+    const m = legalRootMoves[i];
+    const undo = makeFastMove(state, m);
+    const score = -negamax(state, 0, -INF, INF, 1, true);
+    unmakeFastMove(state, m, undo);
+    scoredPacked.push({ move: m, score });
+  }
+  scoredPacked.sort((a, b) => b.score - a.score);
+
+  // Refine with deeper full-window pass if time allows
+  for (let iterDepth = 2; iterDepth <= safeDepth; iterDepth++) {
+    if (Date.now() >= deadlineMs) break;
+    state.aborted = false;
+    const nextScored: { move: number; score: number }[] = [];
+    let completed = true;
+    for (let i = 0; i < scoredPacked.length; i++) {
+      const m = scoredPacked[i].move;
+      const undo = makeFastMove(state, m);
+      const score = -negamax(state, iterDepth - 1, -INF, INF, 1, true);
+      unmakeFastMove(state, m, undo);
+      if (state.aborted) {
+        completed = false;
+        break;
+      }
+      nextScored.push({ move: m, score });
+    }
+    if (completed && nextScored.length === scoredPacked.length) {
+      nextScored.sort((a, b) => b.score - a.score);
+      scoredPacked = nextScored;
+    } else {
+      break;
+    }
+  }
+
+  const scoredMoves: ChessRootMoveScore[] = scoredPacked.map((item) => {
+    const fIdx = moveFrom(item.move);
+    const tIdx = moveTo(item.move);
+    const promoCode = movePromo(item.move);
+    const from = { row: fIdx >> 3, col: fIdx & 7 };
+    const to = { row: tIdx >> 3, col: tIdx & 7 };
+    const promotion = promoCode > 0 ? CODE_TO_PROMO[promoCode] : undefined;
+    const exec = executeMove(pos, from, to, promotion);
+    const moveObj = exec?.move;
+    return {
+      from,
+      to,
+      promotion,
+      scoreCp: item.score,
+      notation: moveObj?.notation ?? `${coordToAlgebraic(from)}${coordToAlgebraic(to)}`,
+      capturedValue: moveObj?.captured ? CHESS_EVAL_PIECE_VALUES[moveObj.captured.type] : 0,
+      isCheck: Boolean(moveObj?.isCheck),
+    };
+  });
+
+  const top = scoredMoves[0];
+  const bestExec = executeMove(pos, top.from, top.to, top.promotion);
+
+  return {
+    bestMove: bestExec?.move ?? null,
+    bestScoreCp: top.scoreCp,
+    secondBestScoreCp: scoredMoves.length > 1 ? scoredMoves[1].scoreCp : null,
+    scoredMoves,
+  };
+}
