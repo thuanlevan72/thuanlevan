@@ -22,7 +22,7 @@ export function saveSiteLocale(locale: SiteLocale): void {
 
 export const NAV_LABELS: Record<
   SiteLocale,
-  Record<'profile' | 'cv' | 'gallery' | 'studio' | 'chronos' | 'game', { label: string; shortLabel?: string }>
+  Record<'profile' | 'cv' | 'gallery' | 'studio' | 'chronos' | 'finance' | 'game', { label: string; shortLabel?: string }>
 > = {
   vi: {
     profile: { label: 'Hồ Sơ' },
@@ -30,6 +30,7 @@ export const NAV_LABELS: Record<
     gallery: { label: 'Triển Lãm Ảnh', shortLabel: 'Ảnh' },
     studio: { label: 'Sáng Tác' },
     chronos: { label: 'ChronosFlow', shortLabel: 'Chronos' },
+    finance: { label: 'Tài Chính', shortLabel: 'Tiền' },
     game: { label: 'Game' },
   },
   en: {
@@ -38,6 +39,7 @@ export const NAV_LABELS: Record<
     gallery: { label: 'Gallery', shortLabel: 'Art' },
     studio: { label: 'Studio' },
     chronos: { label: 'ChronosFlow', shortLabel: 'Chronos' },
+    finance: { label: 'Finance', shortLabel: 'Money' },
     game: { label: 'Games' },
   },
 };

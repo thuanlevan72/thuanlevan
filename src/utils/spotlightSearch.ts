@@ -32,6 +32,7 @@ export const SPOTLIGHT_ITEMS: readonly SpotlightItem[] = [
   { id: 'rt-gallery', kind: 'route', title: 'Triển Lãm Ảnh', subtitle: 'Thư viện nghệ thuật & hậu trường kỹ thuật', keywords: 'gallery trien lam anh hinh photo', route: 'gallery' },
   { id: 'rt-studio', kind: 'route', title: 'Phòng Sáng Tác Nhạc', subtitle: 'Lyric & Groove Sketchpad · Piano & Guitar', keywords: 'studio nhac sang tac lyric piano guitar', route: 'studio' },
   { id: 'rt-chronos', kind: 'route', title: 'ChronosFlow OS', subtitle: 'Lịch Smart Time-Blocking, Kanban & Deep Work', keywords: 'chronos lich calendar time block todo kanban', route: 'chronos' },
+  { id: 'rt-finance', kind: 'route', title: 'Quản Lý Tài Chính', subtitle: 'Ghi nhanh 3s, Ngân sách 50/30/20, Đa ví, Nợ & Mục tiêu', keywords: 'tai chinh finance tien chi tieu vi ngan sach thu chi', route: 'finance' },
   { id: 'rt-game', kind: 'route', title: 'Kho Game (14 Trò)', subtitle: 'Board game Online, Bài dân gian, Farm, TD, Tech', keywords: 'game hub kho tro choi play', route: 'game' },
   { id: 'rt-cloud', kind: 'route', title: 'Thung Lũng Mây (Full Screen)', subtitle: 'Mở trực tiếp nông trại 2.5D toàn màn hình', keywords: 'thung lung may cloud valley farm nong trai', route: 'cloud_valley' },
 

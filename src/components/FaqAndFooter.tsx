@@ -254,6 +254,19 @@ export function GlobalFooter({
             ·
           </span>
           <a
+            href="/tai-chinh"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('finance');
+            }}
+            className="hover:text-[var(--ux-accent)] hover:underline underline-offset-4 transition-colors"
+          >
+            Tài Chính
+          </a>
+          <span aria-hidden="true" className="text-[var(--ux-line-2)]">
+            ·
+          </span>
+          <a
             href="/game"
             onClick={(e) => {
               e.preventDefault();

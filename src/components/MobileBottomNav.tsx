@@ -5,6 +5,7 @@ import {
   Images,
   Music2,
   User,
+  Wallet,
 } from 'lucide-react';
 import type { SiteLocale } from '../utils/i18nLocale.ts';
 import type { AppRoute } from '../utils/portfolioLogic.ts';
@@ -27,6 +28,7 @@ const ITEMS: Array<{
   { route: 'gallery', vi: 'Ảnh', en: 'Art', Icon: Images },
   { route: 'studio', vi: 'Studio', en: 'Studio', Icon: Music2 },
   { route: 'chronos', vi: 'Lịch', en: 'Plan', Icon: CalendarClock },
+  { route: 'finance', vi: 'Tiền', en: 'Money', Icon: Wallet },
   { route: 'game', vi: 'Game', en: 'Games', Icon: Gamepad2 },
 ];
 
@@ -35,9 +37,9 @@ export function MobileBottomNav({ activeRoute, locale, onNavigate }: MobileBotto
     <nav
       data-testid="mobile-bottom-nav"
       aria-label="Điều hướng nhanh di động"
-      className="md:hidden mobile-ls:hidden no-print fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-1 pointer-events-none"
+      className="md:hidden mobile-ls:hidden no-print fixed inset-x-0 bottom-0 z-40 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-1 pointer-events-none"
     >
-      <div className="pointer-events-auto mx-auto max-w-md ux-liquid-glass-strong rounded-2xl border border-[var(--ux-line)] shadow-[0_12px_32px_-8px_var(--lg-shadow)] grid grid-cols-6 gap-0.5 p-1">
+      <div className="pointer-events-auto mx-auto max-w-md ux-liquid-glass-strong rounded-2xl border border-[var(--ux-line)] shadow-[0_12px_32px_-8px_var(--lg-shadow)] grid grid-cols-7 gap-0.5 p-1">
         {ITEMS.map(({ route, vi, en, sectionId, Icon }) => {
           const isActive = activeRoute === route;
           return (
@@ -56,10 +58,10 @@ export function MobileBottomNav({ activeRoute, locale, onNavigate }: MobileBotto
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1 w-4 h-0.5 rounded-full bg-[var(--ux-accent)]"
+                  className="absolute top-1 w-3.5 h-0.5 rounded-full bg-[var(--ux-accent)]"
                 />
               )}
-              <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              <Icon className="w-[17px] h-[17px] shrink-0" aria-hidden="true" />
               <span className="truncate max-w-full">{locale === 'en' ? en : vi}</span>
             </button>
           );

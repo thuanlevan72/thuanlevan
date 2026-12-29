@@ -1,6 +1,6 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type AppRoute = 'profile' | 'gallery' | 'cv' | 'game' | 'studio' | 'chronos' | 'cloud_valley';
+export type AppRoute = 'profile' | 'gallery' | 'cv' | 'game' | 'studio' | 'chronos' | 'finance' | 'cloud_valley';
 
 export type GalleryCategory = 'all' | 'imperial' | 'poetic' | 'portrait' | 'moments';
 
@@ -212,6 +212,15 @@ export function parseAppRoute(pathname: string, hash = ''): AppRoute {
     return 'chronos';
   }
   if (
+    cleanPath === '/tai-chinh' ||
+    cleanPath === '/finance' ||
+    cleanPath === '/vi-tien' ||
+    cleanHash === 'tai-chinh' ||
+    cleanHash === 'finance'
+  ) {
+    return 'finance';
+  }
+  if (
     cleanPath === '/thung-lung-may' ||
     cleanPath === '/cloud-valley' ||
     cleanHash === 'thung-lung-may' ||
@@ -228,6 +237,7 @@ export function getRoutePath(route: AppRoute): string {
   if (route === 'game') return '/game';
   if (route === 'studio') return '/studio';
   if (route === 'chronos') return '/chronos';
+  if (route === 'finance') return '/tai-chinh';
   if (route === 'cloud_valley') return '/thung-lung-may';
   return '/';
 }
@@ -243,6 +253,18 @@ export function getRouteSeoMeta(route: AppRoute): RouteSeoMeta {
       ogType: 'website',
       ogImageAlt: 'Thung Lũng Mây — Cloud Valley Homestead',
       path: '/thung-lung-may',
+    };
+  }
+  if (route === 'finance') {
+    return {
+      title: 'Quản Lý Tài Chính Cá Nhân — Ghi Nhanh 3s, 50/30/20 & Đa Ví',
+      description:
+        'Ứng dụng quản lý tài chính thực dụng chạy cục bộ trên trình duyệt: ghi nhanh tiếng Việt (45k, 2.5tr), đa ví, ngân sách 50/30/20, thu chi định kỳ, công nợ, mục tiêu & máy tính lãi kép.',
+      keywords:
+        'quản lý tài chính cá nhân, thu chi cá nhân, 50/30/20, ngân sách tháng, ghi nhanh chi tiêu, máy tính lãi kép',
+      ogType: 'website',
+      ogImageAlt: 'Quản Lý Tài Chính Cá Nhân — Ghi Nhanh 3s, 50/30/20 & Đa Ví',
+      path: '/tai-chinh',
     };
   }
   if (route === 'chronos') {
@@ -680,6 +702,13 @@ export function buildStructuredDataGraph(origin: string, route: AppRoute) {
       name: 'Lyric & Groove Sketchpad',
       item: `${cleanOrigin}/studio`,
     });
+  } else if (route === 'finance') {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Quản Lý Tài Chính',
+      item: `${cleanOrigin}/tai-chinh`,
+    });
   }
 
   return {
@@ -720,7 +749,7 @@ export function buildStructuredDataGraph(origin: string, route: AppRoute) {
         '@type':
           route === 'gallery' || route === 'game'
             ? 'CollectionPage'
-            : route === 'studio'
+            : route === 'studio' || route === 'finance' || route === 'chronos'
             ? 'WebApplication'
             : 'ProfilePage',
         '@id': `${currentUrl}#webpage`,

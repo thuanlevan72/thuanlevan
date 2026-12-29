@@ -47,6 +47,11 @@ const ChronosAppView = lazyWithRetry(() =>
     default: m.ChronosAppView,
   }))
 );
+const FinanceAppView = lazyWithRetry(() =>
+  import('./components/finance/FinanceAppView.tsx').then((m) => ({
+    default: m.FinanceAppView,
+  }))
+);
 const ProfileLofiPlayer = lazyWithRetry(() =>
   import('./components/ProfileLofiPlayer.tsx').then((m) => ({
     default: m.ProfileLofiPlayer,
@@ -373,7 +378,7 @@ export default function App() {
       <main
         key={activeRoute}
         className={`ux-page-enter flex-1 mx-auto w-full ${
-          activeRoute === 'chronos'
+          activeRoute === 'chronos' || activeRoute === 'finance'
             ? 'max-w-[1440px] px-3 sm:px-6 pb-6 pt-3'
             : activeRoute === 'game'
             ? 'max-w-7xl px-3 sm:px-6 mobile-ls:px-1.5 mobile-ls:pb-1 space-y-6 mobile-ls:space-y-0 pb-6 safe-area-x'
@@ -424,6 +429,15 @@ export default function App() {
           <LazyLoadErrorBoundary resetKey={activeRoute} label="ChronosFlow OS">
             <Suspense fallback={<div className="py-16 text-center text-sm text-slate-500">Đang khởi động ChronosFlow OS...</div>}>
               <ChronosAppView
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
+              />
+            </Suspense>
+          </LazyLoadErrorBoundary>
+        ) : activeRoute === 'finance' ? (
+          <LazyLoadErrorBoundary resetKey={activeRoute} label="Quản Lý Tài Chính">
+            <Suspense fallback={<div className="py-16 text-center text-sm text-slate-500">Đang mở Quản Lý Tài Chính...</div>}>
+              <FinanceAppView
                 theme={theme}
                 onToggleTheme={handleToggleTheme}
               />

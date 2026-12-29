@@ -58,12 +58,16 @@ test('parseAppRoute, getRoutePath, and getRouteSeoMeta separate profile, cv, and
   assert.equal(parseAppRoute('/studio'), 'studio');
   assert.equal(parseAppRoute('/sang-tac/'), 'studio');
   assert.equal(parseAppRoute('/', '#studio'), 'studio');
+  assert.equal(parseAppRoute('/tai-chinh'), 'finance');
+  assert.equal(parseAppRoute('/finance/'), 'finance');
+  assert.equal(parseAppRoute('/', '#tai-chinh'), 'finance');
 
   assert.equal(getRoutePath('profile'), '/');
   assert.equal(getRoutePath('gallery'), '/trien-lam');
   assert.equal(getRoutePath('cv'), '/cv');
   assert.equal(getRoutePath('game'), '/game');
   assert.equal(getRoutePath('studio'), '/studio');
+  assert.equal(getRoutePath('finance'), '/tai-chinh');
 
   const galleryMeta = getRouteSeoMeta('gallery');
   const cvMeta = getRouteSeoMeta('cv');

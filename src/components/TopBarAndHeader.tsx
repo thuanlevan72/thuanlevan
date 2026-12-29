@@ -25,6 +25,7 @@ const NAV_ITEMS: { route: AppRoute; href: string; label: string; shortLabel?: st
   { route: 'gallery', href: '/trien-lam', label: 'Triển Lãm Ảnh', shortLabel: 'Ảnh' },
   { route: 'studio', href: '/studio', label: 'Sáng Tác' },
   { route: 'chronos', href: '/chronos', label: 'ChronosFlow', shortLabel: 'Chronos' },
+  { route: 'finance', href: '/tai-chinh', label: 'Tài Chính', shortLabel: 'Tiền' },
   { route: 'game', href: '/game', label: 'Game' },
 ];
 
@@ -143,7 +144,7 @@ export function TopBarAndHeader({
         {/* Zone 2: Desktop 6-link navigation with Lucian #373 sliding underline */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex items-center gap-5 lg:gap-7 text-sm min-w-0"
+          className="hidden md:flex items-center gap-3.5 lg:gap-5 xl:gap-6 text-sm min-w-0"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeRoute === item.route;
