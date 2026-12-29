@@ -280,9 +280,22 @@ export function LyricGrooveSketchpadSection({
   const melodyClearTimerRef = useRef<number | null>(null);
   const skipNextRestartRef = useRef<boolean>(false);
 
+  // Defer heavy 67-file audio sample warming until browser is idle so /studio opens instantaneously
   useEffect(() => {
-    void warmConcertGrandSamples();
-    void warmAcousticGuitarSamples();
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const warm = () => {
+      void warmConcertGrandSamples();
+      void warmAcousticGuitarSamples();
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warm, { timeout: 1400 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 900);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -1031,16 +1044,30 @@ export function LyricGrooveSketchpadSection({
         ctx.fill();
       }
       ctx.restore();
-      if (isPlaying) {
+      if (isPlaying && !document.hidden) {
         rafId = requestAnimationFrame(drawSpectrum);
       }
     };
 
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (isPlaying && rafId === 0) {
+        rafId = requestAnimationFrame(drawSpectrum);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     drawSpectrum();
-    if (isPlaying) {
+    if (isPlaying && !document.hidden) {
       rafId = requestAnimationFrame(drawSpectrum);
     }
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+    };
   }, [isPlaying, theme]);
 
   // Restart loop seamlessly ONLY when musical sound/arrangement settings change while playing

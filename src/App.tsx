@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { startTransition, Suspense, useCallback, useEffect, useState } from 'react';
 import { FaqAndCta, GlobalFooter } from './components/FaqAndFooter.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
 import { InteractiveTerminal } from './components/InteractiveTerminal.tsx';
@@ -215,21 +215,10 @@ export default function App() {
       if (window.location.pathname + window.location.hash !== nextUrl) {
         window.history.pushState({}, '', nextUrl);
       }
-      const docWithVt = document as Document & {
-        startViewTransition?: (cb: () => void) => unknown;
-      };
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const updateState = () => {
+      startTransition(() => {
         setActiveRoute(nextRoute);
         setActiveArtworkId(null);
-      };
-      if (typeof docWithVt.startViewTransition === 'function' && !prefersReduced) {
-        docWithVt.startViewTransition(updateState);
-      } else {
-        updateState();
-      }
+      });
 
       if (sectionId) {
         requestAnimationFrame(() => {
@@ -238,12 +227,12 @@ export default function App() {
             if (target) {
               target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             } else {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
             }
           }, 40);
         });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       }
     },
     []

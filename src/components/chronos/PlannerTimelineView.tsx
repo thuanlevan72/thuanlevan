@@ -1757,7 +1757,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
                                   left: `calc(${leftPct}% + 3px)`,
                                   width: `calc(${widthPct}% - 6px)`,
                                 }}
-                                className={`group absolute z-10 rounded-lg border backdrop-blur-xs ${
+                                className={`group absolute z-10 rounded-lg border ${
                                   isCompact ? 'px-2 py-0.5' : 'px-2.5 py-1.5'
                                 } flex flex-col justify-between overflow-hidden shadow-xs transition-shadow hover:z-20 hover:shadow-md cursor-pointer ${cardStyle}`}
                               >

@@ -47,10 +47,12 @@ export function TopBarAndHeader({
     const bar = progressBarRef.current;
     if (!bar) return;
     let rafId = 0;
+    let maxScroll = 0;
+    const measure = () => {
+      maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
     const updateProgress = () => {
       rafId = 0;
-      const doc = document.documentElement;
-      const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
       const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
       bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
     };
@@ -59,12 +61,26 @@ export function TopBarAndHeader({
         rafId = window.requestAnimationFrame(updateProgress);
       }
     };
+    const onResize = () => {
+      measure();
+      onScroll();
+    };
+    measure();
     updateProgress();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    const ro =
+      typeof ResizeObserver !== 'undefined' && document.body
+        ? new ResizeObserver(() => {
+            measure();
+            onScroll();
+          })
+        : null;
+    if (ro && document.body) ro.observe(document.body);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [activeRoute]);
