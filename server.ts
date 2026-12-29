@@ -1335,42 +1335,58 @@ async function startServer() {
 
       const ai = new GoogleGenAI({
         apiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+        httpOptions: { timeout: 15000, headers: { 'User-Agent': 'aistudio-build' } },
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${db.userName}.
+      const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const candidateModels = Array.from(new Set([primaryModel, 'gemini-4-hydrogen']));
+      let responseText: string | undefined;
+      let modelUsed = primaryModel;
+      let lastErr: unknown = null;
+
+      for (const model of candidateModels) {
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: `Bạn là cố vấn quản trị thời gian và năng lượng sinh học của ChronosFlow cho người dùng ${db.userName}.
 Hãy phân tích lịch trình ngày hôm nay và đưa ra 3 gợi ý ngắn gọn, thực tế bằng tiếng Việt:
 - Đỉnh cao trí tuệ: ${formatMinToHHMM(db.energyProfile.peakStartMin)} - ${formatMinToHHMM(db.energyProfile.peakEndMin)}
 - Trũng năng lượng: ${formatMinToHHMM(db.energyProfile.troughStartMin)} - ${formatMinToHHMM(db.energyProfile.troughEndMin)}
 - Tỷ lệ Deep Work hiện tại: ${stats.deepRatioPct}%
 Lịch trình:
 ${scheduleSummary || '(Chưa có khối thời gian nào)'}`,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              headline: { type: Type.STRING },
-              recommendations: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  headline: { type: Type.STRING },
+                  recommendations: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  energyRiskLevel: { type: Type.STRING },
+                },
+                required: ['headline', 'recommendations', 'energyRiskLevel'],
               },
-              energyRiskLevel: { type: Type.STRING },
             },
-            required: ['headline', 'recommendations', 'energyRiskLevel'],
-          },
-        },
-      });
-
-      const text = response.text;
-      if (!text) {
-        res.status(502).json({ error: 'Gemini API không trả về nội dung.' });
-        return;
+          });
+          if (response.text) {
+            responseText = response.text;
+            modelUsed = model;
+            break;
+          }
+        } catch (err) {
+          lastErr = err;
+        }
       }
 
-      res.json(JSON.parse(text));
+      if (!responseText) {
+        throw lastErr ?? new Error('Gemini API không trả về nội dung.');
+      }
+
+      const parsed = JSON.parse(responseText) as Record<string, unknown>;
+      res.json({ ...parsed, modelUsed });
     } catch (err) {
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Lỗi kết nối Gemini API trên máy chủ.',
