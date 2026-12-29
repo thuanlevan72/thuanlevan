@@ -1,6 +1,7 @@
 // Lucian UX/UI Prompt #426 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#426
 import { ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
 import { GALLERY_ARTWORKS, HERO_METRICS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import {
   PROFILE_TEMPLATE_OPTIONS,
   ProfileTemplateId,
@@ -23,6 +24,8 @@ export function HeroSection({
   onToggleTheme,
   onOpenGalleryScreen,
 }: HeroSectionProps) {
+  const liquidPointer = useLiquidPointer();
+
   return (
     <section
       id="overview"
@@ -42,7 +45,7 @@ export function HeroSection({
             type="button"
             onClick={onToggleTheme}
             aria-label="Chuyển đổi giao diện Sáng / Tối"
-            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-xs font-medium text-[var(--ux-ink)] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+            className="ux-liquid-pill ux-btn-tactile inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-medium text-[var(--ux-ink)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
               <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
@@ -65,9 +68,12 @@ export function HeroSection({
 
       {/* 1. HIỆN ĐẠI — Lucian Editorial Bento & Unified #426 Stats Band */}
       {template === 'modern' && (
-        <div className="space-y-4">
+        <div key="tpl-modern" className="space-y-4 ux-page-enter">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div className="lg:col-span-8 rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-4 soft-card">
+            <div
+              {...liquidPointer}
+              className="lg:col-span-8 rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-4 soft-card ux-liquid-glass ux-liquid-interactive"
+            >
               <div className="space-y-3">
                 <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">
                   Kiến Trúc Hệ Thống &amp; Tích Hợp AI · MISA SJC
@@ -123,7 +129,7 @@ export function HeroSection({
                     e.preventDefault();
                     onOpenGalleryScreen();
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-accent)] text-[var(--ux-ink)] font-medium text-sm transition-all duration-200 whitespace-nowrap"
+                  className="ux-liquid-pill ux-btn-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[var(--ux-ink)] font-medium text-sm whitespace-nowrap"
                 >
                   <span>Triển Lãm Ảnh ({GALLERY_ARTWORKS.length})</span>
                   <ArrowUpRight className="w-4 h-4 text-[var(--ux-accent)]" aria-hidden="true" />
@@ -143,8 +149,8 @@ export function HeroSection({
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-[50%_18%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#070C09]/95 via-[#0F1713]/70 to-transparent pointer-events-none" />
-              <figcaption className="absolute inset-x-0 bottom-0 p-4 text-[#F2F5ED] space-y-0.5">
+              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#070C09]/80 via-transparent to-transparent pointer-events-none" />
+              <figcaption className="ux-liquid-dark absolute inset-x-3 bottom-3 rounded-2xl p-3.5 text-[#F2F5ED] space-y-0.5">
                 <p className="text-[11px] font-mono text-[#5CE2AE]">Hà Nội · 0352 988 596</p>
                 <p className="font-display text-lg sm:text-xl font-semibold text-white">
                   {PORTFOLIO_PROFILE.fullLegalName}
@@ -154,8 +160,11 @@ export function HeroSection({
             </figure>
           </div>
 
-          {/* Lucian #426 Unified Stats Bar with Hairline Dividers */}
-          <div className="rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-28px_var(--ux-shadow-strong)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--ux-line)]">
+          {/* Lucian #426 Unified Stats Bar with Liquid Glass Surface */}
+          <div
+            {...liquidPointer}
+            className="ux-liquid-glass ux-liquid-interactive rounded-3xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--ux-line)]"
+          >
             {HERO_METRICS.map((metric) => (
               <div
                 key={metric.id}
@@ -175,7 +184,7 @@ export function HeroSection({
 
       {/* 2. CỔ TRANG — Quyển Sách Thủy Mặc, Ấn Triện Đỏ & Vàng Cổ */}
       {template === 'classical' && (
-        <div className="rounded-3xl border-2 border-[#CBB58D] dark:border-[#4F3B24] bg-[#FBF6EC] dark:bg-[#120E0B] p-2 sm:p-3 shadow-[0_24px_60px_-24px_rgba(92,61,32,0.22)]">
+        <div key="tpl-classical" className="ux-page-enter rounded-3xl border-2 border-[#CBB58D] dark:border-[#4F3B24] bg-[#FBF6EC] dark:bg-[#120E0B] p-2 sm:p-3 shadow-[0_24px_60px_-24px_rgba(92,61,32,0.22)]">
           <div className="rounded-2xl border border-[#DFCDAE] dark:border-[#3A2B1B] p-6 sm:p-10 lg:p-12 space-y-9 text-center">
             <div className="flex flex-col items-center gap-3">
               <div className="inline-flex items-center gap-3">
@@ -303,7 +312,7 @@ export function HeroSection({
 
       {/* 3. HƯỚNG NỘI — Tĩnh Lặng, Thư Thái Một Cột */}
       {template === 'introvert' && (
-        <div className="max-w-3xl mx-auto py-4 sm:py-8 space-y-10">
+        <div key="tpl-introvert" className="ux-page-enter max-w-3xl mx-auto py-4 sm:py-8 space-y-10">
           <div className="space-y-6">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_0_0_1px_var(--ux-line)] bg-[#0B120E] shrink-0">
@@ -379,7 +388,7 @@ export function HeroSection({
 
       {/* 4. HƯỚNG NGOẠI — Sân Khấu Đậm Nét & Kết Nối Mạnh Mẽ */}
       {template === 'extrovert' && (
-        <div className="space-y-6">
+        <div key="tpl-extrovert" className="ux-page-enter space-y-6">
           <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#07110C] via-[#0F2A1F] to-[#116E4F] text-white p-6 sm:p-10 lg:p-12 shadow-[0_28px_64px_-22px_rgba(22,156,104,0.42)]">
             <div
               aria-hidden="true"
@@ -467,7 +476,7 @@ export function HeroSection({
 
       {/* 5. TRẺ TRUNG — Năng Động, Phá Cách & Bất Đối Xứng */}
       {template === 'youthful' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div key="tpl-youthful" className="ux-page-enter grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#169C68] dark:text-[#5CE2AE]">
               <span>GEN-Z ARCHITECT · NHÂM NGỌ 2002</span>
@@ -564,7 +573,7 @@ export function HeroSection({
 
       {/* 6. HOÀI CỔ — Tạp Chí Giấy Cũ, Máy Chữ & Khung Ảnh Polaroid 35mm */}
       {template === 'retro' && (
-        <div className="rounded-2xl border-2 border-dashed border-[#A67B5B] dark:border-[#785535] bg-[#F4ECD8] dark:bg-[#16120E] p-6 sm:p-9 lg:p-10 space-y-8 shadow-inner">
+        <div key="tpl-retro" className="ux-page-enter rounded-2xl border-2 border-dashed border-[#A67B5B] dark:border-[#785535] bg-[#F4ECD8] dark:bg-[#16120E] p-6 sm:p-9 lg:p-10 space-y-8 shadow-inner">
           <div className="border-y-2 border-[#432818] dark:border-[#D6B89C] py-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#5C3D2E] dark:text-[#D6B89C]">
             <span className="font-bold tracking-wider uppercase">
               ẤN BẢN LƯU TRỮ SỐ 04 · HÀ NỘI (2022 – 2026)

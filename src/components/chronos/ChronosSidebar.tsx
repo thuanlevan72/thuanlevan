@@ -12,7 +12,6 @@ import {
   HardDrive,
   Sparkles,
   Lock,
-  Menu,
   X,
   UserPlus,
   RefreshCw,
@@ -91,7 +90,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[var(--ux-surface)] border-r border-[var(--ux-line)] px-3.5 py-4 overflow-y-auto">
+    <div className="ux-liquid-glass-strong flex h-full flex-col justify-between border-r border-[var(--ux-line)] px-3.5 py-4 overflow-y-auto">
       <div className="space-y-4">
         {/* Brand */}
         <div className="flex items-center justify-between px-1.5">
@@ -158,7 +157,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
               )}
               {users.map((u) => (
                 <option key={u.userId} value={u.userId}>
-                  {u.userName} — {u.userRole}
+                  {u.userName} — {u.userRole} (#{u.userId.slice(-4)})
                 </option>
               ))}
             </select>
@@ -206,7 +205,7 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
                   onSelectSection(item.id);
                   if (mobileOpen) onToggleMobile();
                 }}
-                className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+                className={`w-full min-h-[44px] lg:min-h-0 flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] font-semibold'
                     : 'text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] hover:text-[var(--ux-ink)]'
@@ -285,8 +284,11 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
         <div className="flex items-center justify-between px-1 text-[11px] text-[var(--ux-ink-3)]">
           <div className="flex items-center gap-1.5 min-w-0" title={`Lưu tách biệt tại data/users/${userId}.json`}>
             <HardDrive className={`h-3.5 w-3.5 shrink-0 ${saveStatus === 'error' ? 'text-red-500' : saveStatus === 'saving' ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`} />
-            <span className="truncate font-mono tabular-nums">
-              {saveStatus === 'saving' ? 'Đang ghi...' : saveStatus === 'error' ? 'Lỗi lưu JSON' : `${db.userName} · ${savedTimeStr}`}
+            {saveStatus === 'saved' && (
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 ux-status-pulse" />
+            )}
+            <span className="truncate font-mono tabular-nums" data-testid="chronos-save-status">
+              {saveStatus === 'saving' ? 'Đang lưu...' : saveStatus === 'error' ? 'Lỗi lưu JSON' : `Đã lưu · ${savedTimeStr}`}
             </span>
           </div>
           <button
@@ -310,20 +312,16 @@ export const ChronosSidebar: React.FC<ChronosSidebarProps> = ({
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer Button */}
-      <button
-        type="button"
-        onClick={onToggleMobile}
-        className="lg:hidden fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-lg border border-[var(--ux-line)] bg-[var(--ux-glass)] backdrop-blur-md px-3 py-2 text-xs font-medium text-[var(--ux-ink)] shadow-lg"
-      >
-        <Menu className="h-4 w-4" />
-        <span>Menu</span>
-      </button>
-
+      {/* Mobile Drawer (triggered from workspace top bar so bottom CTAs are never overlapped) */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="w-72 max-w-[85vw] h-full">{sidebarContent}</div>
-          <div className="flex-1 bg-black/55 backdrop-blur-xs" onClick={onToggleMobile} />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng ChronosFlow"
+          className="lg:hidden fixed inset-0 z-50 flex ux-modal-backdrop"
+        >
+          <div className="w-72 max-w-[85vw] h-full ux-modal-pop">{sidebarContent}</div>
+          <div className="flex-1 bg-black/45 backdrop-blur-sm" onClick={onToggleMobile} />
         </div>
       )}
     </>

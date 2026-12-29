@@ -1,6 +1,7 @@
 import { Terminal } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { TERMINAL_SUGGESTIONS } from '../data/portfolioData.ts';
+import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import { executeCliCommand, TerminalEntry } from '../utils/portfolioLogic.ts';
 
 export function InteractiveTerminal() {
@@ -8,6 +9,7 @@ export function InteractiveTerminal() {
   const [history, setHistory] = useState<TerminalEntry[]>([]);
   const outputContainerRef = useRef<HTMLDivElement>(null);
   const idCounterRef = useRef(0);
+  const reveal = useScrollReveal<HTMLElement>();
 
   useEffect(() => {
     const el = outputContainerRef.current;
@@ -44,7 +46,11 @@ export function InteractiveTerminal() {
   };
 
   return (
-    <section id="terminal" className="scroll-mt-24 space-y-5 pt-4">
+    <section
+      id="terminal"
+      ref={reveal.ref}
+      className={`scroll-mt-24 space-y-5 pt-4 ux-reveal ${reveal.visible ? 'ux-reveal-visible' : ''}`}
+    >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div className="space-y-1.5">
           <p className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.12em] font-semibold text-[var(--ux-accent)]">
@@ -73,7 +79,10 @@ export function InteractiveTerminal() {
             </span>
             <span className="truncate font-medium text-white/80">bash — thuanle@portfolio</span>
           </div>
-          <span className="text-[#5CE2AE] font-medium shrink-0">Sẵn Sàng</span>
+          <span className="inline-flex items-center gap-1.5 text-[#5CE2AE] font-medium shrink-0">
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#5CE2AE] ux-status-pulse" />
+            <span>Sẵn Sàng</span>
+          </span>
         </div>
 
         <div
@@ -84,7 +93,7 @@ export function InteractiveTerminal() {
           <p className="text-[#F2F5ED] leading-relaxed">
             Chào mừng bạn đến với CLI của <strong className="text-[#5CE2AE]">Thuận Lê</strong>. Gõ{' '}
             <code className="text-[#5CD1C5] font-semibold">help</code> hoặc chọn một lệnh gợi ý để
-            tra cứu nhanh.
+            tra cứu nhanh.<span aria-hidden="true" className="ux-terminal-caret" />
           </p>
           <div id="terminal-history" className="space-y-3">
             {history.map((entry) => (
@@ -119,7 +128,7 @@ export function InteractiveTerminal() {
           />
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
+            className="ux-btn-tactile ux-btn-shimmer px-4 py-2 rounded-xl bg-[#169C68] hover:bg-[#117E53] text-white font-sans font-semibold text-xs transition-colors duration-200 cursor-pointer shrink-0"
           >
             Chạy Lệnh
           </button>

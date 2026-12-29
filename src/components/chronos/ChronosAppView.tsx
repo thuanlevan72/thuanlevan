@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Lock, Plus, Sparkles, Unlock, Wand2 } from 'lucide-react';
+import { BookOpen, Lock, Menu, Plus, Sparkles, Unlock, Wand2 } from 'lucide-react';
 import type {
   ChronosDatabase,
   ChronosTask,
@@ -443,13 +443,24 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Contextual Workspace Header (Clean 3-zone) */}
-        <header className="border-b border-[var(--ux-line)] bg-[var(--ux-surface)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-sans text-base font-semibold tracking-tight text-[var(--ux-ink)]">
-              {headerMeta.title}
-            </h1>
-            <p className="text-xs text-[var(--ux-ink-2)]">{headerMeta.subtitle}</p>
+        {/* Contextual Workspace Header (Liquid Glass 3-zone) */}
+        <header className="ux-liquid-bar border-b border-[var(--ux-line)] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <button
+              type="button"
+              data-testid="chronos-mobile-menu-btn"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Mở menu điều hướng ChronosFlow"
+              className="ux-liquid-pill ux-btn-tactile lg:hidden shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-lg text-[var(--ux-ink)] cursor-pointer"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-sans text-base font-semibold tracking-tight text-[var(--ux-ink)]">
+                {headerMeta.title}
+              </h1>
+              <p className="text-xs text-[var(--ux-ink-2)]">{headerMeta.subtitle}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +502,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-5 pb-16 lg:pb-5 space-y-4 overflow-y-auto">
+        <div className="flex-1 p-4 sm:p-5 pb-6 space-y-4 overflow-y-auto">
           {loadError && (
             <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-300">
               {loadError}
@@ -553,6 +564,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
             </div>
           )}
 
+          <div key={activeSection} className="ux-page-enter">
           {activeSection === 'planner' && (
             <PlannerTimelineView
               db={db}
@@ -616,6 +628,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
               onResetSampleDb={handleResetSampleDb}
             />
           )}
+          </div>
         </div>
       </div>
 

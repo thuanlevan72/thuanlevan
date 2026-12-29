@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import {
   AI_AGENT_EXPERIENCE,
   AI_AGENT_PRINCIPLES,
   SKILL_GROUPS,
 } from '../data/portfolioData.ts';
+import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import { ProfileTemplateId } from '../utils/portfolioLogic.ts';
 
 interface SkillsSectionProps {
@@ -11,12 +13,14 @@ interface SkillsSectionProps {
 
 export function SkillsSection({ template }: SkillsSectionProps) {
   const isQuiet = template === 'introvert';
+  const reveal = useScrollReveal<HTMLElement>();
 
   return (
     <section
       id="skills"
+      ref={reveal.ref}
       data-template={template}
-      className={`cv-auto-section scroll-mt-24 space-y-12 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
+      className={`cv-auto-section scroll-mt-24 space-y-12 pt-6 ux-reveal ${reveal.visible ? 'ux-reveal-visible' : ''} ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
     >
       <div className="space-y-8">
         <div className="border-b border-[var(--ux-line)] pb-6 space-y-2 max-w-2xl">
@@ -51,7 +55,8 @@ export function SkillsSection({ template }: SkillsSectionProps) {
             {SKILL_GROUPS.map((group, idx) => (
               <div
                 key={group.id}
-                className="soft-card p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
+                style={{ '--ux-stagger-i': idx } as CSSProperties}
+                className="soft-card ux-card-glow ux-stagger-item p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">

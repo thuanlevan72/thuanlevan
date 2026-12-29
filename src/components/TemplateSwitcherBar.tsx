@@ -79,7 +79,7 @@ export function TemplateSwitcherBar<T extends string>({
         id={id}
         role="tablist"
         aria-label={ariaLabel}
-        className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:inline-flex sm:flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] w-full sm:w-auto"
+        className="ux-liquid-pill grid grid-cols-2 min-[380px]:grid-cols-3 sm:inline-flex sm:flex-wrap items-center gap-1 p-1.5 rounded-2xl w-full sm:w-auto"
       >
         {options.map((option) => {
           const isActive = option.id === activeId;
@@ -94,7 +94,7 @@ export function TemplateSwitcherBar<T extends string>({
               style={{
                 transitionTimingFunction: 'var(--ux-spring)',
               }}
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] rounded-xl text-[11px] sm:text-xs transition-all duration-300 whitespace-nowrap cursor-pointer ${
+              className={`ux-btn-tactile inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] rounded-xl text-[11px] sm:text-xs transition-all duration-300 whitespace-nowrap cursor-pointer ${
                 isActive
                   ? getActiveAccentClasses(option.id)
                   : 'text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] hover:bg-[var(--ux-surface)]/50 font-medium'

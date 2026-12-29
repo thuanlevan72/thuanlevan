@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLiquidPointer } from '../hooks/useLiquidPointer.ts';
 import {
   buildProfilePlaylist,
   createStarterDrafts,
@@ -31,6 +32,7 @@ interface ProfileLofiPlayerProps {
 const SESSION_PAUSED_KEY = 'thuanle-profile-lofi-paused';
 
 export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProps) {
+  const liquidPointer = useLiquidPointer();
   const [playlist, setPlaylist] = useState<SketchpadDraft[]>(() =>
     buildProfilePlaylist(createStarterDrafts())
   );
@@ -253,7 +255,8 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
       data-testid="profile-lofi-player"
       data-playing={isPlaying ? 'true' : 'false'}
       aria-label="Trình phát nhạc trên Hồ sơ"
-      className={`fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 transition-all duration-300 ease-out rounded-2xl bg-[var(--ux-glass)] backdrop-blur-xl shadow-[0_0_0_1px_var(--ux-glass-line),0_18px_40px_-14px_var(--ux-shadow-strong)] overflow-hidden ${
+      {...liquidPointer}
+      className={`ux-liquid-glass-strong ux-liquid-interactive fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 transition-all duration-300 ease-out rounded-2xl overflow-hidden ${
         isCollapsed ? 'w-[220px] sm:w-[252px]' : 'w-[300px] sm:w-[332px]'
       }`}
     >
@@ -304,7 +307,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
             data-testid="lofi-toggle-btn"
             onClick={() => void handleTogglePlay()}
             aria-label={isPlaying ? 'Tạm dừng nhạc nền' : 'Phát nhạc nền'}
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
+            className={`ux-btn-tactile w-8 h-8 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shadow-xs transition-all cursor-pointer ${
               isPlaying
                 ? 'bg-[var(--ux-mint)] text-[#070C09]'
                 : 'bg-[var(--ux-accent)] text-[var(--ux-accent-ink)] hover:opacity-90'

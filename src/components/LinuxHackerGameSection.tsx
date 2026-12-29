@@ -2381,10 +2381,10 @@ export function LinuxHackerGameSection({ theme: _theme }: LinuxHackerGameSection
           role="dialog"
           aria-modal="true"
           aria-label={endResultKind === 'victory' ? 'Chiến thắng toàn hệ thống' : 'Bị phát hiện truy vết'}
-          className="absolute inset-0 z-30 bg-black/88 flex items-center justify-center p-4"
+          className="ux-modal-backdrop fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4"
         >
           <div
-            className={`w-full max-w-md rounded-2xl border p-6 font-mono space-y-4 text-center ${
+            className={`ux-modal-pop w-full max-w-md rounded-2xl border p-6 font-mono space-y-4 text-center ${
               endResultKind === 'victory'
                 ? 'border-emerald-400 bg-[#07140E]'
                 : 'border-rose-500 bg-[#14070B]'

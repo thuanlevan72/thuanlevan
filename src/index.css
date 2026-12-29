@@ -57,6 +57,18 @@
   --ux-grad: linear-gradient(120deg, #169C68, #0EA5A4 55%, #65A30D);
   --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  /* Liquid Glass — Mộc Liễu Light */
+  --lg-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 248, 242, 0.56) 100%);
+  --lg-bg-strong: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 246, 238, 0.76) 100%);
+  --lg-bg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(236, 242, 234, 0.56) 100%);
+  --lg-border: rgba(255, 255, 255, 0.78);
+  --lg-ring: rgba(18, 36, 25, 0.10);
+  --lg-highlight: rgba(255, 255, 255, 0.94);
+  --lg-caustic: rgba(22, 156, 104, 0.14);
+  --lg-sheen-spot: rgba(255, 255, 255, 0.58);
+  --lg-shadow: rgba(16, 42, 28, 0.14);
+  --lg-bar-bg: rgba(247, 250, 245, 0.72);
 }
 
 .dark {
@@ -85,6 +97,18 @@
   --ux-shadow: rgba(0, 0, 0, 0.44);
   --ux-shadow-strong: rgba(0, 0, 0, 0.74);
   --ux-grad: linear-gradient(120deg, #5CE2AE, #5CD1C5 55%, #BEF264);
+
+  /* Liquid Glass — Mộc Liễu Dark */
+  --lg-bg: linear-gradient(155deg, rgba(22, 34, 27, 0.68) 0%, rgba(10, 17, 13, 0.58) 100%);
+  --lg-bg-strong: linear-gradient(160deg, rgba(20, 32, 25, 0.84) 0%, rgba(9, 15, 12, 0.80) 100%);
+  --lg-bg-pill: linear-gradient(180deg, rgba(32, 48, 39, 0.62) 0%, rgba(15, 23, 19, 0.54) 100%);
+  --lg-border: rgba(242, 245, 237, 0.14);
+  --lg-ring: rgba(242, 245, 237, 0.10);
+  --lg-highlight: rgba(220, 252, 234, 0.22);
+  --lg-caustic: rgba(92, 226, 174, 0.16);
+  --lg-sheen-spot: rgba(92, 226, 174, 0.18);
+  --lg-shadow: rgba(0, 0, 0, 0.62);
+  --lg-bar-bg: rgba(9, 15, 12, 0.72);
 }
 
 @layer base {
@@ -112,30 +136,38 @@
   }
 }
 
-/* Mộc Liễu spring mist / deep pine lacquer canvas inspired by Lucian UX/UI Prompt */
+/* Mộc Liễu spring mist / deep pine lacquer canvas with subtle bioluminescent pools for Liquid Glass refraction */
 .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 72% 44% at 14% -6%, rgba(22, 156, 104, 0.075), transparent 62%),
-    radial-gradient(ellipse 62% 38% at 86% 4%, rgba(14, 165, 164, 0.055), transparent 58%);
+    radial-gradient(ellipse 68% 42% at 12% -4%, rgba(22, 156, 104, 0.105), transparent 62%),
+    radial-gradient(ellipse 58% 36% at 88% 8%, rgba(14, 165, 164, 0.085), transparent 58%),
+    radial-gradient(ellipse 46% 32% at 52% 48%, rgba(101, 163, 13, 0.055), transparent 68%),
+    radial-gradient(ellipse 52% 38% at 18% 86%, rgba(14, 165, 164, 0.065), transparent 65%);
   background-attachment: scroll;
 }
 
 .dark .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 72% 44% at 16% -6%, rgba(92, 226, 174, 0.095), transparent 62%),
-    radial-gradient(ellipse 62% 38% at 84% 4%, rgba(134, 239, 172, 0.065), transparent 58%);
+    radial-gradient(ellipse 68% 44% at 14% -4%, rgba(92, 226, 174, 0.115), transparent 62%),
+    radial-gradient(ellipse 58% 38% at 86% 6%, rgba(92, 209, 197, 0.095), transparent 58%),
+    radial-gradient(ellipse 46% 34% at 50% 52%, rgba(134, 239, 172, 0.055), transparent 68%),
+    radial-gradient(ellipse 52% 38% at 22% 88%, rgba(22, 156, 104, 0.085), transparent 64%);
 }
 
-/* Lucian single-elevation layered shadow + 1px hairline ring */
+/* Liquid Glass surface upgrade for soft cards */
 .soft-card,
 .ux-surface-card {
-  background-color: var(--ux-surface);
+  background: var(--lg-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
   box-shadow:
-    0 0 0 1px var(--ux-line),
-    0 1px 2px var(--ux-shadow),
-    0 20px 40px -26px var(--ux-shadow-strong);
+    inset 0 1px 0 var(--lg-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.03),
+    0 0 0 1px var(--lg-ring),
+    0 2px 6px var(--ux-shadow),
+    0 20px 42px -26px var(--lg-shadow);
   transition:
     transform 320ms var(--ux-ease),
     box-shadow 320ms var(--ux-ease),
@@ -146,9 +178,10 @@
 .ux-surface-card:hover {
   transform: translateY(-2px);
   box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
     0 0 0 1px var(--ux-line-2),
-    0 4px 10px var(--ux-shadow),
-    0 26px 48px -24px var(--ux-shadow-strong);
+    0 6px 14px var(--ux-shadow),
+    0 28px 50px -24px var(--lg-shadow);
 }
 
 /* Lucian #373 Sliding Underline Link */
@@ -261,6 +294,307 @@
   animation-play-state: running;
 }
 
+/* === Enhanced ux-animation system (Mộc Liễu / GPU-composited) === */
+@keyframes ux-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ux-page-enter {
+  animation: ux-page-enter 380ms var(--ux-ease) backwards;
+}
+
+@keyframes ux-stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ux-stagger-item {
+  animation: ux-stagger-in 420ms var(--ux-ease) backwards;
+  animation-delay: calc(min(var(--ux-stagger-i, 0), 10) * 45ms);
+}
+
+.ux-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 540ms var(--ux-ease),
+    transform 540ms var(--ux-ease);
+  will-change: opacity, transform;
+}
+
+.ux-reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes ux-modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ux-modal-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ux-modal-backdrop {
+  animation: ux-modal-backdrop-in 200ms var(--ux-ease) backwards;
+}
+
+.ux-modal-pop {
+  animation: ux-modal-pop-in 280ms var(--ux-spring) backwards;
+}
+
+@keyframes ux-drawer-slide-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ux-drawer-down {
+  animation: ux-drawer-slide-down 240ms var(--ux-ease) backwards;
+}
+
+.ux-btn-tactile {
+  transition:
+    transform 180ms var(--ux-spring),
+    box-shadow 220ms var(--ux-ease),
+    background-color 200ms var(--ux-ease),
+    border-color 200ms var(--ux-ease);
+}
+
+.ux-btn-tactile:hover {
+  transform: translateY(-1px);
+}
+
+.ux-btn-tactile:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.ux-btn-shimmer:not(.fixed):not(.absolute):not(.sticky) {
+  position: relative;
+}
+
+.ux-btn-shimmer {
+  overflow: hidden;
+}
+
+.ux-btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 620ms var(--ux-ease);
+  pointer-events: none;
+}
+
+.ux-btn-shimmer:hover::after {
+  transform: translate3d(120%, 0, 0);
+}
+
+.ux-card-glow:not(.fixed):not(.absolute):not(.sticky) {
+  position: relative;
+}
+
+.ux-card-glow {
+  transition:
+    transform 280ms var(--ux-ease),
+    box-shadow 280ms var(--ux-ease),
+    border-color 220ms var(--ux-ease);
+}
+
+.ux-card-glow:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 1px var(--ux-accent),
+    0 12px 30px -16px rgba(22, 156, 104, 0.32),
+    0 22px 44px -26px var(--ux-shadow-strong);
+}
+
+@keyframes ux-status-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(22, 156, 104, 0.55);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 5px rgba(22, 156, 104, 0);
+  }
+}
+
+.ux-status-pulse {
+  animation: ux-status-pulse 2.2s ease-in-out infinite;
+}
+
+.ux-scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ux-grad);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+  z-index: 45;
+  opacity: 0.9;
+}
+
+@keyframes ux-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.ux-terminal-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  vertical-align: text-bottom;
+  background: var(--ux-accent);
+  margin-left: 2px;
+  border-radius: 1px;
+  animation: ux-caret-blink 1.05s steps(1, end) infinite;
+}
+
+/* === Liquid Glass Utility Suite === */
+.ux-liquid-glass {
+  background: var(--lg-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.03);
+  backdrop-filter: blur(22px) saturate(185%) brightness(1.03);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 0 0 1px var(--lg-ring),
+    0 18px 44px -24px var(--lg-shadow);
+}
+
+.ux-liquid-glass-strong {
+  background: var(--lg-bg-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(200%) brightness(1.03);
+  backdrop-filter: blur(28px) saturate(200%) brightness(1.03);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 0 0 1px var(--lg-ring),
+    0 24px 56px -22px var(--lg-shadow);
+}
+
+.ux-liquid-bar {
+  background-color: var(--lg-bar-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
+    0 8px 30px -22px var(--lg-shadow);
+}
+
+.ux-liquid-pill {
+  background: var(--lg-bg-pill);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
+    0 0 0 1px var(--lg-ring),
+    0 6px 18px -10px var(--lg-shadow);
+  transition:
+    transform 220ms var(--ux-spring),
+    box-shadow 220ms var(--ux-ease),
+    background-color 200ms var(--ux-ease),
+    border-color 200ms var(--ux-ease);
+}
+
+.ux-liquid-dark {
+  background: linear-gradient(155deg, rgba(16, 28, 22, 0.78) 0%, rgba(7, 13, 10, 0.70) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(242, 245, 237, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 252, 234, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 20px 50px -20px rgba(0, 0, 0, 0.72);
+}
+
+.ux-liquid-interactive:not(.fixed):not(.absolute):not(.sticky) {
+  position: relative;
+}
+
+.ux-liquid-interactive {
+  overflow: hidden;
+}
+
+.ux-liquid-interactive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--lg-x, 50%) var(--lg-y, 18%),
+    var(--lg-sheen-spot),
+    var(--lg-caustic) 36%,
+    transparent 68%
+  );
+  opacity: 0;
+  transition: opacity 320ms var(--ux-ease);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ux-liquid-interactive:hover::before {
+  opacity: 1;
+}
+
+.ux-liquid-interactive > *:not(.absolute):not(.fixed) {
+  position: relative;
+  z-index: 1;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .soft-card,
+  .ux-surface-card,
+  .ux-liquid-glass,
+  .ux-liquid-glass-strong,
+  .ux-liquid-pill,
+  .ux-liquid-bar {
+    background: var(--ux-surface);
+  }
+  .ux-liquid-dark {
+    background: rgba(11, 19, 15, 0.96);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -272,6 +606,10 @@
   .soft-card:hover,
   .ux-surface-card:hover {
     transform: none;
+  }
+
+  .ux-liquid-interactive::before {
+    display: none;
   }
 }
 
@@ -351,6 +689,19 @@
     max-width: 100% !important;
     background: #FFFFFF !important;
     color: #070B14 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .ux-liquid-glass,
+  .ux-liquid-glass-strong,
+  .ux-liquid-pill,
+  .ux-liquid-bar,
+  .ux-liquid-dark,
+  .soft-card {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
   }
 
   .cv-avoid-break {

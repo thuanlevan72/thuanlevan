@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PORTFOLIO_PROJECTS } from '../data/portfolioData.ts';
+import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import {
   filterProjects,
   getProjectCategoryCounts,
@@ -13,6 +14,7 @@ interface ProjectsSectionProps {
 
 export function ProjectsSection({ template }: ProjectsSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<ProjectCategory>('all');
+  const reveal = useScrollReveal<HTMLElement>();
 
   const counts = useMemo(() => getProjectCategoryCounts(PORTFOLIO_PROJECTS), []);
   const visibleProjects = useMemo(
@@ -32,8 +34,9 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
   return (
     <section
       id="systems"
+      ref={reveal.ref}
       data-template={template}
-      className={`cv-auto-section scroll-mt-24 space-y-8 pt-6 ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
+      className={`cv-auto-section scroll-mt-24 space-y-8 pt-6 ux-reveal ${reveal.visible ? 'ux-reveal-visible' : ''} ${isQuiet ? 'max-w-3xl mx-auto' : ''}`}
     >
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-[var(--ux-line)] pb-6">
         <div className="space-y-2 max-w-2xl">
@@ -69,7 +72,7 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
           id="project-filters"
           role="tablist"
           aria-label="Lọc dự án kỹ thuật theo lĩnh vực"
-          className="flex items-center gap-1 p-1.5 rounded-2xl bg-[var(--ux-surface-2)] shadow-[0_0_0_1px_var(--ux-line)] overflow-x-auto max-w-full shrink-0"
+          className="ux-liquid-pill flex items-center gap-1 p-1.5 rounded-2xl overflow-x-auto max-w-full shrink-0"
         >
           {filterTabs.map((tab) => {
             const isActive = selectedCategory === tab.id;

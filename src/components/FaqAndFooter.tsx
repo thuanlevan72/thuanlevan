@@ -5,6 +5,7 @@
 import { ArrowUp, Mail, Moon, Phone, RefreshCw, Sun } from 'lucide-react';
 import { type MouseEvent, useState } from 'react';
 import { FAQ_ITEMS, PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
+import { useScrollReveal } from '../hooks/useScrollReveal.ts';
 import { AppRoute, ThemeMode } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
@@ -14,6 +15,7 @@ export function FaqAndCta() {
     x: '70%',
     y: '25%',
   });
+  const faqReveal = useScrollReveal<HTMLElement>();
 
   const handleCtaPointerMove = (e: MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -25,7 +27,11 @@ export function FaqAndCta() {
   return (
     <>
       {/* Lucian #424 Single-Surface FAQ Accordion matching Schema.org FAQPage JSON-LD */}
-      <section id="faq" className="cv-auto-section scroll-mt-24 space-y-8 pt-6">
+      <section
+        id="faq"
+        ref={faqReveal.ref}
+        className={`cv-auto-section scroll-mt-24 space-y-8 pt-6 ux-reveal ${faqReveal.visible ? 'ux-reveal-visible' : ''}`}
+      >
         <div className="border-b border-[var(--ux-line)] pb-6 space-y-2 max-w-2xl">
           <p className="text-xs font-mono uppercase tracking-[0.14em] font-semibold text-[var(--ux-accent)]">
             Câu Hỏi Thường Gặp
@@ -35,7 +41,7 @@ export function FaqAndCta() {
           </h2>
         </div>
 
-        <div className="rounded-3xl bg-[var(--ux-surface)] shadow-[0_0_0_1px_var(--ux-line),0_20px_44px_-28px_var(--ux-shadow-strong)] divide-y divide-[var(--ux-line)] overflow-hidden">
+        <div className="ux-liquid-glass rounded-3xl divide-y divide-[var(--ux-line)] overflow-hidden">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openFaqIndex === idx;
             return (
@@ -176,7 +182,7 @@ export function GlobalFooter({
   };
 
   return (
-    <footer className="border-t border-[var(--ux-line)] bg-[var(--ux-surface)]/45 py-8 mt-10 transition-colors">
+    <footer className="ux-liquid-bar border-t border-[var(--ux-line)] pt-8 pb-24 mt-10 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-[var(--ux-ink-2)]">
         <div className="inline-flex items-center gap-2.5 text-center sm:text-left">
           <BrandLogo size={22} className="rounded-md shadow-xs" />

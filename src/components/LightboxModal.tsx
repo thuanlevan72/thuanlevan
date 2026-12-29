@@ -54,7 +54,7 @@ export function LightboxModal({
   const [showInfo, setShowInfo] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
-  const [scaleMode, setScaleMode] = useState<LightboxScaleMode>('original');
+  const [scaleMode, setScaleMode] = useState<LightboxScaleMode>('fit');
   const [customZoom, setCustomZoom] = useState(1);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number }>({
     width: artwork?.width ?? 1,
@@ -97,11 +97,11 @@ export function LightboxModal({
 
   useEffect(() => {
     if (!artwork) return;
-    setScaleMode('original');
+    setScaleMode('fit');
     setCustomZoom(1);
     setNaturalSize({
-      width: Math.max(1, artwork.width),
-      height: Math.max(1, artwork.height),
+      width: Math.max(120, artwork.width || 120),
+      height: Math.max(120, artwork.height || 120),
     });
     if (stageViewportRef.current) {
       stageViewportRef.current.scrollLeft = 0;
@@ -316,12 +316,12 @@ export function LightboxModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Chi tiết tác phẩm ${artwork.title}`}
-      className="fixed inset-0 z-50 bg-[#070C09]/98 flex flex-col text-[#F2F5ED] overflow-hidden"
+      className="ux-modal-backdrop fixed inset-0 z-50 bg-[#070C09]/98 flex flex-col text-[#F2F5ED] overflow-hidden"
       onClick={onClose}
     >
       {/* Top Studio Bar */}
       <div
-        className="px-3 sm:px-6 min-h-14 py-2 border-b border-white/10 bg-[#0F1713]/95 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
+        className="ux-liquid-dark px-3 sm:px-6 min-h-14 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 shrink-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function LightboxModal({
             <div
               role="group"
               aria-label="Điều khiển độ phân giải và thu phóng ảnh"
-              className="inline-flex items-center rounded-xl border border-white/10 bg-[#16201B] p-0.5"
+              className="ux-liquid-dark inline-flex items-center rounded-xl p-0.5"
             >
               <button
                 type="button"
@@ -486,7 +486,7 @@ export function LightboxModal({
             }`}
           >
             {isVideo ? (
-              <div className="m-auto flex items-center justify-center max-w-full max-h-full">
+              <div className="m-auto flex items-center justify-center w-full h-full max-w-full max-h-[calc(100dvh-190px)]">
                 <video
                   key={artwork.src}
                   src={fullSrc}
@@ -497,7 +497,7 @@ export function LightboxModal({
                   muted
                   playsInline
                   preload="metadata"
-                  className="max-h-full max-w-full w-auto rounded-2xl bg-black shadow-2xl"
+                  className="max-h-[calc(100dvh-200px)] max-w-full w-auto h-auto object-contain rounded-2xl bg-black shadow-2xl ux-modal-pop"
                 />
               </div>
             ) : (
@@ -518,7 +518,7 @@ export function LightboxModal({
                   referrerPolicy="no-referrer"
                   onLoad={(event) => {
                     const img = event.currentTarget;
-                    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    if (img.naturalWidth > 1 && img.naturalHeight > 1) {
                       setNaturalSize({
                         width: img.naturalWidth,
                         height: img.naturalHeight,
@@ -529,10 +529,10 @@ export function LightboxModal({
                   style={{
                     width: `${metrics.renderWidth}px`,
                     height: `${metrics.renderHeight}px`,
-                    maxWidth: 'none',
-                    maxHeight: 'none',
+                    maxWidth: scaleMode === 'fit' ? '100%' : 'none',
+                    maxHeight: scaleMode === 'fit' ? '100%' : 'none',
                   }}
-                  className="block rounded-2xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.85)] select-none"
+                  className="block rounded-2xl shadow-[0_24px_60px_-16px_rgba(0,0,0,0.85)] select-none ux-modal-pop"
                 />
               </div>
             )}
@@ -544,7 +544,7 @@ export function LightboxModal({
                 type="button"
                 onClick={onPrev}
                 aria-label="Tác phẩm trước"
-                className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#0F1713]/85 hover:bg-[#169C68] text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer backdrop-blur-md z-10"
+                className="ux-liquid-dark ux-btn-tactile absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full hover:bg-[#169C68] text-white flex items-center justify-center cursor-pointer z-10"
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -553,7 +553,7 @@ export function LightboxModal({
                 type="button"
                 onClick={onNext}
                 aria-label="Tác phẩm tiếp theo"
-                className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#0F1713]/85 hover:bg-[#169C68] text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer backdrop-blur-md z-10"
+                className="ux-liquid-dark ux-btn-tactile absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full hover:bg-[#169C68] text-white flex items-center justify-center cursor-pointer z-10"
               >
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>

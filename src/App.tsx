@@ -295,7 +295,8 @@ export default function App() {
       />
 
       <main
-        className={`flex-1 mx-auto w-full ${
+        key={activeRoute}
+        className={`ux-page-enter flex-1 mx-auto w-full ${
           activeRoute === 'chronos'
             ? 'max-w-[1440px] px-3 sm:px-6 pb-6 pt-3'
             : activeRoute === 'game'
@@ -364,15 +365,18 @@ export default function App() {
             <SkillsSection template={profileTemplate} />
             <InteractiveTerminal />
             <FaqAndCta />
-            <Suspense fallback={null}>
-              <ProfileLofiPlayer
-                theme={theme}
-                onOpenStudio={() => handleNavigate('studio')}
-              />
-            </Suspense>
           </>
         )}
       </main>
+
+      {activeRoute === 'profile' && (
+        <Suspense fallback={null}>
+          <ProfileLofiPlayer
+            theme={theme}
+            onOpenStudio={() => handleNavigate('studio')}
+          />
+        </Suspense>
+      )}
 
       <GlobalFooter
         theme={theme}

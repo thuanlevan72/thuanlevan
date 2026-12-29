@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, PlusSquare, Share, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall.ts';
 
@@ -10,6 +10,17 @@ interface PwaInstallButtonProps {
 export function PwaInstallButton({ compact = false, className = '' }: PwaInstallButtonProps) {
   const { canNativeInstall, isInstalled, isIosDevice, promptInstall } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showGuide) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowGuide(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showGuide]);
 
   if (isInstalled) return null;
 
@@ -39,11 +50,11 @@ export function PwaInstallButton({ compact = false, className = '' }: PwaInstall
           role="dialog"
           aria-modal="true"
           aria-label="Hướng dẫn cài đặt ứng dụng PWA"
-          className="fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="ux-modal-backdrop fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-[#0F1713] text-[#F2F5ED] p-5 space-y-4 shadow-[0_0_0_1px_rgba(242,245,237,0.14),0_28px_60px_-20px_rgba(0,0,0,0.75)]"
+            className="ux-modal-pop ux-liquid-dark w-full max-w-sm rounded-3xl text-[#F2F5ED] p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

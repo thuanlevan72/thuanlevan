@@ -30,7 +30,7 @@ export function AppUpdateBanner({
       aria-live="polite"
       data-testid="web-update-banner"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
-      className="fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[76] rounded-2xl bg-[var(--ux-glass)] backdrop-blur-xl text-[var(--ux-ink)] p-4 shadow-[0_0_0_1px_var(--ux-accent),0_20px_48px_-16px_var(--ux-shadow-strong)]"
+      className="ux-modal-pop ux-liquid-glass-strong fixed right-4 left-4 sm:left-auto sm:max-w-sm z-[76] rounded-2xl text-[var(--ux-ink)] p-4"
     >
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-xl bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] flex items-center justify-center shrink-0">
@@ -135,11 +135,11 @@ export function AppUpdateModal({
       aria-modal="true"
       aria-label="Kiểm tra và cập nhật phiên bản web"
       data-testid="web-update-modal"
-      className="fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="ux-modal-backdrop fixed inset-0 z-[80] bg-[#070C09]/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl bg-[var(--ux-surface)] text-[var(--ux-ink)] p-6 space-y-5 shadow-[0_0_0_1px_var(--ux-line-2),0_28px_64px_-20px_var(--ux-shadow-strong)]"
+        className="ux-modal-pop ux-liquid-glass-strong w-full max-w-md rounded-3xl text-[var(--ux-ink)] p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

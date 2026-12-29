@@ -1,7 +1,7 @@
 // Lucian UX/UI Prompt #373 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#373
 // Lucian UX/UI Prompt #412 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#412
 import { Menu, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
 import { AppRoute } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
@@ -29,6 +29,33 @@ export function TopBarAndHeader({
   onOpenWebUpdate,
 }: TopBarAndHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const bar = progressBarRef.current;
+    if (!bar) return;
+    let rafId = 0;
+    const updateProgress = () => {
+      rafId = 0;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
+      const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+    updateProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [activeRoute]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -56,7 +83,7 @@ export function TopBarAndHeader({
     <header
       className={`${
         activeRoute === 'game' ? 'sticky top-0 mobile-ls:hidden' : 'sticky top-0'
-      } z-40 bg-[var(--ux-glass)] backdrop-blur-xl border-b border-[var(--ux-line)] transition-colors duration-200`}
+      } z-40 ux-liquid-bar border-b border-[var(--ux-line)] transition-colors duration-200`}
     >
       <div
         className={`max-w-7xl mx-auto px-3 sm:px-6 ${
@@ -118,10 +145,10 @@ export function TopBarAndHeader({
               onClick={onOpenWebUpdate}
               title="Kiểm tra và cập nhật phiên bản web mới nhất"
               aria-label={hasWebUpdate ? 'Cập Nhật Web — Đã có bản mới' : 'Cập Nhật Web'}
-              className={`relative inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:h-9 sm:w-auto sm:px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`ux-btn-tactile relative inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:h-9 sm:w-auto sm:px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                 hasWebUpdate
                   ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] shadow-[0_0_0_1px_var(--ux-accent)]'
-                  : 'bg-[var(--ux-surface)] text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-line-2)]'
+                  : 'ux-liquid-pill text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
               }`}
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -129,7 +156,7 @@ export function TopBarAndHeader({
               {hasWebUpdate && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--ux-accent)] ring-2 ring-[var(--ux-page)]"
+                  className="ux-status-pulse absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--ux-accent)] ring-2 ring-[var(--ux-page)]"
                 />
               )}
             </button>
@@ -142,7 +169,7 @@ export function TopBarAndHeader({
               setMobileMenuOpen(false);
               onNavigate('profile', 'contact');
             }}
-            className="px-3 sm:px-4 h-8 sm:h-9 inline-flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
+            className="ux-btn-tactile ux-btn-shimmer px-3 sm:px-4 h-9 inline-flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
           >
             Kết Nối
           </a>
@@ -153,7 +180,7 @@ export function TopBarAndHeader({
             aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--ux-surface)] text-[var(--ux-ink)] shadow-[0_0_0_1px_var(--ux-line)] hover:shadow-[0_0_0_1px_var(--ux-line-2)] transition-all cursor-pointer"
+            className="ux-btn-tactile ux-liquid-pill md:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-[var(--ux-ink)] cursor-pointer"
           >
             {mobileMenuOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />
@@ -169,7 +196,7 @@ export function TopBarAndHeader({
         <nav
           id="mobile-nav-drawer"
           aria-label="Điều hướng di động"
-          className="md:hidden border-t border-[var(--ux-line)] bg-[var(--ux-surface)]/95 backdrop-blur-xl px-4 py-3 shadow-lg"
+          className="ux-drawer-down ux-liquid-glass-strong md:hidden border-t border-[var(--ux-line)] px-4 py-3"
         >
           <div className="grid grid-cols-2 gap-2">
             {NAV_ITEMS.map((item) => {
@@ -203,6 +230,12 @@ export function TopBarAndHeader({
           </div>
         </nav>
       )}
+      {/* Reading / Scroll Progress Hairline */}
+      <div
+        ref={progressBarRef}
+        aria-hidden="true"
+        className="ux-scroll-progress"
+      />
     </header>
   );
 }

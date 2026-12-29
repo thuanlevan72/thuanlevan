@@ -624,7 +624,7 @@ export function AnomalyGameSection({ theme }: AnomalyGameSectionProps) {
                         type="button"
                         data-testid={`anomaly-diff-${diffId}`}
                         onClick={() => setSelectedDifficulty(diffId)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        className={`ux-btn-tactile p-2.5 rounded-xl border text-left transition-[border-color,box-shadow,transform] duration-150 cursor-pointer ${
                           active
                             ? diffId === 'nightmare'
                               ? 'bg-[#991B1B] text-white border-[#7F1D1D] shadow-sm'

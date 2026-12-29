@@ -593,7 +593,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
       <div
         role="region"
         aria-label="Kho Trò Chơi 2D Theo Danh Mục"
-        className="rounded-xl border border-[var(--ux-line)] bg-[var(--ux-surface)] px-2.5 py-2 sm:px-3.5 mobile-ls:px-1.5 mobile-ls:py-0.5 shadow-[var(--ux-shadow)] space-y-2 mobile-ls:space-y-1 transition-colors"
+        className="ux-liquid-glass rounded-xl px-2.5 py-2 sm:px-3.5 mobile-ls:px-1.5 mobile-ls:py-0.5 space-y-2 mobile-ls:space-y-1 transition-colors"
       >
         {/* Ultra-compact Single Row Bar */}
         <div className="flex items-center gap-2 mobile-ls:gap-1 min-w-0">
@@ -668,7 +668,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
               title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F11)'}
-              className="min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg border border-[var(--ux-accent)]/35 bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] text-[11px] font-mono font-bold hover:border-[var(--ux-accent)] cursor-pointer whitespace-nowrap transition-colors"
+              className="ux-liquid-pill ux-btn-tactile min-h-[40px] mobile-ls:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 mobile-ls:px-2 mobile-ls:py-0.5 rounded-lg text-[var(--ux-accent)] text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               <span className="hidden lg:inline">{isFullscreen ? 'Esc' : 'F11'}</span>
@@ -679,7 +679,7 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
 
         {/* Collapsible Categorized Game Drawer */}
         {hubExpanded && (
-          <div className="pt-2 border-t border-[var(--ux-line)] space-y-2.5">
+          <div className="ux-drawer-down pt-2 border-t border-[var(--ux-line)] space-y-2.5">
             <div
               role="group"
               aria-label="Lọc theo danh mục game"
@@ -758,16 +758,16 @@ export function GameHubSection({ theme, onToggleTheme }: GameHubSectionProps) {
                                 setActiveGame(item.gameKey!);
                                 setHubExpanded(false);
                               }}
-                              className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              className={`max-w-full min-w-0 inline-flex flex-wrap items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
                                 isSelected
                                   ? 'bg-[var(--ux-ink)] dark:bg-[var(--ux-accent)] text-[var(--ux-surface)] dark:text-[var(--ux-accent-ink)] border-transparent shadow-xs'
                                   : 'bg-[var(--ux-surface)] text-[var(--ux-ink)] border-[var(--ux-line)] hover:border-[var(--ux-accent)]'
                               }`}
                             >
                               {renderGameIcon(item.gameKey, isSelected)}
-                              <span className="text-xs font-semibold whitespace-nowrap">{item.title}</span>
+                              <span className="text-xs font-semibold leading-snug break-words">{item.title}</span>
                               <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap ${
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
                                   isSelected
                                     ? 'bg-white/15 dark:bg-black/15 text-amber-200 dark:text-[#0B0C12]'
                                     : 'bg-[var(--ux-surface-2)] text-[var(--ux-ink-2)]'
