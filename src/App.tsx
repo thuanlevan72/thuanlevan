@@ -170,6 +170,7 @@ export default function App() {
 
     setMeta('meta-description', seoMeta.description);
     setMeta('meta-keywords', seoMeta.keywords);
+    setMeta('meta-robots', activeRoute === 'not_found' ? 'noindex, nofollow' : 'index, follow');
     setMeta('og-type', seoMeta.ogType);
     setMeta('og-title', seoMeta.title);
     setMeta('og-description', seoMeta.description);
@@ -188,6 +189,11 @@ export default function App() {
       );
     }
   }, [activeRoute]);
+
+  // Sync html lang attribute with selected locale
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   // Global Ctrl+K / Cmd+K Spotlight shortcut
   useEffect(() => {
@@ -360,9 +366,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen editorial-grid-bg flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--ux-ink)] focus:text-[var(--ux-surface)] focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        Chuyển đến nội dung chính
+      </a>
       <TopBarAndHeader
         activeRoute={activeRoute}
         onNavigate={handleNavigate}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         hasWebUpdate={updater.updateAvailable}
         onOpenWebUpdate={() => {
           setIsUpdateModalOpen(true);
@@ -376,6 +390,7 @@ export default function App() {
       />
 
       <main
+        id="main-content"
         key={activeRoute}
         className={`ux-page-enter flex-1 mx-auto w-full ${
           activeRoute === 'chronos' || activeRoute === 'finance'
@@ -443,6 +458,43 @@ export default function App() {
               />
             </Suspense>
           </LazyLoadErrorBoundary>
+        ) : activeRoute === 'not_found' ? (
+          <section className="py-16 sm:py-24 flex flex-col items-center justify-center text-center space-y-6">
+            <div className="ux-liquid-glass rounded-3xl px-8 py-12 max-w-lg w-full space-y-5">
+              <p className="font-mono text-5xl sm:text-6xl font-bold text-[var(--ux-accent)] tracking-tight">
+                404
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--ux-ink)]">
+                Không tìm thấy trang này
+              </h1>
+              <p className="text-sm text-[var(--ux-ink-2)] leading-relaxed">
+                Đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển. Hãy chọn một điểm đến bên dưới.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('profile', 'overview')}
+                  className="min-h-[42px] px-5 rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  Về Trang Chủ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('cv')}
+                  className="ux-liquid-pill min-h-[42px] px-4 rounded-xl text-sm font-medium text-[var(--ux-ink)] cursor-pointer"
+                >
+                  Xem CV PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('game')}
+                  className="ux-liquid-pill min-h-[42px] px-4 rounded-xl text-sm font-medium text-[var(--ux-ink)] cursor-pointer"
+                >
+                  Khu Trò Chơi
+                </button>
+              </div>
+            </div>
+          </section>
         ) : (
           <>
             <HeroSection
@@ -485,6 +537,8 @@ export default function App() {
       <MobileBottomNav
         activeRoute={activeRoute}
         locale={locale}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onNavigate={handleNavigate}
       />
 

@@ -343,14 +343,23 @@ export const RitualsRoadmapView: React.FC<RitualsRoadmapViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`/api/export/json?userId=${encodeURIComponent(userId)}`}
-              download
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-line)] px-3 py-1.5 text-xs font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)]"
+            <button
+              type="button"
+              onClick={() => {
+                const json = JSON.stringify(db, null, 2);
+                const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `chronosflow-${userId}-${db.baseDateISO}.json`;
+                a.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ux-line)] px-3 py-1.5 text-xs font-medium text-[var(--ux-ink-2)] hover:bg-[var(--ux-surface-2)] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Sao lưu JSON</span>
-            </a>
+            </button>
 
             <input
               ref={jsonInputRef}

@@ -15,11 +15,25 @@
       content="Thuận Lê, Lê Văn Thuận, Backend .NET, C# .NET Core 8, Clean Architecture, CQRS, Kafka, AI Agent, ChronosFlow, Game Hub, Portfolio"
     />
     <meta name="author" content="Lê Văn Thuận (Thuận Lê)" />
+    <meta id="meta-robots" name="robots" content="index, follow" />
     <meta name="theme-color" content="#070C09" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Thuận Lê" />
-    <link id="canonical-link" rel="canonical" href="https://thuanlevan.dev/" />
+    <link id="canonical-link" rel="canonical" href="https://thuanlevan.vercel.app/" />
+
+    <!-- Anti-FOUC: apply saved dark theme synchronously before first paint -->
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('thuanle-portfolio-theme') === 'dark') {
+            var r = document.documentElement;
+            r.classList.remove('light');
+            r.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Browser Tab Favicons & App Icons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -31,7 +45,7 @@
     <meta id="og-type" property="og:type" content="profile" />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:site_name" content="Thuận Lê — Backend .NET &amp; Interactive Platform" />
-    <meta id="og-url" property="og:url" content="/" />
+    <meta id="og-url" property="og:url" content="https://thuanlevan.vercel.app/" />
     <meta
       id="og-title"
       property="og:title"
@@ -42,7 +56,7 @@
       property="og:description"
       content="Portfolio kỹ sư hệ thống .NET chịu tải cao, CV PDF song ngữ, Triển lãm ảnh, Phòng sáng tác nhạc, ChronosFlow OS &amp; 14 Game có Online WebSocket."
     />
-    <meta id="og-image" property="og:image" content="/og-cover.jpg?v=2" />
+    <meta id="og-image" property="og:image" content="https://thuanlevan.vercel.app/og-cover.jpg?v=2" />
     <meta id="og-image-alt" property="og:image:alt" content="Thuận Lê — Backend .NET &amp; Multi-App Platform" />
 
     <!-- Twitter / X Social Card -->
@@ -57,14 +71,14 @@
       name="twitter:description"
       content="Portfolio kỹ sư hệ thống .NET chịu tải cao, CV PDF song ngữ, Triển lãm ảnh, Phòng sáng tác nhạc, ChronosFlow OS &amp; 14 Game có Online WebSocket."
     />
-    <meta id="twitter-image" name="twitter:image" content="/og-cover.jpg?v=2" />
+    <meta id="twitter-image" name="twitter:image" content="https://thuanlevan.vercel.app/og-cover.jpg?v=2" />
     <meta id="twitter-image-alt" name="twitter:image:alt" content="Thuận Lê — Backend .NET &amp; Multi-App Platform" />
 
     <!-- Typography (trimmed essential weights for fast 4G load) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
 

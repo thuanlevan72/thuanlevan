@@ -1,15 +1,17 @@
 // Lucian UX/UI Prompt #373 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#373
 // Lucian UX/UI Prompt #412 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#412
-import { Languages, Menu, RefreshCw, Search, Volume2, VolumeX, X } from 'lucide-react';
+import { Languages, Menu, Moon, RefreshCw, Search, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData.ts';
 import { NAV_LABELS, type SiteLocale } from '../utils/i18nLocale.ts';
-import { AppRoute } from '../utils/portfolioLogic.ts';
+import { AppRoute, ThemeMode } from '../utils/portfolioLogic.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
 interface TopBarAndHeaderProps {
   activeRoute: AppRoute;
   onNavigate: (route: AppRoute, sectionId?: string) => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   hasWebUpdate?: boolean;
   onOpenWebUpdate?: () => void;
   locale?: SiteLocale;
@@ -32,6 +34,8 @@ const NAV_ITEMS: { route: AppRoute; href: string; label: string; shortLabel?: st
 export function TopBarAndHeader({
   activeRoute,
   onNavigate,
+  theme = 'light',
+  onToggleTheme,
   hasWebUpdate = false,
   onOpenWebUpdate,
   locale = 'vi',
@@ -135,20 +139,22 @@ export function TopBarAndHeader({
           />
           <span>{PORTFOLIO_PROFILE.fullName}</span>
           {activeNavItem && (
-            <span className="hidden min-[380px]:inline md:hidden text-xs font-sans font-medium text-[var(--ux-ink-3)]">
+            <span className="hidden min-[380px]:inline lg:hidden text-xs font-sans font-medium text-[var(--ux-ink-3)]">
               · {localizedNav[activeNavItem.route as keyof typeof localizedNav]?.shortLabel ?? localizedNav[activeNavItem.route as keyof typeof localizedNav]?.label ?? activeNavItem.shortLabel ?? activeNavItem.label}
             </span>
           )}
         </a>
 
-        {/* Zone 2: Desktop 6-link navigation with Lucian #373 sliding underline */}
+        {/* Zone 2: Desktop navigation with Lucian #373 sliding underline (switches to drawer < 1024px to prevent overlap) */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex items-center gap-3.5 lg:gap-5 xl:gap-6 text-sm min-w-0"
+          className="hidden lg:flex items-center gap-3 xl:gap-5 text-sm min-w-0"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeRoute === item.route;
-            const navText = localizedNav[item.route as keyof typeof localizedNav]?.label ?? item.label;
+            const navEntry = localizedNav[item.route as keyof typeof localizedNav];
+            const fullLabel = navEntry?.label ?? item.label;
+            const shortLabel = navEntry?.shortLabel ?? item.shortLabel ?? fullLabel;
             return (
               <a
                 key={item.route}
@@ -160,7 +166,8 @@ export function TopBarAndHeader({
                 }}
                 className={navLinkClass(isActive)}
               >
-                {navText}
+                <span className="hidden xl:inline">{fullLabel}</span>
+                <span className="xl:hidden">{shortLabel}</span>
               </a>
             );
           })}
@@ -189,10 +196,27 @@ export function TopBarAndHeader({
               onClick={onToggleLocale}
               title="Chuyển ngôn ngữ Tiếng Việt / English"
               aria-label="Chuyển ngôn ngữ VI / EN"
-              className="ux-btn-tactile ux-liquid-pill hidden md:inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-xl text-xs font-mono font-bold text-[var(--ux-ink)] cursor-pointer shrink-0"
+              className="ux-btn-tactile ux-liquid-pill hidden lg:inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-xl text-xs font-mono font-bold text-[var(--ux-ink)] cursor-pointer shrink-0"
             >
               <Languages className="w-3.5 h-3.5 text-[var(--ux-accent)] shrink-0" aria-hidden="true" />
               <span>{locale.toUpperCase()}</span>
+            </button>
+          )}
+
+          {onToggleTheme && (
+            <button
+              type="button"
+              data-testid="header-theme-toggle"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Chuyển sang Nền Sáng' : 'Chuyển sang Nền Tối'}
+              aria-label={theme === 'dark' ? 'Chuyển sang Nền Sáng' : 'Chuyển sang Nền Tối'}
+              className="ux-btn-tactile ux-liquid-pill hidden lg:inline-flex items-center justify-center h-9 w-9 rounded-xl text-[var(--ux-accent)] cursor-pointer shrink-0"
+            >
+              {theme === 'dark' ? (
+                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
             </button>
           )}
 
@@ -222,14 +246,14 @@ export function TopBarAndHeader({
               onClick={onOpenWebUpdate}
               title="Kiểm tra và cập nhật phiên bản web mới nhất"
               aria-label={hasWebUpdate ? 'Cập Nhật Web — Đã có bản mới' : 'Cập Nhật Web'}
-              className={`ux-btn-tactile relative hidden md:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`ux-btn-tactile relative hidden lg:inline-flex items-center justify-center gap-1.5 h-9 px-2.5 xl:px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                 hasWebUpdate
                   ? 'bg-[var(--ux-accent-soft)] text-[var(--ux-accent)] shadow-[0_0_0_1px_var(--ux-accent)]'
                   : 'ux-liquid-pill text-[var(--ux-ink-2)] hover:text-[var(--ux-ink)]'
               }`}
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{hasWebUpdate ? 'Bản Mới' : 'Cập Nhật'}</span>
+              <span className="hidden xl:inline">{hasWebUpdate ? 'Bản Mới' : 'Cập Nhật'}</span>
               {hasWebUpdate && (
                 <span
                   aria-hidden="true"
@@ -246,7 +270,7 @@ export function TopBarAndHeader({
               setMobileMenuOpen(false);
               onNavigate('profile', 'contact');
             }}
-            className="ux-btn-tactile ux-btn-shimmer hidden md:inline-flex px-4 h-9 items-center justify-center text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
+            className="ux-btn-tactile ux-btn-shimmer hidden lg:inline-flex px-3 xl:px-4 h-9 items-center justify-center text-sm font-semibold rounded-xl bg-[var(--ux-ink)] hover:bg-[var(--ux-accent)] text-[var(--ux-surface)] hover:text-[var(--ux-accent-ink)] shadow-sm transition-all duration-200 whitespace-nowrap shrink-0"
           >
             {locale === 'en' ? 'Contact' : 'Kết Nối'}
           </a>
@@ -258,7 +282,7 @@ export function TopBarAndHeader({
             aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="ux-btn-tactile ux-liquid-pill relative md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-[var(--ux-ink)] cursor-pointer shrink-0"
+            className="ux-btn-tactile ux-liquid-pill relative lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-[var(--ux-ink)] cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />
@@ -280,7 +304,7 @@ export function TopBarAndHeader({
         <nav
           id="mobile-nav-drawer"
           aria-label="Điều hướng di động"
-          className="ux-drawer-down ux-liquid-glass-strong md:hidden border-t border-[var(--ux-line)] px-4 py-3"
+          className="ux-drawer-down ux-liquid-glass-strong lg:hidden border-t border-[var(--ux-line)] px-4 py-3"
         >
           <div className="grid grid-cols-2 gap-2">
             {NAV_ITEMS.map((item) => {
@@ -315,7 +339,25 @@ export function TopBarAndHeader({
           </div>
 
           {/* Mobile Quick Controls Strip */}
-          <div className="pt-2.5 mt-2.5 border-t border-[var(--ux-line)] grid grid-cols-3 gap-2">
+          <div className="pt-2.5 mt-2.5 border-t border-[var(--ux-line)] grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {onToggleTheme ? (
+              <button
+                type="button"
+                data-testid="mobile-drawer-theme-toggle"
+                onClick={onToggleTheme}
+                className="ux-btn-tactile min-h-[44px] rounded-xl bg-[var(--ux-surface-2)] text-[var(--ux-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Moon className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[var(--ux-accent)]" aria-hidden="true" />
+                )}
+                <span>{theme === 'dark' ? 'Nền Tối' : 'Nền Sáng'}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
             {onToggleLocale ? (
               <button
                 type="button"

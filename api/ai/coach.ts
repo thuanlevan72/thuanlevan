@@ -1,22 +1,17 @@
-import crypto from 'node:crypto';
 import { GoogleGenAI, Type } from '@google/genai';
-
-interface ServerlessReq {
-  method?: string;
-  headers?: Record<string, string | string[] | undefined>;
-  body?: unknown;
-}
-
-const DEFAULT_ADMIN_EMAIL = 'thuanlevan72@gmail.com';
-const ADMIN_COOKIE_NAME = 'chronos_admin_session';
-const TOKEN_PREFIX = 'chronos-admin-v1';
-
-interface ServerlessRes {
-  status: (code: number) => ServerlessRes;
-  setHeader: (name: string, value: string) => void;
-  json: (payload: unknown) => void;
-  end: () => void;
-}
+import {
+  applyApiSecurityHeaders,
+  createRateLimiter,
+  extractAdminToken,
+  extractByokKey,
+  getAllowedAdminEmails,
+  getClientIp,
+  getHeader,
+  parseBody,
+  type ServerlessReq,
+  type ServerlessRes,
+  verifySession,
+} from '../_shared.ts';
 
 interface IncomingBlock {
   startMin?: number;
@@ -62,6 +57,8 @@ const DEFAULT_MODEL_CHAIN = [
   'gemini-3.1-flash-lite',
 ] as const;
 
+const coachRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+
 function formatMinToHHMM(min: number): string {
   const safe = Math.max(0, Math.min(24 * 60 - 1, Math.round(min)));
   const h = Math.floor(safe / 60);
@@ -87,119 +84,8 @@ function buildModels(primary?: string): string[] {
   return Array.from(new Set(ordered.filter((m) => m.length > 0)));
 }
 
-function parseBody(raw: unknown): IncomingCoachBody {
-  if (!raw) return {};
-  if (typeof raw === 'string') {
-    try {
-      return JSON.parse(raw) as IncomingCoachBody;
-    } catch {
-      return {};
-    }
-  }
-  if (typeof raw === 'object') return raw as IncomingCoachBody;
-  return {};
-}
-
-function getAllowedAdminEmails(): string[] {
-  const raw = process.env.ADMIN_EMAILS;
-  if (typeof raw === 'string' && raw.trim().length > 0) {
-    const list = raw
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter((s) => s.length > 0 && s.includes('@'));
-    if (list.length > 0) return Array.from(new Set(list));
-  }
-  return [DEFAULT_ADMIN_EMAIL];
-}
-
-function getHeader(headers: ServerlessReq['headers'], name: string): string | undefined {
-  if (!headers) return undefined;
-  const target = name.toLowerCase();
-  for (const [k, v] of Object.entries(headers)) {
-    if (k.toLowerCase() !== target) continue;
-    if (typeof v === 'string') return v;
-    if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
-    return undefined;
-  }
-  return undefined;
-}
-
-function parseCookies(header: string | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!header) return out;
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    if (!k) continue;
-    try {
-      out[k] = decodeURIComponent(v);
-    } catch {
-      out[k] = v;
-    }
-  }
-  return out;
-}
-
-function verifyAdminSession(headers: ServerlessReq['headers']): string | null {
-  const rawToken =
-    getHeader(headers, 'x-admin-token')?.trim() ||
-    parseCookies(getHeader(headers, 'cookie'))[ADMIN_COOKIE_NAME]?.trim() ||
-    '';
-  if (!rawToken) return null;
-  const seed = (
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.GEMINI_API_KEY ||
-    process.env.GEMINI_API_KEY_BACKUP ||
-    ''
-  ).trim();
-  if (!seed) return null;
-  const parts = rawToken.split('.');
-  if (parts.length !== 3) return null;
-  const [prefix, encodedPayload, encodedSig] = parts;
-  if (prefix !== TOKEN_PREFIX || !encodedPayload || !encodedSig) return null;
-  if (!/^[A-Za-z0-9\-_]+$/.test(encodedPayload) || !/^[A-Za-z0-9\-_]+$/.test(encodedSig)) return null;
-
-  const key = crypto.createHash('sha256').update(`chronosflow-admin-hmac-v1:${seed}`).digest();
-  const actualSig = Buffer.from(encodedSig, 'base64url');
-  const expectedSig = crypto.createHmac('sha256', key).update(`${prefix}.${encodedPayload}`).digest();
-  if (actualSig.length !== expectedSig.length || !crypto.timingSafeEqual(actualSig, expectedSig)) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as {
-      v?: number;
-      email?: string;
-      iat?: number;
-      exp?: number;
-    };
-    if (parsed.v !== 1 || typeof parsed.email !== 'string') return null;
-    const email = parsed.email.trim().toLowerCase();
-    if (!getAllowedAdminEmails().includes(email)) return null;
-    if (typeof parsed.exp !== 'number' || !Number.isFinite(parsed.exp) || parsed.exp <= Date.now()) {
-      return null;
-    }
-    if (typeof parsed.iat !== 'number' || !Number.isFinite(parsed.iat)) return null;
-    return email;
-  } catch {
-    return null;
-  }
-}
-
-function extractByokKey(headers: ServerlessReq['headers'], fallback?: unknown): string | null {
-  const raw =
-    getHeader(headers, 'x-gemini-api-key') ?? (typeof fallback === 'string' ? fallback : undefined);
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (trimmed.length < 16 || trimmed.length > 256 || /[\s\r\n]/.test(trimmed)) return null;
-  return trimmed;
-}
-
 export default async function handler(req: ServerlessReq, res: ServerlessRes): Promise<void> {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
+  applyApiSecurityHeaders(res);
 
   if (req.method === 'OPTIONS') {
     res.status(204).end();
@@ -210,14 +96,24 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
-  const body = parseBody(req.body);
+  const rate = coachRateLimiter.check(getClientIp(req));
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    res.status(429).json({
+      error: `Quá nhiều yêu cầu AI. Vui lòng thử lại sau ${rate.retryAfterSec}s.`,
+    });
+    return;
+  }
+
+  const body = parseBody<IncomingCoachBody>(req.body);
   const serverKeys = collectKeys(
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_API_KEY_BACKUP
   );
   const preferredMode = getHeader(req.headers, 'x-ai-auth-mode')?.trim().toLowerCase();
   const byokKey = extractByokKey(req.headers, body.userApiKey);
-  const adminEmail = verifyAdminSession(req.headers);
+  const adminSession = verifySession(extractAdminToken(req.headers));
+  const adminEmail = adminSession?.email ?? null;
 
   let authMode: 'admin' | 'byok';
   let apiKeys: string[];
@@ -251,12 +147,14 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     authMode = 'byok';
     apiKeys = [byokKey];
   } else {
+    void getAllowedAdminEmails;
     res.status(401).json({
       code: 'AI_AUTH_REQUIRED',
-      error: `Tính năng Gemini AI yêu cầu đăng nhập Admin (${getAllowedAdminEmails().join(', ')}) hoặc tự nhập Gemini API Key cá nhân.`,
+      error: 'Tính năng Gemini AI yêu cầu đăng nhập Admin hoặc tự nhập Gemini API Key cá nhân.',
     });
     return;
   }
+
   const userName = typeof body.userName === 'string' && body.userName.trim()
     ? body.userName.trim().slice(0, 80)
     : 'Người dùng ChronosFlow';

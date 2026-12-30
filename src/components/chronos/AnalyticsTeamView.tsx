@@ -28,6 +28,15 @@ interface AnalyticsTeamViewProps {
   onUpdateDb: (updater: (prev: ChronosDatabase) => ChronosDatabase) => void;
 }
 
+function escapeCsvCell(value: string | number): string {
+  if (typeof value === 'number') return String(value);
+  const raw = String(value);
+  const neutralized = /^[\t\r]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/.test(neutralized)
+    ? `"${neutralized.replace(/"/g, '""')}"`
+    : neutralized;
+}
+
 export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
   db,
   userId,
@@ -205,14 +214,49 @@ export const AnalyticsTeamView: React.FC<AnalyticsTeamViewProps> = ({
                 Xuất bảng chấm công chi tiết chuẩn CSV
               </div>
             </div>
-            <a
-              href={`/api/export/csv?userId=${encodeURIComponent(userId)}`}
-              download
-              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 transition-opacity"
+            <button
+              type="button"
+              onClick={() => {
+                const projectMap = new Map(db.projects.map((p) => [p.id, p.name]));
+                const memberMap = new Map(db.teamMembers.map((m) => [m.id, m.name]));
+                const headers = [
+                  'Mã Task',
+                  'Tên công việc',
+                  'Dự án',
+                  'Người phụ trách',
+                  'Trạng thái',
+                  'Tải trí lực',
+                  'Ước lượng (phút)',
+                  'Thực tế (phút)',
+                  'Chênh lệch (phút)',
+                ];
+                const rows = db.tasks.map((t) => [
+                  escapeCsvCell(t.id),
+                  escapeCsvCell(t.title),
+                  escapeCsvCell(projectMap.get(t.projectId) ?? t.projectId),
+                  escapeCsvCell(memberMap.get(t.assigneeId) ?? t.assigneeId),
+                  escapeCsvCell(t.status),
+                  escapeCsvCell(t.cognitiveLoad),
+                  escapeCsvCell(t.estimatedMinutes),
+                  escapeCsvCell(t.actualMinutes),
+                  escapeCsvCell(t.actualMinutes - t.estimatedMinutes),
+                ]);
+                const csvBody =
+                  '\uFEFF' +
+                  [headers.map(escapeCsvCell).join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+                const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `chronosflow-${userId}-${db.baseDateISO}.csv`;
+                a.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ux-accent)] px-3 py-1.5 text-xs font-medium text-[var(--ux-accent-ink)] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Tải Timesheet CSV</span>
-            </a>
+            </button>
           </div>
         </div>
 

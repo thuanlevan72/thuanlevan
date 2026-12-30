@@ -1,11 +1,11 @@
 {
-  "name": "react-example",
+  "name": "thuanlevan-platform",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
+    "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
@@ -21,7 +21,6 @@
     "express": "^4.21.2",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "pitchy": "^4.1.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",

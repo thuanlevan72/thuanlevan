@@ -57,10 +57,10 @@ import {
   sanitizeAiSuggestedBlocks,
 } from '../../utils/aiScheduleBuilder.ts';
 import {
-  ADMIN_TOKEN_STORAGE,
   type AiActiveAuthMode,
   type AiAuthState,
   GeminiAiAuthGate,
+  LEGACY_ADMIN_TOKEN_STORAGE,
   USER_GEMINI_KEY_STORAGE,
 } from './GeminiAiAuthGate.tsx';
 
@@ -220,11 +220,10 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiAuth, setAiAuth] = useState<AiAuthState>(() => {
     let savedUserKey = '';
-    let savedAdminToken: string | null = null;
     if (typeof window !== 'undefined') {
       try {
         savedUserKey = (window.localStorage.getItem(USER_GEMINI_KEY_STORAGE) || '').trim();
-        savedAdminToken = (window.localStorage.getItem(ADMIN_TOKEN_STORAGE) || '').trim() || null;
+        window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
       } catch {
         // ignore storage access issues
       }
@@ -236,11 +235,11 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
       name: null,
       picture: null,
       expiresAt: null,
-      adminEmail: 'thuanlevan72@gmail.com',
+      adminEmail: 'th***@gmail.com',
       googleClientId: null,
       serverKeyConfigured: false,
       passcodeEnabled: false,
-      adminToken: savedAdminToken,
+      adminToken: null,
       userApiKey: savedUserKey,
       activeMode: savedUserKey.length >= 16 ? 'byok' : 'locked',
     };
@@ -314,13 +313,9 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
     let cancelled = false;
     setAiAuth((prev) => ({ ...prev, loading: true }));
 
-    const headers: Record<string, string> = {};
-    if (aiAuth.adminToken) headers['x-admin-token'] = aiAuth.adminToken;
-
     void fetch('/api/ai/auth', {
       method: 'GET',
       credentials: 'same-origin',
-      headers,
     })
       .then(async (resp) => {
         if (!resp.ok) throw new Error('auth-status-failed');
@@ -339,7 +334,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
         const authenticated = Boolean(data.authenticated);
         if (!authenticated) {
           try {
-            window.localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+            window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
           } catch {
             // ignore
           }
@@ -357,7 +352,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
             name: data.name ?? null,
             picture: data.picture ?? null,
             expiresAt: data.expiresAt ?? null,
-            adminEmail: data.adminEmail || 'thuanlevan72@gmail.com',
+            adminEmail: data.adminEmail || 'th***@gmail.com',
             googleClientId: data.googleClientId ?? null,
             serverKeyConfigured,
             passcodeEnabled: Boolean(data.passcodeEnabled),
@@ -1003,8 +998,6 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
       };
       if (aiAuth.activeMode === 'byok' && aiAuth.userApiKey.trim()) {
         headers['x-gemini-api-key'] = aiAuth.userApiKey.trim();
-      } else if (aiAuth.activeMode === 'admin' && aiAuth.adminToken) {
-        headers['x-admin-token'] = aiAuth.adminToken;
       }
 
       const resp = await fetch(`/api/ai/coach?userId=${encodeURIComponent(userId)}`, {
@@ -1040,7 +1033,7 @@ export const PlannerTimelineView: React.FC<PlannerTimelineViewProps> = ({
       const data = (await resp.json()) as AiCoachResponse & { error?: string; code?: string };
       if (resp.status === 401 || data.code === 'AI_AUTH_REQUIRED') {
         try {
-          window.localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+          window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
         } catch {
           // ignore
         }

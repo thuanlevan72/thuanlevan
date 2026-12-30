@@ -44,6 +44,9 @@ test('resolveInitialTheme and resolveNextTheme manage theme transitions cleanly'
 
 test('parseAppRoute, getRoutePath, and getRouteSeoMeta separate profile, cv, and exhibition routes', () => {
   assert.equal(parseAppRoute('/'), 'profile');
+  assert.equal(parseAppRoute('/trang-khong-ton-tai'), 'not_found');
+  assert.equal(parseAppRoute('/chronos'), 'chronos');
+  assert.equal(parseAppRoute('/thung-lung-may'), 'cloud_valley');
   assert.equal(parseAppRoute('/trien-lam'), 'gallery');
   assert.equal(parseAppRoute('/trien-lam/'), 'gallery');
   assert.equal(parseAppRoute('/', '#trien-lam'), 'gallery');
@@ -68,12 +71,14 @@ test('parseAppRoute, getRoutePath, and getRouteSeoMeta separate profile, cv, and
   assert.equal(getRoutePath('game'), '/game');
   assert.equal(getRoutePath('studio'), '/studio');
   assert.equal(getRoutePath('finance'), '/tai-chinh');
+  assert.equal(getRoutePath('not_found'), '/404');
 
   const galleryMeta = getRouteSeoMeta('gallery');
   const cvMeta = getRouteSeoMeta('cv');
   const profileMeta = getRouteSeoMeta('profile');
   const gameMeta = getRouteSeoMeta('game');
   const studioMeta = getRouteSeoMeta('studio');
+  const notFoundMeta = getRouteSeoMeta('not_found');
   assert.match(galleryMeta.title, /Triển Lãm/);
   assert.equal(galleryMeta.path, '/trien-lam');
   assert.match(cvMeta.title, /CV PDF/);
@@ -81,9 +86,12 @@ test('parseAppRoute, getRoutePath, and getRouteSeoMeta separate profile, cv, and
   assert.match(profileMeta.title, /Kỹ Sư Senior \.NET/);
   assert.equal(profileMeta.path, '/');
   assert.match(gameMeta.title, /Khu Trò Chơi 2D/);
+  assert.match(gameMeta.description, /14 game web/);
   assert.equal(gameMeta.path, '/game');
   assert.match(studioMeta.title, /Lyric & Groove Sketchpad/);
   assert.equal(studioMeta.path, '/studio');
+  assert.match(notFoundMeta.title, /404/);
+  assert.equal(notFoundMeta.path, '/404');
 
   for (const [name, meta] of [
     ['profile', profileMeta],
@@ -91,6 +99,7 @@ test('parseAppRoute, getRoutePath, and getRouteSeoMeta separate profile, cv, and
     ['gallery', galleryMeta],
     ['game', gameMeta],
     ['studio', studioMeta],
+    ['not_found', notFoundMeta],
   ] as const) {
     assert.ok(
       meta.title.length >= 30 && meta.title.length <= 60,
@@ -261,6 +270,18 @@ test('buildStructuredDataGraph outputs valid Schema.org Brand logo, BreadcrumbLi
   const collectionPage = galleryGraph['@graph'].find((n) => n['@type'] === 'CollectionPage');
   assert.ok(collectionPage);
   assert.equal(collectionPage.url, 'https://thuanlevan.vercel.app/trien-lam');
+
+  const chronosGraph = buildStructuredDataGraph('https://thuanlevan.vercel.app', 'chronos');
+  const chronosCrumb = chronosGraph['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.ok(chronosCrumb && 'itemListElement' in chronosCrumb && chronosCrumb.itemListElement);
+  assert.equal(chronosCrumb.itemListElement.length, 2);
+  assert.equal(chronosCrumb.itemListElement[1].item, 'https://thuanlevan.vercel.app/chronos');
+
+  const cvGraph = buildStructuredDataGraph('https://thuanlevan.vercel.app', 'cloud_valley');
+  const cvCrumb = cvGraph['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.ok(cvCrumb && 'itemListElement' in cvCrumb && cvCrumb.itemListElement);
+  assert.equal(cvCrumb.itemListElement.length, 2);
+  assert.equal(cvCrumb.itemListElement[1].item, 'https://thuanlevan.vercel.app/thung-lung-may');
 });
 
 test('resolveFullResArtworkSrc prefers originalSrc for images and preserves video src', () => {

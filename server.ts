@@ -38,7 +38,19 @@ import {
   patchViteClientWithoutHmr,
 } from './src/utils/viteClientPatch.ts';
 import { injectRouteSeoHtml } from './src/utils/seoHtmlInjector.ts';
+import { parseAppRoute } from './src/utils/portfolioLogic.ts';
 import { createRateLimiter } from './src/utils/apiRateLimiter.ts';
+import {
+  buildSecurityHeaders,
+  csvEscapeSafe,
+  isAllowedWsOrigin,
+  maskEmailForPublic,
+  resolveClientIp,
+  signWorkspaceSession,
+  verifyWorkspaceSession,
+  WORKSPACE_COOKIE_NAME,
+  WORKSPACE_SESSION_TTL_MS,
+} from './src/utils/serverSecurity.ts';
 import {
   buildGeminiCandidateModels,
   collectGeminiApiKeys,
@@ -48,6 +60,7 @@ import {
   ADMIN_SESSION_TTL_MS,
   extractAdminTokenFromHeaders,
   getAllowedAdminEmails,
+  parseCookieHeader,
   resolveAiExecutionKeys,
   signAdminSessionToken,
   verifyAdminPasscode,
@@ -210,11 +223,58 @@ function isValidChronosDbPayload(body: unknown): body is ChronosDatabase {
 }
 
 function csvEscape(value: string | number): string {
-  const s = String(value);
-  if (/[",\n\r]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
+  return csvEscapeSafe(value);
+}
+
+const WORKSPACE_SESSION_SECRET =
+  (process.env.ADMIN_SESSION_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
+const MAX_WORKSPACES = 200;
+const MAX_WS_CONNECTIONS_PER_IP = 20;
+const MAX_SSE_CONNECTIONS_PER_IP = 10;
+const TRUST_PROXY = process.env.TRUST_PROXY === 'true' || Boolean(process.env.VERCEL);
+
+function getReqIp(req: http.IncomingMessage): string {
+  return resolveClientIp({
+    forwardedFor: req.headers['x-forwarded-for'],
+    remoteAddress: req.socket.remoteAddress,
+    trustProxy: TRUST_PROXY,
+  });
+}
+
+function isHttpsRequest(req: express.Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || proto === 'https';
+}
+
+function getWorkspaceAccess(req: express.Request): { isAdmin: boolean; ownedIds: Set<string> } {
+  const session = verifyAdminSessionToken(
+    extractAdminTokenFromHeaders(req.headers),
+    process.env
+  );
+  const cookies = parseCookieHeader(
+    typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined
+  );
+  const owned = verifyWorkspaceSession(cookies[WORKSPACE_COOKIE_NAME], WORKSPACE_SESSION_SECRET);
+  return {
+    isAdmin: Boolean(session),
+    ownedIds: new Set(owned),
+  };
+}
+
+function setWorkspaceCookie(req: express.Request, res: express.Response, ownedIds: Set<string>): void {
+  const token = signWorkspaceSession(Array.from(ownedIds), WORKSPACE_SESSION_SECRET);
+  const maxAgeSec = Math.floor(WORKSPACE_SESSION_TTL_MS / 1000);
+  const parts = [
+    `${WORKSPACE_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isHttpsRequest(req)) {
+    parts.push('Secure');
   }
-  return s;
+  res.append('Set-Cookie', parts.join('; '));
 }
 
 const DEV_BOOT_BUILT_AT = new Date().toISOString();
@@ -296,12 +356,15 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
 
-  // Baseline security headers for all responses
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  // Security headers (including CSP on HTML responses and HSTS on HTTPS)
+  app.use((req, res, next) => {
+    const secHeaders = buildSecurityHeaders({
+      isHttps: isHttpsRequest(req),
+      isApi: req.path.startsWith('/api/'),
+    });
+    for (const [k, v] of Object.entries(secHeaders)) {
+      res.setHeader(k, v);
+    }
     next();
   });
 
@@ -358,6 +421,7 @@ async function startServer() {
   });
 
   // Per-IP sliding-window API rate limiters
+  const authRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 10 });
   const aiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20 });
   const dbWriteRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   const rpcRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 240 });
@@ -366,10 +430,7 @@ async function startServer() {
     req: express.Request,
     res: express.Response
   ): boolean => {
-    const ip =
-      (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      'unknown';
+    const ip = getReqIp(req);
     const check = limiter.check(ip);
     if (!check.allowed) {
       res.setHeader('Retry-After', String(check.retryAfterSec));
@@ -397,7 +458,6 @@ async function startServer() {
     res.json({
       status: 'ok',
       service: 'ChronosFlow Server (Per-User Storage & Online Board Games)',
-      usersDir: USERS_DIR,
       wsPath: BOARD_WS_PATH,
       aiConfigured: collectGeminiApiKeys(
         process.env.GEMINI_API_KEY,
@@ -468,6 +528,23 @@ async function startServer() {
   const socketToClient = new Map<WebSocket, WsClientMeta>();
   const tokenToSockets = new Map<string, Set<WebSocket>>();
   const tokenToSseClients = new Map<string, Set<SseClientMeta>>();
+  const wsIpCounts = new Map<string, number>();
+  const sseIpCounts = new Map<string, number>();
+
+  const incIpCount = (map: Map<string, number>, ip: string): number => {
+    const next = (map.get(ip) ?? 0) + 1;
+    map.set(ip, next);
+    return next;
+  };
+
+  const decIpCount = (map: Map<string, number>, ip: string): void => {
+    const next = (map.get(ip) ?? 0) - 1;
+    if (next <= 0) {
+      map.delete(ip);
+    } else {
+      map.set(ip, next);
+    }
+  };
 
   const sendWs = (ws: WebSocket, msg: OnlineServerMessage): void => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -703,6 +780,12 @@ async function startServer() {
   });
 
   app.get('/api/board-online/events', (req, res) => {
+    const clientIp = getReqIp(req);
+    if ((sseIpCounts.get(clientIp) ?? 0) >= MAX_SSE_CONNECTIONS_PER_IP) {
+      res.status(429).json({ error: 'Quá nhiều kết nối SSE từ địa chỉ IP này.' });
+      return;
+    }
+    incIpCount(sseIpCounts, clientIp);
     applyNoCacheHeaders(res);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Connection', 'keep-alive');
@@ -756,6 +839,7 @@ async function startServer() {
     pingTimer.unref();
 
     req.on('close', () => {
+      decIpCount(sseIpCounts, clientIp);
       clearInterval(pingTimer);
       const currentSet = tokenToSseClients.get(token);
       if (currentSet) {
@@ -1109,6 +1193,12 @@ async function startServer() {
   });
 
   app.get('/api/card-online/events', (req, res) => {
+    const clientIp = getReqIp(req);
+    if ((sseIpCounts.get(clientIp) ?? 0) >= MAX_SSE_CONNECTIONS_PER_IP) {
+      res.status(429).json({ error: 'Quá nhiều kết nối SSE từ địa chỉ IP này.' });
+      return;
+    }
+    incIpCount(sseIpCounts, clientIp);
     applyNoCacheHeaders(res);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Connection', 'keep-alive');
@@ -1129,6 +1219,7 @@ async function startServer() {
     }, 20_000);
     ping.unref();
     req.on('close', () => {
+      decIpCount(sseIpCounts, clientIp);
       clearInterval(ping);
       cardTokenToSse.get(token)?.delete(meta);
       if ((cardTokenToSse.get(token)?.size ?? 0) === 0) cardTokenToSse.delete(token);
@@ -1185,10 +1276,17 @@ async function startServer() {
     });
   });
 
-  app.get('/api/users', async (_req, res) => {
+  app.get('/api/users', async (req, res) => {
     try {
+      const { isAdmin, ownedIds } = getWorkspaceAccess(req);
+      if (!isAdmin && ownedIds.size === 0) {
+        res.json({ users: [] });
+        return;
+      }
       const users = await enqueueDbTask(() => listAllUserWorkspaces());
-      res.json({ users });
+      res.json({
+        users: isAdmin ? users : users.filter((u) => ownedIds.has(u.userId)),
+      });
     } catch {
       res.status(500).json({ error: 'Không thể liệt kê danh sách người dùng.' });
     }
@@ -1198,14 +1296,36 @@ async function startServer() {
     const userId = resolveUserIdFromRequest(req);
     const userName = typeof req.query.userName === 'string' ? req.query.userName : undefined;
     const userRole = typeof req.query.userRole === 'string' ? req.query.userRole : undefined;
+    const { isAdmin, ownedIds } = getWorkspaceAccess(req);
     try {
-      const db = await enqueueDbTask(() =>
-        readOrSeedUserDb(userId, { userName, userRole })
-      );
+      ensureDataDir();
+      const filePath = getUserDbFile(userId);
+      const exists = fs.existsSync(filePath);
+      if (exists) {
+        if (!isAdmin && !ownedIds.has(userId)) {
+          res.status(403).json({
+            error: 'Bạn không có quyền truy cập không gian làm việc này.',
+          });
+          return;
+        }
+        const db = await enqueueDbTask(() => readOrSeedUserDb(userId, { userName, userRole }));
+        res.json({
+          db,
+          userId,
+          storagePath: `data/users/${userId}.json`,
+        });
+        return;
+      }
+      // Do NOT write new files to disk on GET (prevents disk exhaustion DoS).
+      // Grant ownership cookie so subsequent PUT /api/db persists this workspace.
+      const db = createInitialChronosDatabase({ userId, userName, userRole });
+      ownedIds.add(userId);
+      setWorkspaceCookie(req, res, ownedIds);
       res.json({
         db,
         userId,
         storagePath: `data/users/${userId}.json`,
+        ephemeral: true,
       });
     } catch (err) {
       res.status(500).json({
@@ -1222,8 +1342,30 @@ async function startServer() {
       res.status(400).json({ error: 'Dữ liệu ChronosDatabase không hợp lệ.' });
       return;
     }
+    const { isAdmin, ownedIds } = getWorkspaceAccess(req);
     try {
+      ensureDataDir();
+      const filePath = getUserDbFile(userId);
+      const exists = fs.existsSync(filePath);
+      if (exists) {
+        if (!isAdmin && !ownedIds.has(userId)) {
+          res.status(403).json({
+            error: 'Bạn không có quyền ghi đè không gian làm việc này.',
+          });
+          return;
+        }
+      } else if (!isAdmin) {
+        const count = fs.readdirSync(USERS_DIR).filter((f) => f.endsWith('.json')).length;
+        if (count >= MAX_WORKSPACES) {
+          res.status(429).json({
+            error: 'Đã đạt giới hạn số lượng không gian làm việc trên máy chủ.',
+          });
+          return;
+        }
+      }
       const saved = await enqueueDbTask(() => writeUserDbAtomic(userId, payload));
+      ownedIds.add(userId);
+      setWorkspaceCookie(req, res, ownedIds);
       res.json({
         db: saved,
         userId,
@@ -1244,7 +1386,27 @@ async function startServer() {
       userRole?: string;
       workspaceName?: string;
     };
+    const { isAdmin, ownedIds } = getWorkspaceAccess(req);
     try {
+      ensureDataDir();
+      const filePath = getUserDbFile(userId);
+      const exists = fs.existsSync(filePath);
+      if (exists) {
+        if (!isAdmin && !ownedIds.has(userId)) {
+          res.status(403).json({
+            error: 'Bạn không có quyền đặt lại không gian làm việc này.',
+          });
+          return;
+        }
+      } else if (!isAdmin) {
+        const count = fs.readdirSync(USERS_DIR).filter((f) => f.endsWith('.json')).length;
+        if (count >= MAX_WORKSPACES) {
+          res.status(429).json({
+            error: 'Đã đạt giới hạn số lượng không gian làm việc trên máy chủ.',
+          });
+          return;
+        }
+      }
       const fresh = await enqueueDbTask(() =>
         writeUserDbAtomic(
           userId,
@@ -1256,6 +1418,8 @@ async function startServer() {
           })
         )
       );
+      ownedIds.add(userId);
+      setWorkspaceCookie(req, res, ownedIds);
       res.json({
         db: fresh,
         userId,
@@ -1270,7 +1434,16 @@ async function startServer() {
 
   app.get('/api/export/json', async (req, res) => {
     const userId = resolveUserIdFromRequest(req);
+    const { isAdmin, ownedIds } = getWorkspaceAccess(req);
     try {
+      ensureDataDir();
+      const filePath = getUserDbFile(userId);
+      if (!fs.existsSync(filePath) || (!isAdmin && !ownedIds.has(userId))) {
+        res.status(403).json({
+          error: 'Bạn không có quyền xuất dữ liệu của không gian làm việc này.',
+        });
+        return;
+      }
       const db = await enqueueDbTask(() => readOrSeedUserDb(userId));
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader(
@@ -1285,7 +1458,16 @@ async function startServer() {
 
   app.get('/api/export/csv', async (req, res) => {
     const userId = resolveUserIdFromRequest(req);
+    const { isAdmin, ownedIds } = getWorkspaceAccess(req);
     try {
+      ensureDataDir();
+      const filePath = getUserDbFile(userId);
+      if (!fs.existsSync(filePath) || (!isAdmin && !ownedIds.has(userId))) {
+        res.status(403).json({
+          error: 'Bạn không có quyền xuất báo cáo của không gian làm việc này.',
+        });
+        return;
+      }
       const db = await enqueueDbTask(() => readOrSeedUserDb(userId));
       const projectMap = new Map(db.projects.map((p) => [p.id, p.name]));
       const memberMap = new Map(db.teamMembers.map((m) => [m.id, m.name]));
@@ -1357,7 +1539,7 @@ async function startServer() {
       name: session?.name ?? null,
       picture: session?.picture ?? null,
       expiresAt: session?.exp ?? null,
-      adminEmail: allowedEmails[0],
+      adminEmail: session ? allowedEmails[0] : maskEmailForPublic(allowedEmails[0]),
       googleClientId: googleClientId || null,
       serverKeyConfigured: serverKeys.length > 0,
       passcodeEnabled,
@@ -1365,7 +1547,7 @@ async function startServer() {
   });
 
   app.post('/api/ai/auth', async (req, res) => {
-    if (!enforceRate(aiRateLimiter, req, res)) return;
+    if (!enforceRate(authRateLimiter, req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
     const allowedEmails = getAllowedAdminEmails(process.env);
     const mode = typeof req.body?.mode === 'string' ? req.body.mode.trim().toLowerCase() : 'google';
@@ -1388,7 +1570,6 @@ async function startServer() {
       res.setHeader('Set-Cookie', buildAdminCookieHeader(req, signed.token, Math.floor(ADMIN_SESSION_TTL_MS / 1000)));
       res.json({
         ok: true,
-        adminToken: signed.token,
         email: allowedEmails[0],
         name: 'Admin',
         picture: null,
@@ -1414,7 +1595,6 @@ async function startServer() {
     res.setHeader('Set-Cookie', buildAdminCookieHeader(req, signed.token, Math.floor(ADMIN_SESSION_TTL_MS / 1000)));
     res.json({
       ok: true,
-      adminToken: signed.token,
       email: verified.email,
       name: verified.name ?? null,
       picture: verified.picture ?? null,
@@ -1740,8 +1920,9 @@ self.addEventListener('activate', (event) => {
         for (const [k, v] of Object.entries(req.query)) {
           if (typeof v === 'string') queryObj[k] = v;
         }
+        const route = parseAppRoute(req.path, '');
         const injected = injectRouteSeoHtml(cachedProdIndexHtml, req.path, queryObj, `${proto}://${host}`);
-        res.type('html').send(injected);
+        res.status(route === 'not_found' ? 404 : 200).type('html').send(injected);
       } catch {
         res.sendFile(indexPath);
       }
@@ -1763,6 +1944,17 @@ self.addEventListener('activate', (event) => {
     try {
       pathname = new URL(req.url ?? '', 'http://localhost').pathname;
     } catch {
+      socket.destroy();
+      return;
+    }
+    if (!isAllowedWsOrigin(req.headers.origin, req.headers.host)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    const clientIp = getReqIp(req);
+    if ((wsIpCounts.get(clientIp) ?? 0) >= MAX_WS_CONNECTIONS_PER_IP) {
+      socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
     }
@@ -1802,7 +1994,10 @@ self.addEventListener('activate', (event) => {
     console.error('[OnlineBoard WS] Server error:', err);
   });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const clientIp = getReqIp(req);
+    incIpCount(wsIpCounts, clientIp);
+    const wsMsgLimiter = createRateLimiter({ windowMs: 10_000, maxRequests: 60 });
     const initialToken = `pl-${crypto.randomBytes(8).toString('hex')}`;
     const meta: WsClientMeta = {
       token: initialToken,
@@ -1820,6 +2015,10 @@ self.addEventListener('activate', (event) => {
     });
 
     ws.on('message', (rawBuf) => {
+      if (!wsMsgLimiter.check('sock').allowed) {
+        sendWs(ws, { type: 'error', code: 'RATE_LIMITED', message: 'Gửi thao tác quá nhanh, vui lòng chậm lại.' });
+        return;
+      }
       let msg: OnlineClientMessage;
       try {
         msg = JSON.parse(rawBuf.toString('utf8')) as OnlineClientMessage;
@@ -1882,6 +2081,7 @@ self.addEventListener('activate', (event) => {
     });
 
     ws.on('close', () => {
+      decIpCount(wsIpCounts, clientIp);
       socketToClient.delete(ws);
       const set = tokenToSockets.get(meta.token);
       if (set) {
@@ -1954,7 +2154,10 @@ self.addEventListener('activate', (event) => {
     set.add(ws);
   };
 
-  cardWss.on('connection', (ws) => {
+  cardWss.on('connection', (ws, req) => {
+    const clientIp = getReqIp(req);
+    incIpCount(wsIpCounts, clientIp);
+    const wsMsgLimiter = createRateLimiter({ windowMs: 10_000, maxRequests: 60 });
     const initialToken = `cp-${crypto.randomBytes(8).toString('hex')}`;
     const meta: CardWsMeta = { token: initialToken, isAlive: true };
     cardSocketToMeta.set(ws, meta);
@@ -1964,6 +2167,10 @@ self.addEventListener('activate', (event) => {
       meta.isAlive = true;
     });
     ws.on('message', (rawBuf) => {
+      if (!wsMsgLimiter.check('sock').allowed) {
+        ws.send(JSON.stringify({ type: 'error', code: 'RATE_LIMITED', message: 'Gửi thao tác quá nhanh, vui lòng chậm lại.' }));
+        return;
+      }
       let msg: OnlineCardClientMessage;
       try {
         msg = JSON.parse(rawBuf.toString('utf8')) as OnlineCardClientMessage;
@@ -2022,6 +2229,7 @@ self.addEventListener('activate', (event) => {
       });
     });
     ws.on('close', () => {
+      decIpCount(wsIpCounts, clientIp);
       cardSocketToMeta.delete(ws);
       const set = cardTokenToSockets.get(meta.token);
       if (set) {

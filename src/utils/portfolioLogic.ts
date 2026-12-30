@@ -1,6 +1,15 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type AppRoute = 'profile' | 'gallery' | 'cv' | 'game' | 'studio' | 'chronos' | 'finance' | 'cloud_valley';
+export type AppRoute =
+  | 'profile'
+  | 'gallery'
+  | 'cv'
+  | 'game'
+  | 'studio'
+  | 'chronos'
+  | 'finance'
+  | 'cloud_valley'
+  | 'not_found';
 
 export type GalleryCategory = 'all' | 'imperial' | 'poetic' | 'portrait' | 'moments';
 
@@ -228,7 +237,10 @@ export function parseAppRoute(pathname: string, hash = ''): AppRoute {
   ) {
     return 'cloud_valley';
   }
-  return 'profile';
+  if (cleanPath === '' || cleanPath === '/') {
+    return 'profile';
+  }
+  return 'not_found';
 }
 
 export function getRoutePath(route: AppRoute): string {
@@ -239,10 +251,22 @@ export function getRoutePath(route: AppRoute): string {
   if (route === 'chronos') return '/chronos';
   if (route === 'finance') return '/tai-chinh';
   if (route === 'cloud_valley') return '/thung-lung-may';
+  if (route === 'not_found') return '/404';
   return '/';
 }
 
 export function getRouteSeoMeta(route: AppRoute): RouteSeoMeta {
+  if (route === 'not_found') {
+    return {
+      title: 'Không tìm thấy trang (404) — Thuận Lê',
+      description:
+        'Trang bạn yêu cầu không tồn tại hoặc đã được di chuyển. Vui lòng quay lại Trang chủ, xem CV PDF hoặc mở Khu Trò Chơi 14 game web của Thuận Lê.',
+      keywords: '404, không tìm thấy trang, Thuận Lê',
+      ogType: 'website',
+      ogImageAlt: 'Không tìm thấy trang (404) — Thuận Lê',
+      path: '/404',
+    };
+  }
   if (route === 'cloud_valley') {
     return {
       title: 'Thung Lũng Mây (Cloud Valley Homestead) — Nông Trại Lai Tạo & Tự Động Hóa',
@@ -319,7 +343,7 @@ export function getRouteSeoMeta(route: AppRoute): RouteSeoMeta {
     return {
       title: 'Khu Trò Chơi 2D & 3D — Thung Lũng Mây, Cờ Tướng, Cờ Vua',
       description:
-        'Chơi 11 game web: Thung Lũng Mây, Cờ Tướng AI, Cờ Vua AI, Pháo Đài, Tìm Mèo, Hồ Sơ Dị Biệt, Học Viện Cô Sơn 2.5D, Chuẩn OCD & Học Viện FE.',
+        'Chơi 14 game web: Thung Lũng Mây, Cờ Tướng, Cờ Vua, Cờ Vây, Tiến Lên, Phỏm, Pháo Đài, Tìm Mèo, Hồ Sơ Dị Biệt, Học Viện Cô Sơn & Học Viện FE.',
       keywords:
         'Game Web, Thung Lũng Mây, Cloud Valley Homestead, Cờ Tướng AI, Cờ Vua AI, Thủ Thành Pháo Đài, Tìm Mèo, Thanh Minh Học Viện Cô Sơn, Hồ Sơ Dị Biệt, Sắp Xếp OCD, Ubuntu CLI, Thuận Lê',
       ogType: 'website',
@@ -708,6 +732,20 @@ export function buildStructuredDataGraph(origin: string, route: AppRoute) {
       position: 2,
       name: 'Quản Lý Tài Chính',
       item: `${cleanOrigin}/tai-chinh`,
+    });
+  } else if (route === 'chronos') {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'ChronosFlow OS',
+      item: `${cleanOrigin}/chronos`,
+    });
+  } else if (route === 'cloud_valley') {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Thung Lũng Mây',
+      item: `${cleanOrigin}/thung-lung-may`,
     });
   }
 

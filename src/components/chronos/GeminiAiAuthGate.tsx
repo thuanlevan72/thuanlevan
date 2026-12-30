@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 
 export const USER_GEMINI_KEY_STORAGE = 'chronos_user_gemini_api_key';
-export const ADMIN_TOKEN_STORAGE = 'chronos_admin_token';
+// Legacy key purged on mount/logout; admin session now uses HttpOnly cookie only.
+export const LEGACY_ADMIN_TOKEN_STORAGE = 'chronos_admin_token';
 
 export type AiActiveAuthMode = 'admin' | 'byok' | 'locked';
 
@@ -27,7 +28,7 @@ export interface AiAuthState {
   googleClientId: string | null;
   serverKeyConfigured: boolean;
   passcodeEnabled: boolean;
-  adminToken: string | null;
+  adminToken?: string | null;
   userApiKey: string;
   activeMode: AiActiveAuthMode;
 }
@@ -122,7 +123,7 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
 }) => {
   const [keyDraft, setKeyDraft] = useState<string>(auth.userApiKey);
   const [showKey, setShowKey] = useState(false);
-  const [rememberKey, setRememberKey] = useState(true);
+  const [rememberKey, setRememberKey] = useState(false);
   const [showByokEditor, setShowByokEditor] = useState(false);
   const [showSetupHint, setShowSetupHint] = useState(false);
   const [passcode, setPasscode] = useState('');
@@ -136,6 +137,15 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
   useEffect(() => {
     setKeyDraft(auth.userApiKey);
   }, [auth.userApiKey]);
+
+  // Purge any legacy admin token stored in localStorage by older builds
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const setError = (msg: string | null) => {
     setLocalError(msg);
@@ -158,7 +168,6 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
       });
       const data = (await resp.json()) as {
         ok?: boolean;
-        adminToken?: string;
         email?: string;
         name?: string | null;
         picture?: string | null;
@@ -169,12 +178,10 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
         setError(data.error || 'Đăng nhập Admin bằng Google thất bại.');
         return;
       }
-      if (data.adminToken) {
-        try {
-          window.localStorage.setItem(ADMIN_TOKEN_STORAGE, data.adminToken);
-        } catch {
-          // ignore storage quota errors
-        }
+      try {
+        window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
+      } catch {
+        // ignore storage errors
       }
       const cur = authRef.current;
       onAuthChange({
@@ -185,7 +192,7 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
         name: data.name ?? null,
         picture: data.picture ?? null,
         expiresAt: data.expiresAt ?? null,
-        adminToken: data.adminToken ?? cur.adminToken,
+        adminToken: null,
         activeMode: cur.serverKeyConfigured ? 'admin' : cur.userApiKey ? 'byok' : 'admin',
       });
       setShowByokEditor(false);
@@ -247,7 +254,6 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
       });
       const data = (await resp.json()) as {
         ok?: boolean;
-        adminToken?: string;
         email?: string;
         name?: string | null;
         picture?: string | null;
@@ -258,12 +264,10 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
         setError(data.error || 'Mã Admin không chính xác.');
         return;
       }
-      if (data.adminToken) {
-        try {
-          window.localStorage.setItem(ADMIN_TOKEN_STORAGE, data.adminToken);
-        } catch {
-          // ignore
-        }
+      try {
+        window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
+      } catch {
+        // ignore
       }
       setPasscode('');
       setShowByokEditor(false);
@@ -275,7 +279,7 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
         name: data.name ?? 'Admin',
         picture: data.picture ?? null,
         expiresAt: data.expiresAt ?? null,
-        adminToken: data.adminToken ?? null,
+        adminToken: null,
         activeMode: 'admin',
       });
     } catch {
@@ -297,7 +301,7 @@ export const GeminiAiAuthGate: React.FC<GeminiAiAuthGateProps> = ({
       // ignore network error on logout cleanup
     } finally {
       try {
-        window.localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+        window.localStorage.removeItem(LEGACY_ADMIN_TOKEN_STORAGE);
       } catch {
         // ignore
       }

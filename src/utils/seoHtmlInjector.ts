@@ -59,6 +59,12 @@ export function injectRouteSeoHtml(
 
   let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`);
   out = replaceMetaById(out, 'canonical-link', 'href', canonicalUrl);
+  out = replaceMetaById(
+    out,
+    'meta-robots',
+    'content',
+    route === 'not_found' ? 'noindex, nofollow' : 'index, follow'
+  );
   out = replaceMetaById(out, 'meta-description', 'content', description);
   out = replaceMetaById(out, 'meta-keywords', 'content', meta.keywords);
   out = replaceMetaById(out, 'og-type', 'content', meta.ogType);

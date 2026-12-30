@@ -113,7 +113,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
   const refreshUsersList = useCallback(async () => {
     if (localOnlyModeRef.current) return;
     try {
-      const resp = await fetch('/api/users');
+      const resp = await fetch('/api/users', { credentials: 'same-origin' });
       const ct = (resp.headers.get('content-type') || '').toLowerCase();
       if (!resp.ok || !ct.includes('application/json')) return;
       const data = (await resp.json()) as { users?: ChronosUserSummary[] };
@@ -137,6 +137,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
       try {
         const resp = await fetch(`/api/db?userId=${encodeURIComponent(ownerId)}`, {
           method: 'PUT',
+          credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/json',
             'x-chronos-user': ownerId,
@@ -183,6 +184,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
         if (hints?.userName) params.set('userName', hints.userName);
         if (hints?.userRole) params.set('userRole', hints.userRole);
         const resp = await fetch(`/api/db?${params.toString()}`, {
+          credentials: 'same-origin',
           headers: { 'x-chronos-user': targetUserId },
         });
         const ct = (resp.headers.get('content-type') || '').toLowerCase();
@@ -445,6 +447,7 @@ export const ChronosAppView: React.FC<ChronosAppViewProps> = ({ theme, onToggleT
     try {
       const resp = await fetch(`/api/db/reset?userId=${encodeURIComponent(ownerId)}`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           'x-chronos-user': ownerId,
