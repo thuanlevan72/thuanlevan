@@ -55,12 +55,19 @@ function writeFallbackDrafts(drafts: SketchpadDraft[]): void {
 }
 
 const PIANO_SEED_KEY = 'lyric-groove-grand-piano-seed-v2';
-const THANG_TU_SEED_KEY = 'lyric-groove-thang-tu-seed-v4';
-const DI_VANG_SEED_KEY = 'lyric-groove-di-vang-nhat-nhoa-seed-v3';
-const PHIA_SAU_SEED_KEY = 'lyric-groove-phia-sau-seed-v1';
-const HAI_TRINH_SEED_KEY = 'lyric-groove-hai-trinh-tan-vo-seed-v1';
-const REMOVED_TRACKS_CLEANUP_KEY = 'lyric-groove-removed-tracks-v1';
-const REMOVED_DRAFT_IDS = ['draft-khach-vang-lai', 'draft-khoang-cach-hai-ta-am'];
+const LANG_LE_SEED_KEY = 'lyric-groove-lang-le-sau-vai-em-seed-v1';
+const BEN_SUONG_SEED_KEY = 'lyric-groove-ben-suong-ky-uc-seed-v1';
+const MUA_HOA_SEED_KEY = 'lyric-groove-mua-hoa-chua-kip-noi-seed-v1';
+const CON_SONG_SEED_KEY = 'lyric-groove-con-song-lac-ben-bo-seed-v1';
+const REMOVED_TRACKS_CLEANUP_KEY = 'lyric-groove-removed-tracks-v2';
+const REMOVED_DRAFT_IDS = [
+  'draft-khach-vang-lai',
+  'draft-khoang-cach-hai-ta-am',
+  'draft-phia-sau-mot-co-gai',
+  'draft-di-vang-nhat-nhoa',
+  'draft-thang-tu-la-loi-noi-doi-cua-em',
+  'draft-hai-trinh-tan-vo',
+];
 
 function normalizeDraftDefaults(draft: SketchpadDraft): SketchpadDraft {
   const melodyPlaybackMode = resolveMelodyPlaybackMode(draft);
@@ -147,34 +154,34 @@ function ensureStarterSeedsOnce(existing: SketchpadDraft[]): {
       }
     }
 
-    const thangTuSeeded = localStorage.getItem(THANG_TU_SEED_KEY);
-    const thangTuStarter = starters.find(
-      (d) => d.id === 'draft-thang-tu-la-loi-noi-doi-cua-em'
+    const muaHoaSeeded = localStorage.getItem(MUA_HOA_SEED_KEY);
+    const muaHoaStarter = starters.find(
+      (d) => d.id === 'draft-mua-hoa-chua-kip-noi'
     );
-    if (!thangTuSeeded && thangTuStarter) {
-      localStorage.setItem(THANG_TU_SEED_KEY, '1');
-      result = upsertStarterDraft(result, thangTuStarter, newlyAdded);
+    if (!muaHoaSeeded && muaHoaStarter) {
+      localStorage.setItem(MUA_HOA_SEED_KEY, '1');
+      result = upsertStarterDraft(result, muaHoaStarter, newlyAdded);
     }
 
-    const diVangSeeded = localStorage.getItem(DI_VANG_SEED_KEY);
-    const diVangStarter = starters.find((d) => d.id === 'draft-di-vang-nhat-nhoa');
-    if (!diVangSeeded && diVangStarter) {
-      localStorage.setItem(DI_VANG_SEED_KEY, '1');
-      result = upsertStarterDraft(result, diVangStarter, newlyAdded);
+    const benSuongSeeded = localStorage.getItem(BEN_SUONG_SEED_KEY);
+    const benSuongStarter = starters.find((d) => d.id === 'draft-ben-suong-ky-uc');
+    if (!benSuongSeeded && benSuongStarter) {
+      localStorage.setItem(BEN_SUONG_SEED_KEY, '1');
+      result = upsertStarterDraft(result, benSuongStarter, newlyAdded);
     }
 
-    const phiaSauSeeded = localStorage.getItem(PHIA_SAU_SEED_KEY);
-    const phiaSauStarter = starters.find((d) => d.id === 'draft-phia-sau-mot-co-gai');
-    if (!phiaSauSeeded && phiaSauStarter) {
-      localStorage.setItem(PHIA_SAU_SEED_KEY, '1');
-      result = upsertStarterDraft(result, phiaSauStarter, newlyAdded);
+    const langLeSeeded = localStorage.getItem(LANG_LE_SEED_KEY);
+    const langLeStarter = starters.find((d) => d.id === 'draft-lang-le-sau-vai-em');
+    if (!langLeSeeded && langLeStarter) {
+      localStorage.setItem(LANG_LE_SEED_KEY, '1');
+      result = upsertStarterDraft(result, langLeStarter, newlyAdded);
     }
 
-    const haiTrinhSeeded = localStorage.getItem(HAI_TRINH_SEED_KEY);
-    const haiTrinhStarter = starters.find((d) => d.id === 'draft-hai-trinh-tan-vo');
-    if (!haiTrinhSeeded && haiTrinhStarter) {
-      localStorage.setItem(HAI_TRINH_SEED_KEY, '1');
-      result = upsertStarterDraft(result, haiTrinhStarter, newlyAdded);
+    const conSongSeeded = localStorage.getItem(CON_SONG_SEED_KEY);
+    const conSongStarter = starters.find((d) => d.id === 'draft-con-song-lac-ben-bo');
+    if (!conSongSeeded && conSongStarter) {
+      localStorage.setItem(CON_SONG_SEED_KEY, '1');
+      result = upsertStarterDraft(result, conSongStarter, newlyAdded);
     }
 
     const lofiStarter = starters.find((d) => d.id === 'draft-mua-ban-cong');

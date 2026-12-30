@@ -262,7 +262,7 @@ export function SongwritingGuideModal({
             })}
 
             <div className="hidden md:block mt-auto pt-3 border-t border-[#E2ECF5] dark:border-[#182740] px-2 text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-              Mẹo: Chọn bài mẫu có sẵn như <em>&ldquo;Tháng Tư Là Lời Nói Dối Của Em&rdquo;</em> để quan sát trực tiếp cách đặt hợp âm theo từng tiếng hát.
+              Mẹo: Chọn bài mẫu có sẵn như <em>&ldquo;Mùa Hoa Chưa Kịp Nói&rdquo;</em> để quan sát trực tiếp cách đặt hợp âm theo từng tiếng hát.
             </div>
           </nav>
 
@@ -426,7 +426,7 @@ export function SongwritingGuideModal({
                         <span className="flex-1 text-center py-1 rounded bg-sky-100 dark:bg-sky-950 text-[#0369A1] dark:text-[#38BDF8]">2 (Chát)</span>
                       </div>
                       <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                        Gọn, đều bước. Dùng cho <strong>Ballad 2/4</strong> (<em>Tháng Tư Là Lời Nói Dối Của Em</em>), Fox, Hành khúc.
+                        Gọn, đều bước. Dùng cho <strong>Ballad 2/4</strong> (<em>Mùa Hoa Chưa Kịp Nói</em>), Fox, Hành khúc.
                       </p>
                     </div>
 

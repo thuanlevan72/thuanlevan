@@ -446,7 +446,7 @@ export const RHYTHM_STYLE_META: RhythmStyleMetaItem[] = [
     label: '1B. Ballad 2/4',
     meter: '2/4',
     characteristic: 'Ballad nhịp 2/4 êm ái, dìu dặt (Bùm - Chát - lơi nhẹ)',
-    genres: 'Ballad V-Pop 2/4, Tháng Tư Là Lời Nói Dối Của Em',
+    genres: 'Ballad V-Pop 2/4, Mùa Hoa Chưa Kịp Nói',
     recommendedBpm: 72,
     recommendedArp: 'arp-ballad-2',
   },
@@ -2998,8 +2998,8 @@ export function createStarterDrafts(): SketchpadDraft[] {
   const now = Date.now();
   return [
     {
-      id: 'draft-phia-sau-mot-co-gai',
-      title: 'Phía Sau Một Cô Gái — Soobin Hoàng Sơn (Sheet Fm → F#m)',
+      id: 'draft-lang-le-sau-vai-em',
+      title: 'Lặng Lẽ Sau Vai Em (Ballad Piano · Fm → F#m)',
       keyRoot: 'F',
       scaleMode: 'minor',
       mood: 'pop-ballad',
@@ -3017,13 +3017,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
       updatedAt: now + 60_000,
       sections: [
         {
-          id: 'sec-psmcg-intro',
+          id: 'sec-llsv-intro',
           kind: 'Intro',
           label: 'Intro — Piano Chủ Đề (Tone Fm · 4/4)',
           bars: 8,
           text:
-            '[Dbmaj7](Dạo Piano: F5-Eb5-Ab5-G5) [Eb]... [Cm7]... [Fm7]...\n' +
-            '[Bbm7](Điệp khúc dạo) [Cm7]... [Fm7]... Nhiều khi',
+            '[Dbmaj7](Dạo Piano: F5-G5-Ab5-Eb5) [Eb]... [Cm7]... [Fm7]...\n' +
+            '[Bbm7](Hòa âm lặng lẽ) [Cm7]... [Fm7]... Đã bao',
           chordSchedule: [
             { symbol: 'Dbmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-1' },
             { symbol: 'Eb', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
@@ -3036,15 +3036,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-verse-1',
+          id: 'sec-llsv-verse-1',
           kind: 'Verse',
-          label: 'Verse — Anh Mong Được Một Lần Nói Ra',
+          label: 'Verse — Đã Bao Đêm Anh Muốn Nói',
           bars: 8,
           text:
-            '[Dbmaj7]anh mong được một lần nói [Eb]ra hết tất cả thay\n' +
-            '[Fm7]vì... Ngồi lặng\n' +
-            '[Bbm7]im nghe em kể về anh ta [C7]bằng đôi mắt lấp\n' +
-            '[Fm7]lánh... Đôi',
+            '[Dbmaj7]đêm anh muốn nói hết nỗi [Eb]lòng giấu kín bấy\n' +
+            '[Fm7]lâu... Ngồi bên\n' +
+            '[Bbm7]nhau nghe em nhắc tên người [C7]ấy ánh mắt rạng\n' +
+            '[Fm7]ngời... Đôi',
           chordSchedule: [
             { symbol: 'Dbmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-1' },
             { symbol: 'Eb', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
@@ -3055,15 +3055,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-pre',
+          id: 'sec-llsv-pre',
           kind: 'Pre-Chorus',
-          label: 'Pre-Chorus — Đôi Lúc Em Tránh Ánh Mắt',
+          label: 'Pre-Chorus — Sợ Chạm Vào Nỗi Buồn',
           bars: 8,
           text:
-            '[Bbm7]lúc em tránh ánh mắt của anh [Eb] vì dường như lúc nào\n' +
-            '[Abmaj7] em cũng hiểu thấu lòng anh. [Dbmaj7] Không\n' +
-            '[Gm7b5]thể ngắt lời càng không [C7]thể để giọt lệ nào được\n' +
-            '[Fm7]rơi. Nếu anh lùi',
+            '[Bbm7]khi em quay đi tránh ánh mắt [Eb] anh sợ chạm vào nỗi\n' +
+            '[Abmaj7] buồn chưa kịp giấu trong tim. [Dbmaj7] Chẳng\n' +
+            '[Gm7b5]dám bước tới càng chẳng [C7]dám để giọt nước mắt chạm\n' +
+            '[Fm7]mi. Nên anh chọn',
           chordSchedule: [
             { symbol: 'Bbm7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-2' },
             { symbol: 'Eb', startBeat: 4, durationBeats: 4, arpPattern: 'rising-arp' },
@@ -3075,15 +3075,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-chorus-1',
+          id: 'sec-llsv-chorus-1',
           kind: 'Chorus',
-          label: 'Điệp Khúc 1 — Cả Nguồn Sống Bỗng Chốc Thu Bé Lại',
+          label: 'Điệp Khúc 1 — Cả Bầu Trời Thu Nhỏ Lại',
           bars: 8,
           text:
-            '[Dbmaj7]bước về sau, để [Eb]thấy em rõ hơn để có thể\n' +
-            '[Cm7]ngắm em từ xa âu [Fm7]yếm hơn. Cả nguồn\n' +
-            '[Bbm7]sống bỗng chốc thu bé lại [C7] vừa bằng một cô\n' +
-            '[Fm7]gái. [Eb] Hay anh vẫn',
+            '[Dbmaj7]đứng sau vai, để [Eb]gió thôi chạm em để có thể\n' +
+            '[Cm7]dõi theo bình yên êm [Fm7]ấm hơn. Cả bầu\n' +
+            '[Bbm7]trời bỗng dưng thu nhỏ lại [C7] chỉ vừa hình bóng\n' +
+            '[Fm7]em. [Eb] Nên anh nguyện',
           chordSchedule: [
             { symbol: 'Dbmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'Eb', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
@@ -3096,14 +3096,14 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-chorus-2',
+          id: 'sec-llsv-chorus-2',
           kind: 'Chorus',
-          label: 'Điệp Khúc 2 — Ánh Mắt Anh Hồn Nhiên Đến Lạ',
+          label: 'Điệp Khúc 2 — Thế Giới Anh Dịu Dàng',
           bars: 8,
           text:
-            '[Dbmaj7]sẽ lặng lẽ kế [Eb] bên, dù không nắm\n' +
-            '[Cm7]tay nhưng đường chung mãi [Fm7]mãi. [Fm7] Và từ\n' +
-            '[Bbm7]ấy ánh mắt anh hồn [Cm7]nhiên đến\n' +
+            '[Dbmaj7]mãi đi bên [Eb] đời, dù không chung\n' +
+            '[Cm7]lối nhưng lòng chưa cách [Fm7]xa. [Fm7] Từ ngày\n' +
+            '[Bbm7]ấy thế giới anh dịu [Cm7]dàng đến\n' +
             '[Fm7]lạ.',
           chordSchedule: [
             { symbol: 'Dbmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
@@ -3117,15 +3117,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-bridge',
+          id: 'sec-llsv-bridge',
           kind: 'Bridge',
           label: 'Giang Tấu — Chuyển Tông Fm → F#m (+½ Cung)',
           bars: 4,
           text:
             '[Bbm] (Dạo chuyển tông)\n' +
-            '[Cm] (Nâng cao trào)\n' +
-            '[Bm7] (Lên tông F#m)\n' +
-            '[C#7] Nếu anh lùi',
+            '[Cm] (Dâng cao trào)\n' +
+            '[Bm7] (Nâng tông F#m)\n' +
+            '[C#7] Nên anh chọn',
           chordSchedule: [
             { symbol: 'Bbm', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'Cm', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-drive' },
@@ -3134,15 +3134,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-chorus-up-1',
+          id: 'sec-llsv-chorus-up-1',
           kind: 'Chorus',
-          label: 'Điệp Khúc Cao Trào (Tone F#m) — Bước Về Sau',
+          label: 'Điệp Khúc Cao Trào (Tone F#m) — Đứng Sau Vai',
           bars: 8,
           text:
-            '[Dmaj7]bước về sau, để [E]thấy em rõ hơn để có thể\n' +
-            '[C#m7]ngắm em từ xa âu [F#m7]yếm hơn. Cả nguồn\n' +
-            '[Bm7]sống bỗng chốc thu bé lại [C#7] vừa bằng một cô\n' +
-            '[F#m7]gái. [E] Hay anh vẫn',
+            '[Dmaj7]đứng sau vai, để [E]gió thôi chạm em để có thể\n' +
+            '[C#m7]dõi theo bình yên êm [F#m7]ấm hơn. Cả bầu\n' +
+            '[Bm7]trời bỗng dưng thu nhỏ lại [C#7] chỉ vừa hình bóng\n' +
+            '[F#m7]em. [E] Nên anh nguyện',
           chordSchedule: [
             { symbol: 'Dmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'E', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-drive' },
@@ -3155,14 +3155,14 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-chorus-up-2',
+          id: 'sec-llsv-chorus-up-2',
           kind: 'Chorus',
-          label: 'Điệp Khúc Cuối (Tone F#m) — Hồn Nhiên Đến Lạ',
+          label: 'Điệp Khúc Cuối (Tone F#m) — Dịu Dàng Đến Lạ',
           bars: 8,
           text:
-            '[Dmaj7]sẽ lặng lẽ kế [E] bên, dù không nắm\n' +
-            '[C#m7]tay nhưng đường chung mãi [F#m7]mãi. [F#m7] Và từ\n' +
-            '[Bm7]ấy ánh mắt anh hồn [C#m7]nhiên đến\n' +
+            '[Dmaj7]mãi đi bên [E] đời, dù không chung\n' +
+            '[C#m7]lối nhưng lòng chưa cách [F#m7]xa. [F#m7] Từ ngày\n' +
+            '[Bm7]ấy thế giới anh dịu [C#m7]dàng đến\n' +
             '[F#m7]lạ.',
           chordSchedule: [
             { symbol: 'Dmaj7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
@@ -3176,11 +3176,11 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-psmcg-outro',
+          id: 'sec-llsv-outro',
           kind: 'Outro',
-          label: 'Outro — Vì Sao Anh Không Thể Gặp Em Sớm Hơn',
+          label: 'Outro — Ước Mình Gặp Nhau Sớm Hơn',
           bars: 4,
-          text: '[C#7] Vì [Dmaj7]sao anh không thể gặp được [E]em sớm [F#m]hơn.',
+          text: '[C#7] Giờ [Dmaj7]chỉ ước mình gặp được nhau [E]sớm hơn [F#m]thôi.',
           chordSchedule: [
             { symbol: 'C#7', startBeat: 0, durationBeats: 4, arpPattern: 'falling-arp' },
             { symbol: 'Dmaj7', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-1' },
@@ -3190,271 +3190,262 @@ export function createStarterDrafts(): SketchpadDraft[] {
         },
       ],
       melodyNotes: [
-        // 1. Intro (8 bars = 32 beats, Tone Fm — F5-Eb5-Ab5-G5 motif)
-        { id: 'psmi-1', sectionId: 'sec-psmcg-intro', midi: 77, startBeat: 0.0, durationBeats: 1.5, velocity: 0.77 },
-        { id: 'psmi-2', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 1.5, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'psmi-3', sectionId: 'sec-psmcg-intro', midi: 80, startBeat: 2.0, durationBeats: 1.0, velocity: 0.79 },
-        { id: 'psmi-4', sectionId: 'sec-psmcg-intro', midi: 79, startBeat: 3.0, durationBeats: 1.0, velocity: 0.77 },
-        { id: 'psmi-5', sectionId: 'sec-psmcg-intro', midi: 77, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
-        { id: 'psmi-6', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 5.5, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'psmi-7', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 6.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'psmi-8', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 7.0, durationBeats: 1.0, velocity: 0.75 },
-        { id: 'psmi-9', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 8.0, durationBeats: 1.5, velocity: 0.77 },
-        { id: 'psmi-10', sectionId: 'sec-psmcg-intro', midi: 73, startBeat: 9.5, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'psmi-11', sectionId: 'sec-psmcg-intro', midi: 73, startBeat: 10.0, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'psmi-12', sectionId: 'sec-psmcg-intro', midi: 72, startBeat: 10.5, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'psmi-13', sectionId: 'sec-psmcg-intro', midi: 70, startBeat: 11.0, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'psmi-14', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 11.5, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'psmi-15', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 12.0, durationBeats: 1.0, velocity: 0.73 },
-        { id: 'psmi-16', sectionId: 'sec-psmcg-intro', midi: 65, startBeat: 13.0, durationBeats: 0.5, velocity: 0.71 },
-        { id: 'psmi-17', sectionId: 'sec-psmcg-intro', midi: 65, startBeat: 13.5, durationBeats: 0.5, velocity: 0.71 },
-        { id: 'psmi-18', sectionId: 'sec-psmcg-intro', midi: 65, startBeat: 14.0, durationBeats: 0.5, velocity: 0.71 },
-        { id: 'psmi-19', sectionId: 'sec-psmcg-intro', midi: 67, startBeat: 14.5, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'psmi-20', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 15.0, durationBeats: 1.0, velocity: 0.73 },
-        { id: 'psmi-21', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 16.0, durationBeats: 1.5, velocity: 0.75 },
-        { id: 'psmi-22', sectionId: 'sec-psmcg-intro', midi: 70, startBeat: 17.5, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'psmi-23', sectionId: 'sec-psmcg-intro', midi: 72, startBeat: 18.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'psmi-24', sectionId: 'sec-psmcg-intro', midi: 75, startBeat: 19.0, durationBeats: 1.0, velocity: 0.77 },
-        { id: 'psmi-25', sectionId: 'sec-psmcg-intro', midi: 73, startBeat: 20.0, durationBeats: 1.5, velocity: 0.76 },
-        { id: 'psmi-26', sectionId: 'sec-psmcg-intro', midi: 73, startBeat: 21.5, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'psmi-27', sectionId: 'sec-psmcg-intro', midi: 70, startBeat: 22.0, durationBeats: 1.5, velocity: 0.75 },
-        { id: 'psmi-28', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 23.5, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'psmi-29', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 24.0, durationBeats: 4.0, velocity: 0.75 },
-        { id: 'psmi-30', sectionId: 'sec-psmcg-intro', midi: 68, startBeat: 28.0, durationBeats: 2.0, velocity: 0.70 },
-        { id: 'psmi-31', sectionId: 'sec-psmcg-intro', midi: 65, startBeat: 31.0, durationBeats: 0.5, velocity: 0.73 }, // Nhiều
-        { id: 'psmi-32', sectionId: 'sec-psmcg-intro', midi: 67, startBeat: 31.5, durationBeats: 0.5, velocity: 0.75 }, // khi
+        // 1. Intro (8 bars = 32 beats, Tone Fm — lyrical F5-G5-Ab5-Eb5 motif)
+        { id: 'llsvi-1', sectionId: 'sec-llsv-intro', midi: 77, startBeat: 0.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'llsvi-2', sectionId: 'sec-llsv-intro', midi: 79, startBeat: 1.0, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'llsvi-3', sectionId: 'sec-llsv-intro', midi: 80, startBeat: 1.5, durationBeats: 1.5, velocity: 0.81 },
+        { id: 'llsvi-4', sectionId: 'sec-llsv-intro', midi: 75, startBeat: 3.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'llsvi-5', sectionId: 'sec-llsv-intro', midi: 77, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
+        { id: 'llsvi-6', sectionId: 'sec-llsv-intro', midi: 75, startBeat: 5.5, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'llsvi-7', sectionId: 'sec-llsv-intro', midi: 73, startBeat: 6.0, durationBeats: 1.0, velocity: 0.74 },
+        { id: 'llsvi-8', sectionId: 'sec-llsv-intro', midi: 75, startBeat: 7.0, durationBeats: 1.0, velocity: 0.75 },
+        { id: 'llsvi-9', sectionId: 'sec-llsv-intro', midi: 75, startBeat: 8.0, durationBeats: 1.5, velocity: 0.77 },
+        { id: 'llsvi-10', sectionId: 'sec-llsv-intro', midi: 73, startBeat: 9.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'llsvi-11', sectionId: 'sec-llsv-intro', midi: 72, startBeat: 10.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'llsvi-12', sectionId: 'sec-llsv-intro', midi: 70, startBeat: 10.5, durationBeats: 0.5, velocity: 0.72 },
+        { id: 'llsvi-13', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 11.0, durationBeats: 1.0, velocity: 0.72 },
+        { id: 'llsvi-14', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 12.0, durationBeats: 1.0, velocity: 0.73 },
+        { id: 'llsvi-15', sectionId: 'sec-llsv-intro', midi: 70, startBeat: 13.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'llsvi-16', sectionId: 'sec-llsv-intro', midi: 72, startBeat: 13.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'llsvi-17', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 14.0, durationBeats: 1.0, velocity: 0.72 },
+        { id: 'llsvi-18', sectionId: 'sec-llsv-intro', midi: 67, startBeat: 15.0, durationBeats: 1.0, velocity: 0.72 },
+        { id: 'llsvi-19', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 16.0, durationBeats: 1.5, velocity: 0.75 },
+        { id: 'llsvi-20', sectionId: 'sec-llsv-intro', midi: 70, startBeat: 17.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'llsvi-21', sectionId: 'sec-llsv-intro', midi: 72, startBeat: 18.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'llsvi-22', sectionId: 'sec-llsv-intro', midi: 75, startBeat: 19.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'llsvi-23', sectionId: 'sec-llsv-intro', midi: 73, startBeat: 20.0, durationBeats: 1.5, velocity: 0.76 },
+        { id: 'llsvi-24', sectionId: 'sec-llsv-intro', midi: 72, startBeat: 21.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'llsvi-25', sectionId: 'sec-llsv-intro', midi: 70, startBeat: 22.0, durationBeats: 1.5, velocity: 0.74 },
+        { id: 'llsvi-26', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 23.5, durationBeats: 0.5, velocity: 0.72 },
+        { id: 'llsvi-27', sectionId: 'sec-llsv-intro', midi: 68, startBeat: 24.0, durationBeats: 4.0, velocity: 0.75 },
+        { id: 'llsvi-28', sectionId: 'sec-llsv-intro', midi: 65, startBeat: 28.0, durationBeats: 2.0, velocity: 0.70 },
+        { id: 'llsvi-29', sectionId: 'sec-llsv-intro', midi: 65, startBeat: 31.0, durationBeats: 0.5, velocity: 0.73 }, // Đã
+        { id: 'llsvi-30', sectionId: 'sec-llsv-intro', midi: 67, startBeat: 31.5, durationBeats: 0.5, velocity: 0.75 }, // bao
 
         // 2. Verse 1 (8 bars = 32 beats)
-        { id: 'psmv-1', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 0.0, durationBeats: 0.5, velocity: 0.75 }, // anh
-        { id: 'psmv-2', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 0.5, durationBeats: 0.5, velocity: 0.73 }, // mong
-        { id: 'psmv-3', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 1.0, durationBeats: 0.5, velocity: 0.73 }, // được
-        { id: 'psmv-4', sectionId: 'sec-psmcg-verse-1', midi: 72, startBeat: 1.5, durationBeats: 0.5, velocity: 0.80 }, // một
-        { id: 'psmv-5', sectionId: 'sec-psmcg-verse-1', midi: 72, startBeat: 2.0, durationBeats: 1.0, velocity: 0.80 }, // lần
-        { id: 'psmv-6', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 3.0, durationBeats: 1.0, velocity: 0.75 }, // nói
-        { id: 'psmv-7', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 4.0, durationBeats: 1.5, velocity: 0.78 }, // ra
-        { id: 'psmv-8', sectionId: 'sec-psmcg-verse-1', midi: 72, startBeat: 5.5, durationBeats: 0.5, velocity: 0.80 }, // hết
-        { id: 'psmv-9', sectionId: 'sec-psmcg-verse-1', midi: 72, startBeat: 6.0, durationBeats: 0.5, velocity: 0.78 }, // tất
-        { id: 'psmv-10', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 6.5, durationBeats: 0.5, velocity: 0.75 }, // cả
-        { id: 'psmv-11', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 7.0, durationBeats: 1.0, velocity: 0.73 }, // thay
-        { id: 'psmv-12', sectionId: 'sec-psmcg-verse-1', midi: 67, startBeat: 8.0, durationBeats: 5.5, velocity: 0.75 }, // vì...
-        { id: 'psmv-13', sectionId: 'sec-psmcg-verse-1', midi: 65, startBeat: 15.0, durationBeats: 0.5, velocity: 0.70 }, // Ngồi
-        { id: 'psmv-14', sectionId: 'sec-psmcg-verse-1', midi: 67, startBeat: 15.5, durationBeats: 0.5, velocity: 0.73 }, // lặng
-        { id: 'psmv-15', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 16.0, durationBeats: 0.5, velocity: 0.75 }, // im
-        { id: 'psmv-16', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 16.5, durationBeats: 0.5, velocity: 0.73 }, // nghe
-        { id: 'psmv-17', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 17.0, durationBeats: 0.5, velocity: 0.73 }, // em
-        { id: 'psmv-18', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 17.5, durationBeats: 0.5, velocity: 0.73 }, // kể
-        { id: 'psmv-19', sectionId: 'sec-psmcg-verse-1', midi: 67, startBeat: 18.0, durationBeats: 1.0, velocity: 0.70 }, // về
-        { id: 'psmv-20', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 19.0, durationBeats: 0.5, velocity: 0.73 }, // anh
-        { id: 'psmv-21', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 19.5, durationBeats: 0.5, velocity: 0.78 }, // ta
-        { id: 'psmv-22', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 20.0, durationBeats: 0.5, velocity: 0.78 }, // bằng
-        { id: 'psmv-23', sectionId: 'sec-psmcg-verse-1', midi: 68, startBeat: 20.5, durationBeats: 0.5, velocity: 0.73 }, // đôi
-        { id: 'psmv-24', sectionId: 'sec-psmcg-verse-1', midi: 67, startBeat: 21.0, durationBeats: 2.0, velocity: 0.73 }, // mắt
-        { id: 'psmv-25', sectionId: 'sec-psmcg-verse-1', midi: 64, startBeat: 23.0, durationBeats: 1.0, velocity: 0.70 }, // lấp
-        { id: 'psmv-26', sectionId: 'sec-psmcg-verse-1', midi: 65, startBeat: 24.0, durationBeats: 6.0, velocity: 0.73 }, // lánh...
-        { id: 'psmv-27', sectionId: 'sec-psmcg-verse-1', midi: 70, startBeat: 31.5, durationBeats: 0.5, velocity: 0.75 }, // Đôi
+        { id: 'llsvv-1', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 0.0, durationBeats: 0.5, velocity: 0.74 }, // đêm
+        { id: 'llsvv-2', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 0.5, durationBeats: 0.5, velocity: 0.73 }, // anh
+        { id: 'llsvv-3', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 1.0, durationBeats: 0.5, velocity: 0.75 }, // muốn
+        { id: 'llsvv-4', sectionId: 'sec-llsv-verse-1', midi: 72, startBeat: 1.5, durationBeats: 1.0, velocity: 0.79 }, // nói
+        { id: 'llsvv-5', sectionId: 'sec-llsv-verse-1', midi: 72, startBeat: 2.5, durationBeats: 0.5, velocity: 0.77 }, // hết
+        { id: 'llsvv-6', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 3.0, durationBeats: 1.0, velocity: 0.75 }, // nỗi
+        { id: 'llsvv-7', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 4.0, durationBeats: 1.5, velocity: 0.78 }, // lòng
+        { id: 'llsvv-8', sectionId: 'sec-llsv-verse-1', midi: 73, startBeat: 5.5, durationBeats: 0.5, velocity: 0.80 }, // giấu
+        { id: 'llsvv-9', sectionId: 'sec-llsv-verse-1', midi: 72, startBeat: 6.0, durationBeats: 1.0, velocity: 0.78 }, // kín
+        { id: 'llsvv-10', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 7.0, durationBeats: 1.0, velocity: 0.74 }, // bấy
+        { id: 'llsvv-11', sectionId: 'sec-llsv-verse-1', midi: 67, startBeat: 8.0, durationBeats: 5.5, velocity: 0.75 }, // lâu...
+        { id: 'llsvv-12', sectionId: 'sec-llsv-verse-1', midi: 65, startBeat: 15.0, durationBeats: 0.5, velocity: 0.71 }, // Ngồi
+        { id: 'llsvv-13', sectionId: 'sec-llsv-verse-1', midi: 67, startBeat: 15.5, durationBeats: 0.5, velocity: 0.73 }, // bên
+        { id: 'llsvv-14', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 16.0, durationBeats: 0.5, velocity: 0.75 }, // nhau
+        { id: 'llsvv-15', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 16.5, durationBeats: 0.5, velocity: 0.73 }, // nghe
+        { id: 'llsvv-16', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 17.0, durationBeats: 0.5, velocity: 0.75 }, // em
+        { id: 'llsvv-17', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 17.5, durationBeats: 0.5, velocity: 0.73 }, // nhắc
+        { id: 'llsvv-18', sectionId: 'sec-llsv-verse-1', midi: 67, startBeat: 18.0, durationBeats: 1.0, velocity: 0.71 }, // tên
+        { id: 'llsvv-19', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 19.0, durationBeats: 0.5, velocity: 0.73 }, // người
+        { id: 'llsvv-20', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 19.5, durationBeats: 0.5, velocity: 0.77 }, // ấy
+        { id: 'llsvv-21', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 20.0, durationBeats: 0.75, velocity: 0.78 }, // ánh
+        { id: 'llsvv-22', sectionId: 'sec-llsv-verse-1', midi: 68, startBeat: 20.75, durationBeats: 0.75, velocity: 0.74 }, // mắt
+        { id: 'llsvv-23', sectionId: 'sec-llsv-verse-1', midi: 67, startBeat: 21.5, durationBeats: 2.5, velocity: 0.74 }, // rạng
+        { id: 'llsvv-24', sectionId: 'sec-llsv-verse-1', midi: 65, startBeat: 24.0, durationBeats: 6.0, velocity: 0.73 }, // ngời...
+        { id: 'llsvv-25', sectionId: 'sec-llsv-verse-1', midi: 70, startBeat: 31.5, durationBeats: 0.5, velocity: 0.75 }, // Đôi
 
         // 3. Pre-Chorus (8 bars = 32 beats)
-        { id: 'psmp-1', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 0.0, durationBeats: 0.5, velocity: 0.84 }, // lúc
-        { id: 'psmp-2', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.83 }, // em
-        { id: 'psmp-3', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 1.0, durationBeats: 0.5, velocity: 0.83 }, // tránh
-        { id: 'psmp-4', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 1.5, durationBeats: 0.5, velocity: 0.83 }, // ánh
-        { id: 'psmp-5', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 2.0, durationBeats: 1.0, velocity: 0.84 }, // mắt
-        { id: 'psmp-6', sectionId: 'sec-psmcg-pre', midi: 70, startBeat: 3.0, durationBeats: 0.5, velocity: 0.81 }, // của
-        { id: 'psmp-7', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 3.5, durationBeats: 2.0, velocity: 0.84 }, // anh
-        { id: 'psmp-8', sectionId: 'sec-psmcg-pre', midi: 73, startBeat: 5.5, durationBeats: 0.5, velocity: 0.86 }, // vì
-        { id: 'psmp-9', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 6.0, durationBeats: 0.5, velocity: 0.83 }, // dường
-        { id: 'psmp-10', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 6.5, durationBeats: 0.5, velocity: 0.83 }, // như
-        { id: 'psmp-11', sectionId: 'sec-psmcg-pre', midi: 73, startBeat: 7.0, durationBeats: 0.5, velocity: 0.86 }, // lúc
-        { id: 'psmp-12', sectionId: 'sec-psmcg-pre', midi: 72, startBeat: 7.5, durationBeats: 1.5, velocity: 0.84 }, // nào
-        { id: 'psmp-13', sectionId: 'sec-psmcg-pre', midi: 70, startBeat: 9.0, durationBeats: 0.5, velocity: 0.83 }, // em
-        { id: 'psmp-14', sectionId: 'sec-psmcg-pre', midi: 70, startBeat: 9.5, durationBeats: 0.5, velocity: 0.81 }, // cũng
-        { id: 'psmp-15', sectionId: 'sec-psmcg-pre', midi: 70, startBeat: 10.0, durationBeats: 0.5, velocity: 0.83 }, // hiểu
-        { id: 'psmp-16', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 10.5, durationBeats: 0.5, velocity: 0.80 }, // thấu
-        { id: 'psmp-17', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 11.0, durationBeats: 0.5, velocity: 0.78 }, // lòng
-        { id: 'psmp-18', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 11.5, durationBeats: 3.5, velocity: 0.81 }, // anh.
-        { id: 'psmp-19', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 15.5, durationBeats: 0.5, velocity: 0.81 }, // Không
-        { id: 'psmp-20', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 16.0, durationBeats: 0.5, velocity: 0.81 }, // thể
-        { id: 'psmp-21', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 16.5, durationBeats: 0.5, velocity: 0.81 }, // ngắt
-        { id: 'psmp-22', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 17.0, durationBeats: 1.5, velocity: 0.83 }, // lời
-        { id: 'psmp-23', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 18.5, durationBeats: 0.5, velocity: 0.80 }, // càng
-        { id: 'psmp-24', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 19.0, durationBeats: 1.0, velocity: 0.81 }, // không
-        { id: 'psmp-25', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 20.0, durationBeats: 0.5, velocity: 0.80 }, // thể
-        { id: 'psmp-26', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 20.5, durationBeats: 0.5, velocity: 0.80 }, // để
-        { id: 'psmp-27', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 21.0, durationBeats: 0.5, velocity: 0.78 }, // giọt
-        { id: 'psmp-28', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 21.5, durationBeats: 0.5, velocity: 0.78 }, // lệ
-        { id: 'psmp-29', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 22.0, durationBeats: 1.5, velocity: 0.80 }, // nào
-        { id: 'psmp-30', sectionId: 'sec-psmcg-pre', midi: 64, startBeat: 23.5, durationBeats: 0.5, velocity: 0.78 }, // được
-        { id: 'psmp-31', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 24.0, durationBeats: 3.0, velocity: 0.81 }, // rơi.
-        { id: 'psmp-32', sectionId: 'sec-psmcg-pre', midi: 68, startBeat: 29.5, durationBeats: 0.5, velocity: 0.83 }, // Nếu
-        { id: 'psmp-33', sectionId: 'sec-psmcg-pre', midi: 67, startBeat: 30.0, durationBeats: 1.0, velocity: 0.81 }, // anh
-        { id: 'psmp-34', sectionId: 'sec-psmcg-pre', midi: 65, startBeat: 31.0, durationBeats: 1.0, velocity: 0.80 }, // lùi
+        { id: 'llsvp-1', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 0.0, durationBeats: 0.5, velocity: 0.82 }, // khi
+        { id: 'llsvp-2', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.82 }, // em
+        { id: 'llsvp-3', sectionId: 'sec-llsv-pre', midi: 73, startBeat: 1.0, durationBeats: 0.5, velocity: 0.84 }, // quay
+        { id: 'llsvp-4', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 1.5, durationBeats: 0.5, velocity: 0.82 }, // đi
+        { id: 'llsvp-5', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 2.0, durationBeats: 1.0, velocity: 0.84 }, // tránh
+        { id: 'llsvp-6', sectionId: 'sec-llsv-pre', midi: 70, startBeat: 3.0, durationBeats: 0.5, velocity: 0.80 }, // ánh
+        { id: 'llsvp-7', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 3.5, durationBeats: 2.0, velocity: 0.84 }, // mắt
+        { id: 'llsvp-8', sectionId: 'sec-llsv-pre', midi: 73, startBeat: 5.5, durationBeats: 0.5, velocity: 0.85 }, // anh
+        { id: 'llsvp-9', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 6.0, durationBeats: 0.5, velocity: 0.82 }, // sợ
+        { id: 'llsvp-10', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 6.5, durationBeats: 0.5, velocity: 0.82 }, // chạm
+        { id: 'llsvp-11', sectionId: 'sec-llsv-pre', midi: 73, startBeat: 7.0, durationBeats: 0.5, velocity: 0.85 }, // vào
+        { id: 'llsvp-12', sectionId: 'sec-llsv-pre', midi: 72, startBeat: 7.5, durationBeats: 1.5, velocity: 0.84 }, // nỗi
+        { id: 'llsvp-13', sectionId: 'sec-llsv-pre', midi: 70, startBeat: 9.0, durationBeats: 0.5, velocity: 0.82 }, // buồn
+        { id: 'llsvp-14', sectionId: 'sec-llsv-pre', midi: 70, startBeat: 9.5, durationBeats: 0.5, velocity: 0.81 }, // chưa
+        { id: 'llsvp-15', sectionId: 'sec-llsv-pre', midi: 70, startBeat: 10.0, durationBeats: 0.5, velocity: 0.82 }, // kịp
+        { id: 'llsvp-16', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 10.5, durationBeats: 0.5, velocity: 0.80 }, // giấu
+        { id: 'llsvp-17', sectionId: 'sec-llsv-pre', midi: 65, startBeat: 11.0, durationBeats: 0.5, velocity: 0.78 }, // trong
+        { id: 'llsvp-18', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 11.5, durationBeats: 3.5, velocity: 0.81 }, // tim.
+        { id: 'llsvp-19', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 15.5, durationBeats: 0.5, velocity: 0.81 }, // Chẳng
+        { id: 'llsvp-20', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 16.0, durationBeats: 0.5, velocity: 0.81 }, // dám
+        { id: 'llsvp-21', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 16.5, durationBeats: 0.5, velocity: 0.81 }, // bước
+        { id: 'llsvp-22', sectionId: 'sec-llsv-pre', midi: 70, startBeat: 17.0, durationBeats: 1.5, velocity: 0.83 }, // tới
+        { id: 'llsvp-23', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 18.5, durationBeats: 0.5, velocity: 0.80 }, // càng
+        { id: 'llsvp-24', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 19.0, durationBeats: 1.0, velocity: 0.81 }, // chẳng
+        { id: 'llsvp-25', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 20.0, durationBeats: 0.5, velocity: 0.80 }, // dám
+        { id: 'llsvp-26', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 20.5, durationBeats: 0.5, velocity: 0.80 }, // để
+        { id: 'llsvp-27', sectionId: 'sec-llsv-pre', midi: 65, startBeat: 21.0, durationBeats: 0.5, velocity: 0.78 }, // giọt
+        { id: 'llsvp-28', sectionId: 'sec-llsv-pre', midi: 65, startBeat: 21.5, durationBeats: 0.5, velocity: 0.78 }, // nước
+        { id: 'llsvp-29', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 22.0, durationBeats: 1.5, velocity: 0.81 }, // mắt
+        { id: 'llsvp-30', sectionId: 'sec-llsv-pre', midi: 64, startBeat: 23.5, durationBeats: 0.5, velocity: 0.78 }, // chạm
+        { id: 'llsvp-31', sectionId: 'sec-llsv-pre', midi: 65, startBeat: 24.0, durationBeats: 3.5, velocity: 0.81 }, // mi.
+        { id: 'llsvp-32', sectionId: 'sec-llsv-pre', midi: 68, startBeat: 29.5, durationBeats: 0.5, velocity: 0.82 }, // Nên
+        { id: 'llsvp-33', sectionId: 'sec-llsv-pre', midi: 67, startBeat: 30.0, durationBeats: 1.0, velocity: 0.81 }, // anh
+        { id: 'llsvp-34', sectionId: 'sec-llsv-pre', midi: 65, startBeat: 31.0, durationBeats: 1.0, velocity: 0.80 }, // chọn
 
-        // 4. Chorus 1 (8 bars = 32 beats, Tone Fm)
-        { id: 'psmc1-1', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 0.0, durationBeats: 1.5, velocity: 0.91 }, // bước
-        { id: 'psmc1-2', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 1.5, durationBeats: 1.0, velocity: 0.92 }, // về
-        { id: 'psmc1-3', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 2.5, durationBeats: 1.0, velocity: 0.90 }, // sau,
-        { id: 'psmc1-4', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 3.5, durationBeats: 0.5, velocity: 0.87 }, // để
-        { id: 'psmc1-5', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 4.0, durationBeats: 0.5, velocity: 0.89 }, // thấy
-        { id: 'psmc1-6', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 4.5, durationBeats: 0.5, velocity: 0.89 }, // em
-        { id: 'psmc1-7', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 5.0, durationBeats: 0.5, velocity: 0.89 }, // rõ
-        { id: 'psmc1-8', sectionId: 'sec-psmcg-chorus-1', midi: 70, startBeat: 5.5, durationBeats: 1.0, velocity: 0.88 }, // hơn
-        { id: 'psmc1-9', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 6.5, durationBeats: 0.5, velocity: 0.89 }, // để
-        { id: 'psmc1-10', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 7.0, durationBeats: 0.5, velocity: 0.90 }, // có
-        { id: 'psmc1-11', sectionId: 'sec-psmcg-chorus-1', midi: 79, startBeat: 7.5, durationBeats: 0.5, velocity: 0.92 }, // thể
-        { id: 'psmc1-12', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 8.0, durationBeats: 1.0, velocity: 0.90 }, // ngắm
-        { id: 'psmc1-13', sectionId: 'sec-psmcg-chorus-1', midi: 79, startBeat: 9.0, durationBeats: 0.5, velocity: 0.92 }, // em
-        { id: 'psmc1-14', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 9.5, durationBeats: 0.5, velocity: 0.91 }, // từ
-        { id: 'psmc1-15', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 10.0, durationBeats: 1.5, velocity: 0.90 }, // xa
-        { id: 'psmc1-16', sectionId: 'sec-psmcg-chorus-1', midi: 73, startBeat: 11.5, durationBeats: 0.5, velocity: 0.88 }, // âu
-        { id: 'psmc1-17', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 12.0, durationBeats: 1.0, velocity: 0.89 }, // yếm
-        { id: 'psmc1-18', sectionId: 'sec-psmcg-chorus-1', midi: 70, startBeat: 13.0, durationBeats: 1.5, velocity: 0.87 }, // hơn.
-        { id: 'psmc1-19', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 15.0, durationBeats: 0.5, velocity: 0.87 }, // Cả
-        { id: 'psmc1-20', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 15.5, durationBeats: 0.5, velocity: 0.88 }, // nguồn
-        { id: 'psmc1-21', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 16.0, durationBeats: 1.0, velocity: 0.92 }, // sống
-        { id: 'psmc1-22', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 17.0, durationBeats: 0.5, velocity: 0.91 }, // bỗng
-        { id: 'psmc1-23', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 17.5, durationBeats: 0.5, velocity: 0.92 }, // chốc
-        { id: 'psmc1-24', sectionId: 'sec-psmcg-chorus-1', midi: 79, startBeat: 18.0, durationBeats: 0.5, velocity: 0.93 }, // (luyến)
-        { id: 'psmc1-25', sectionId: 'sec-psmcg-chorus-1', midi: 77, startBeat: 18.5, durationBeats: 0.5, velocity: 0.91 }, // thu
-        { id: 'psmc1-26', sectionId: 'sec-psmcg-chorus-1', midi: 75, startBeat: 19.0, durationBeats: 0.5, velocity: 0.90 }, // bé
-        { id: 'psmc1-27', sectionId: 'sec-psmcg-chorus-1', midi: 73, startBeat: 19.5, durationBeats: 2.0, velocity: 0.89 }, // lại
-        { id: 'psmc1-28', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 21.5, durationBeats: 0.5, velocity: 0.88 }, // vừa
-        { id: 'psmc1-29', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 22.0, durationBeats: 0.5, velocity: 0.88 }, // bằng
-        { id: 'psmc1-30', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 22.5, durationBeats: 0.5, velocity: 0.88 }, // một
-        { id: 'psmc1-31', sectionId: 'sec-psmcg-chorus-1', midi: 70, startBeat: 23.0, durationBeats: 1.0, velocity: 0.89 }, // cô
-        { id: 'psmc1-32', sectionId: 'sec-psmcg-chorus-1', midi: 72, startBeat: 24.0, durationBeats: 3.5, velocity: 0.90 }, // gái.
-        { id: 'psmc1-33', sectionId: 'sec-psmcg-chorus-1', midi: 68, startBeat: 29.5, durationBeats: 0.5, velocity: 0.88 }, // Hay
-        { id: 'psmc1-34', sectionId: 'sec-psmcg-chorus-1', midi: 67, startBeat: 30.0, durationBeats: 1.0, velocity: 0.87 }, // anh
-        { id: 'psmc1-35', sectionId: 'sec-psmcg-chorus-1', midi: 65, startBeat: 31.0, durationBeats: 1.0, velocity: 0.86 }, // vẫn
+        // 4. Chorus 1 (8 bars = 32 beats, Tone Fm — soaring chorus line with Ab5 peak)
+        { id: 'llsvc1-1', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 0.0, durationBeats: 1.5, velocity: 0.91 }, // đứng
+        { id: 'llsvc1-2', sectionId: 'sec-llsv-chorus-1', midi: 77, startBeat: 1.5, durationBeats: 1.0, velocity: 0.93 }, // sau
+        { id: 'llsvc1-3', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 2.5, durationBeats: 1.0, velocity: 0.90 }, // vai,
+        { id: 'llsvc1-4', sectionId: 'sec-llsv-chorus-1', midi: 68, startBeat: 3.5, durationBeats: 0.5, velocity: 0.88 }, // để
+        { id: 'llsvc1-5', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 4.0, durationBeats: 0.5, velocity: 0.89 }, // gió
+        { id: 'llsvc1-6', sectionId: 'sec-llsv-chorus-1', midi: 73, startBeat: 4.5, durationBeats: 0.5, velocity: 0.90 }, // thôi
+        { id: 'llsvc1-7', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 5.0, durationBeats: 0.5, velocity: 0.89 }, // chạm
+        { id: 'llsvc1-8', sectionId: 'sec-llsv-chorus-1', midi: 70, startBeat: 5.5, durationBeats: 1.0, velocity: 0.88 }, // em
+        { id: 'llsvc1-9', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 6.5, durationBeats: 0.5, velocity: 0.89 }, // để
+        { id: 'llsvc1-10', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 7.0, durationBeats: 0.5, velocity: 0.90 }, // có
+        { id: 'llsvc1-11', sectionId: 'sec-llsv-chorus-1', midi: 79, startBeat: 7.5, durationBeats: 0.5, velocity: 0.93 }, // thể
+        { id: 'llsvc1-12', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 8.0, durationBeats: 1.0, velocity: 0.90 }, // dõi
+        { id: 'llsvc1-13', sectionId: 'sec-llsv-chorus-1', midi: 79, startBeat: 9.0, durationBeats: 0.5, velocity: 0.93 }, // theo
+        { id: 'llsvc1-14', sectionId: 'sec-llsv-chorus-1', midi: 77, startBeat: 9.5, durationBeats: 0.5, velocity: 0.91 }, // bình
+        { id: 'llsvc1-15', sectionId: 'sec-llsv-chorus-1', midi: 80, startBeat: 10.0, durationBeats: 1.5, velocity: 0.94 }, // yên
+        { id: 'llsvc1-16', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 11.5, durationBeats: 0.5, velocity: 0.90 }, // êm
+        { id: 'llsvc1-17', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 12.0, durationBeats: 1.0, velocity: 0.89 }, // ấm
+        { id: 'llsvc1-18', sectionId: 'sec-llsv-chorus-1', midi: 70, startBeat: 13.0, durationBeats: 1.5, velocity: 0.88 }, // hơn.
+        { id: 'llsvc1-19', sectionId: 'sec-llsv-chorus-1', midi: 68, startBeat: 15.0, durationBeats: 0.5, velocity: 0.88 }, // Cả
+        { id: 'llsvc1-20', sectionId: 'sec-llsv-chorus-1', midi: 70, startBeat: 15.5, durationBeats: 0.5, velocity: 0.89 }, // bầu
+        { id: 'llsvc1-21', sectionId: 'sec-llsv-chorus-1', midi: 77, startBeat: 16.0, durationBeats: 1.0, velocity: 0.93 }, // trời
+        { id: 'llsvc1-22', sectionId: 'sec-llsv-chorus-1', midi: 77, startBeat: 17.0, durationBeats: 0.5, velocity: 0.91 }, // bỗng
+        { id: 'llsvc1-23', sectionId: 'sec-llsv-chorus-1', midi: 79, startBeat: 17.5, durationBeats: 0.5, velocity: 0.93 }, // dưng
+        { id: 'llsvc1-24', sectionId: 'sec-llsv-chorus-1', midi: 77, startBeat: 18.0, durationBeats: 1.0, velocity: 0.92 }, // thu
+        { id: 'llsvc1-25', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 19.0, durationBeats: 0.5, velocity: 0.90 }, // nhỏ
+        { id: 'llsvc1-26', sectionId: 'sec-llsv-chorus-1', midi: 73, startBeat: 19.5, durationBeats: 2.0, velocity: 0.89 }, // lại
+        { id: 'llsvc1-27', sectionId: 'sec-llsv-chorus-1', midi: 68, startBeat: 21.5, durationBeats: 0.5, velocity: 0.88 }, // chỉ
+        { id: 'llsvc1-28', sectionId: 'sec-llsv-chorus-1', midi: 70, startBeat: 22.0, durationBeats: 0.5, velocity: 0.89 }, // vừa
+        { id: 'llsvc1-29', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 22.5, durationBeats: 0.5, velocity: 0.90 }, // hình
+        { id: 'llsvc1-30', sectionId: 'sec-llsv-chorus-1', midi: 75, startBeat: 23.0, durationBeats: 1.0, velocity: 0.92 }, // bóng
+        { id: 'llsvc1-31', sectionId: 'sec-llsv-chorus-1', midi: 72, startBeat: 24.0, durationBeats: 3.5, velocity: 0.90 }, // em.
+        { id: 'llsvc1-32', sectionId: 'sec-llsv-chorus-1', midi: 68, startBeat: 29.5, durationBeats: 0.5, velocity: 0.88 }, // Nên
+        { id: 'llsvc1-33', sectionId: 'sec-llsv-chorus-1', midi: 67, startBeat: 30.0, durationBeats: 1.0, velocity: 0.87 }, // anh
+        { id: 'llsvc1-34', sectionId: 'sec-llsv-chorus-1', midi: 65, startBeat: 31.0, durationBeats: 1.0, velocity: 0.86 }, // nguyện
 
         // 5. Chorus 2 (8 bars = 32 beats, Tone Fm)
-        { id: 'psmc2-1', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 0.0, durationBeats: 1.5, velocity: 0.91 }, // sẽ
-        { id: 'psmc2-2', sectionId: 'sec-psmcg-chorus-2', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.92 }, // lặng
-        { id: 'psmc2-3', sectionId: 'sec-psmcg-chorus-2', midi: 79, startBeat: 2.0, durationBeats: 1.5, velocity: 0.93 }, // lẽ
-        { id: 'psmc2-4', sectionId: 'sec-psmcg-chorus-2', midi: 77, startBeat: 3.5, durationBeats: 1.0, velocity: 0.91 }, // kế
-        { id: 'psmc2-5', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 4.5, durationBeats: 0.5, velocity: 0.90 }, // bên,
-        { id: 'psmc2-6', sectionId: 'sec-psmcg-chorus-2', midi: 73, startBeat: 5.0, durationBeats: 1.0, velocity: 0.88 }, // dù
-        { id: 'psmc2-7', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 6.0, durationBeats: 1.0, velocity: 0.90 }, // không
-        { id: 'psmc2-8', sectionId: 'sec-psmcg-chorus-2', midi: 77, startBeat: 7.0, durationBeats: 1.0, velocity: 0.91 }, // nắm
-        { id: 'psmc2-9', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 8.0, durationBeats: 1.0, velocity: 0.90 }, // tay
-        { id: 'psmc2-10', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 9.0, durationBeats: 0.5, velocity: 0.90 }, // nhưng
-        { id: 'psmc2-11', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 9.5, durationBeats: 0.5, velocity: 0.90 }, // đường
-        { id: 'psmc2-12', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 10.0, durationBeats: 1.5, velocity: 0.90 }, // chung
-        { id: 'psmc2-13', sectionId: 'sec-psmcg-chorus-2', midi: 80, startBeat: 11.5, durationBeats: 0.5, velocity: 0.93 }, // mãi
-        { id: 'psmc2-14', sectionId: 'sec-psmcg-chorus-2', midi: 80, startBeat: 12.0, durationBeats: 1.0, velocity: 0.92 }, // mãi.
-        { id: 'psmc2-15', sectionId: 'sec-psmcg-chorus-2', midi: 79, startBeat: 13.0, durationBeats: 0.5, velocity: 0.90 },
-        { id: 'psmc2-16', sectionId: 'sec-psmcg-chorus-2', midi: 77, startBeat: 13.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'psmc2-17', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 14.0, durationBeats: 2.0, velocity: 0.88 },
-        { id: 'psmc2-18', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 16.0, durationBeats: 2.0, velocity: 0.86 },
-        { id: 'psmc2-19', sectionId: 'sec-psmcg-chorus-2', midi: 68, startBeat: 19.0, durationBeats: 0.5, velocity: 0.87 }, // Và
-        { id: 'psmc2-20', sectionId: 'sec-psmcg-chorus-2', midi: 70, startBeat: 19.5, durationBeats: 0.5, velocity: 0.88 }, // từ
-        { id: 'psmc2-21', sectionId: 'sec-psmcg-chorus-2', midi: 72, startBeat: 20.0, durationBeats: 1.0, velocity: 0.90 }, // ấy
-        { id: 'psmc2-22', sectionId: 'sec-psmcg-chorus-2', midi: 73, startBeat: 21.0, durationBeats: 0.5, velocity: 0.90 }, // ánh
-        { id: 'psmc2-23', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 21.5, durationBeats: 1.0, velocity: 0.91 }, // mắt
-        { id: 'psmc2-24', sectionId: 'sec-psmcg-chorus-2', midi: 73, startBeat: 22.5, durationBeats: 0.5, velocity: 0.90 }, // anh
-        { id: 'psmc2-25', sectionId: 'sec-psmcg-chorus-2', midi: 72, startBeat: 23.0, durationBeats: 1.0, velocity: 0.88 }, // hồn
-        { id: 'psmc2-26', sectionId: 'sec-psmcg-chorus-2', midi: 73, startBeat: 24.0, durationBeats: 2.0, velocity: 0.90 }, // nhiên
-        { id: 'psmc2-27', sectionId: 'sec-psmcg-chorus-2', midi: 75, startBeat: 26.0, durationBeats: 2.0, velocity: 0.91 }, // đến
-        { id: 'psmc2-28', sectionId: 'sec-psmcg-chorus-2', midi: 77, startBeat: 28.0, durationBeats: 4.0, velocity: 0.92 }, // lạ.
+        { id: 'llsvc2-1', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 0.0, durationBeats: 1.5, velocity: 0.91 }, // mãi
+        { id: 'llsvc2-2', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.92 }, // đi
+        { id: 'llsvc2-3', sectionId: 'sec-llsv-chorus-2', midi: 79, startBeat: 2.0, durationBeats: 1.5, velocity: 0.94 }, // bên
+        { id: 'llsvc2-4', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 3.5, durationBeats: 1.5, velocity: 0.91 }, // đời,
+        { id: 'llsvc2-5', sectionId: 'sec-llsv-chorus-2', midi: 73, startBeat: 5.0, durationBeats: 1.0, velocity: 0.89 }, // dù
+        { id: 'llsvc2-6', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 6.0, durationBeats: 1.0, velocity: 0.90 }, // không
+        { id: 'llsvc2-7', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 7.0, durationBeats: 1.0, velocity: 0.91 }, // chung
+        { id: 'llsvc2-8', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 8.0, durationBeats: 1.0, velocity: 0.90 }, // lối
+        { id: 'llsvc2-9', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 9.0, durationBeats: 0.5, velocity: 0.90 }, // nhưng
+        { id: 'llsvc2-10', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 9.5, durationBeats: 0.5, velocity: 0.90 }, // lòng
+        { id: 'llsvc2-11', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 10.0, durationBeats: 1.5, velocity: 0.92 }, // chưa
+        { id: 'llsvc2-12', sectionId: 'sec-llsv-chorus-2', midi: 80, startBeat: 11.5, durationBeats: 0.5, velocity: 0.94 }, // cách
+        { id: 'llsvc2-13', sectionId: 'sec-llsv-chorus-2', midi: 80, startBeat: 12.0, durationBeats: 1.0, velocity: 0.93 }, // xa.
+        { id: 'llsvc2-14', sectionId: 'sec-llsv-chorus-2', midi: 79, startBeat: 13.0, durationBeats: 0.5, velocity: 0.91 },
+        { id: 'llsvc2-15', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 13.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'llsvc2-16', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 14.0, durationBeats: 2.0, velocity: 0.88 },
+        { id: 'llsvc2-17', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 16.0, durationBeats: 2.0, velocity: 0.86 },
+        { id: 'llsvc2-18', sectionId: 'sec-llsv-chorus-2', midi: 68, startBeat: 19.0, durationBeats: 0.5, velocity: 0.87 }, // Từ
+        { id: 'llsvc2-19', sectionId: 'sec-llsv-chorus-2', midi: 70, startBeat: 19.5, durationBeats: 0.5, velocity: 0.88 }, // ngày
+        { id: 'llsvc2-20', sectionId: 'sec-llsv-chorus-2', midi: 72, startBeat: 20.0, durationBeats: 1.0, velocity: 0.90 }, // ấy
+        { id: 'llsvc2-21', sectionId: 'sec-llsv-chorus-2', midi: 73, startBeat: 21.0, durationBeats: 0.5, velocity: 0.90 }, // thế
+        { id: 'llsvc2-22', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 21.5, durationBeats: 1.0, velocity: 0.91 }, // giới
+        { id: 'llsvc2-23', sectionId: 'sec-llsv-chorus-2', midi: 73, startBeat: 22.5, durationBeats: 0.5, velocity: 0.90 }, // anh
+        { id: 'llsvc2-24', sectionId: 'sec-llsv-chorus-2', midi: 72, startBeat: 23.0, durationBeats: 1.0, velocity: 0.89 }, // dịu
+        { id: 'llsvc2-25', sectionId: 'sec-llsv-chorus-2', midi: 73, startBeat: 24.0, durationBeats: 2.0, velocity: 0.90 }, // dàng
+        { id: 'llsvc2-26', sectionId: 'sec-llsv-chorus-2', midi: 75, startBeat: 26.0, durationBeats: 2.0, velocity: 0.92 }, // đến
+        { id: 'llsvc2-27', sectionId: 'sec-llsv-chorus-2', midi: 77, startBeat: 28.0, durationBeats: 4.0, velocity: 0.93 }, // lạ.
 
         // 6. Bridge (4 bars = 16 beats — Modulation Fm -> F#m)
-        { id: 'psmb-1', sectionId: 'sec-psmcg-bridge', midi: 68, startBeat: 0.0, durationBeats: 1.0, velocity: 0.80 },
-        { id: 'psmb-2', sectionId: 'sec-psmcg-bridge', midi: 70, startBeat: 1.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'psmb-3', sectionId: 'sec-psmcg-bridge', midi: 72, startBeat: 2.0, durationBeats: 2.0, velocity: 0.84 },
-        { id: 'psmb-4', sectionId: 'sec-psmcg-bridge', midi: 72, startBeat: 4.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'psmb-5', sectionId: 'sec-psmcg-bridge', midi: 73, startBeat: 5.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'psmb-6', sectionId: 'sec-psmcg-bridge', midi: 75, startBeat: 6.0, durationBeats: 2.0, velocity: 0.88 },
-        { id: 'psmb-7', sectionId: 'sec-psmcg-bridge', midi: 74, startBeat: 8.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'psmb-8', sectionId: 'sec-psmcg-bridge', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.90 },
-        { id: 'psmb-9', sectionId: 'sec-psmcg-bridge', midi: 78, startBeat: 10.0, durationBeats: 2.0, velocity: 0.92 },
-        { id: 'psmb-10', sectionId: 'sec-psmcg-bridge', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'psmb-11', sectionId: 'sec-psmcg-bridge', midi: 69, startBeat: 13.5, durationBeats: 0.5, velocity: 0.88 }, // Nếu (F#m)
-        { id: 'psmb-12', sectionId: 'sec-psmcg-bridge', midi: 68, startBeat: 14.0, durationBeats: 1.0, velocity: 0.86 }, // anh
-        { id: 'psmb-13', sectionId: 'sec-psmcg-bridge', midi: 66, startBeat: 15.0, durationBeats: 1.0, velocity: 0.84 }, // lùi
+        { id: 'llsvb-1', sectionId: 'sec-llsv-bridge', midi: 68, startBeat: 0.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'llsvb-2', sectionId: 'sec-llsv-bridge', midi: 70, startBeat: 1.0, durationBeats: 1.0, velocity: 0.83 },
+        { id: 'llsvb-3', sectionId: 'sec-llsv-bridge', midi: 72, startBeat: 2.0, durationBeats: 2.0, velocity: 0.85 },
+        { id: 'llsvb-4', sectionId: 'sec-llsv-bridge', midi: 72, startBeat: 4.0, durationBeats: 1.0, velocity: 0.85 },
+        { id: 'llsvb-5', sectionId: 'sec-llsv-bridge', midi: 73, startBeat: 5.0, durationBeats: 1.0, velocity: 0.87 },
+        { id: 'llsvb-6', sectionId: 'sec-llsv-bridge', midi: 75, startBeat: 6.0, durationBeats: 2.0, velocity: 0.89 },
+        { id: 'llsvb-7', sectionId: 'sec-llsv-bridge', midi: 74, startBeat: 8.0, durationBeats: 1.0, velocity: 0.89 },
+        { id: 'llsvb-8', sectionId: 'sec-llsv-bridge', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.91 },
+        { id: 'llsvb-9', sectionId: 'sec-llsv-bridge', midi: 78, startBeat: 10.0, durationBeats: 2.0, velocity: 0.93 },
+        { id: 'llsvb-10', sectionId: 'sec-llsv-bridge', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.89 },
+        { id: 'llsvb-11', sectionId: 'sec-llsv-bridge', midi: 69, startBeat: 13.5, durationBeats: 0.5, velocity: 0.88 }, // Nên
+        { id: 'llsvb-12', sectionId: 'sec-llsv-bridge', midi: 68, startBeat: 14.0, durationBeats: 1.0, velocity: 0.87 }, // anh
+        { id: 'llsvb-13', sectionId: 'sec-llsv-bridge', midi: 66, startBeat: 15.0, durationBeats: 1.0, velocity: 0.85 }, // chọn
 
-        // 7. Chorus Up 1 (8 bars = 32 beats, Tone F#m, exact +1 semitone)
-        { id: 'psmu1-1', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 0.0, durationBeats: 1.5, velocity: 0.95 }, // bước
-        { id: 'psmu1-2', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 1.5, durationBeats: 1.0, velocity: 0.96 }, // về
-        { id: 'psmu1-3', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 2.5, durationBeats: 1.0, velocity: 0.94 }, // sau,
-        { id: 'psmu1-4', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.91 }, // để
-        { id: 'psmu1-5', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 4.0, durationBeats: 0.5, velocity: 0.93 }, // thấy
-        { id: 'psmu1-6', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 4.5, durationBeats: 0.5, velocity: 0.93 }, // em
-        { id: 'psmu1-7', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 5.0, durationBeats: 0.5, velocity: 0.93 }, // rõ
-        { id: 'psmu1-8', sectionId: 'sec-psmcg-chorus-up-1', midi: 71, startBeat: 5.5, durationBeats: 1.0, velocity: 0.92 }, // hơn
-        { id: 'psmu1-9', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 6.5, durationBeats: 0.5, velocity: 0.93 }, // để
-        { id: 'psmu1-10', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 7.0, durationBeats: 0.5, velocity: 0.94 }, // có
-        { id: 'psmu1-11', sectionId: 'sec-psmcg-chorus-up-1', midi: 80, startBeat: 7.5, durationBeats: 0.5, velocity: 0.96 }, // thể
-        { id: 'psmu1-12', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 8.0, durationBeats: 1.0, velocity: 0.94 }, // ngắm
-        { id: 'psmu1-13', sectionId: 'sec-psmcg-chorus-up-1', midi: 80, startBeat: 9.0, durationBeats: 0.5, velocity: 0.96 }, // em
-        { id: 'psmu1-14', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 9.5, durationBeats: 0.5, velocity: 0.95 }, // từ
-        { id: 'psmu1-15', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 10.0, durationBeats: 1.5, velocity: 0.94 }, // xa
-        { id: 'psmu1-16', sectionId: 'sec-psmcg-chorus-up-1', midi: 74, startBeat: 11.5, durationBeats: 0.5, velocity: 0.92 }, // âu
-        { id: 'psmu1-17', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.93 }, // yếm
-        { id: 'psmu1-18', sectionId: 'sec-psmcg-chorus-up-1', midi: 71, startBeat: 13.0, durationBeats: 1.5, velocity: 0.91 }, // hơn.
-        { id: 'psmu1-19', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 15.0, durationBeats: 0.5, velocity: 0.91 }, // Cả
-        { id: 'psmu1-20', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 15.5, durationBeats: 0.5, velocity: 0.92 }, // nguồn
-        { id: 'psmu1-21', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 16.0, durationBeats: 1.0, velocity: 0.96 }, // sống
-        { id: 'psmu1-22', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 17.0, durationBeats: 0.5, velocity: 0.95 }, // bỗng
-        { id: 'psmu1-23', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 17.5, durationBeats: 0.5, velocity: 0.96 }, // chốc
-        { id: 'psmu1-24', sectionId: 'sec-psmcg-chorus-up-1', midi: 80, startBeat: 18.0, durationBeats: 0.5, velocity: 0.96 },
-        { id: 'psmu1-25', sectionId: 'sec-psmcg-chorus-up-1', midi: 78, startBeat: 18.5, durationBeats: 0.5, velocity: 0.95 }, // thu
-        { id: 'psmu1-26', sectionId: 'sec-psmcg-chorus-up-1', midi: 76, startBeat: 19.0, durationBeats: 0.5, velocity: 0.94 }, // bé
-        { id: 'psmu1-27', sectionId: 'sec-psmcg-chorus-up-1', midi: 74, startBeat: 19.5, durationBeats: 2.0, velocity: 0.93 }, // lại
-        { id: 'psmu1-28', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 21.5, durationBeats: 0.5, velocity: 0.92 }, // vừa
-        { id: 'psmu1-29', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 22.0, durationBeats: 0.5, velocity: 0.92 }, // bằng
-        { id: 'psmu1-30', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 22.5, durationBeats: 0.5, velocity: 0.92 }, // một
-        { id: 'psmu1-31', sectionId: 'sec-psmcg-chorus-up-1', midi: 71, startBeat: 23.0, durationBeats: 1.0, velocity: 0.93 }, // cô
-        { id: 'psmu1-32', sectionId: 'sec-psmcg-chorus-up-1', midi: 73, startBeat: 24.0, durationBeats: 3.5, velocity: 0.94 }, // gái.
-        { id: 'psmu1-33', sectionId: 'sec-psmcg-chorus-up-1', midi: 69, startBeat: 29.5, durationBeats: 0.5, velocity: 0.92 }, // Hay
-        { id: 'psmu1-34', sectionId: 'sec-psmcg-chorus-up-1', midi: 68, startBeat: 30.0, durationBeats: 1.0, velocity: 0.91 }, // anh
-        { id: 'psmu1-35', sectionId: 'sec-psmcg-chorus-up-1', midi: 66, startBeat: 31.0, durationBeats: 1.0, velocity: 0.90 }, // vẫn
+        // 7. Chorus Up 1 (8 bars = 32 beats, Tone F#m, exact +1 semitone modulation)
+        { id: 'llsvu1-1', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 0.0, durationBeats: 1.5, velocity: 0.95 },
+        { id: 'llsvu1-2', sectionId: 'sec-llsv-chorus-up-1', midi: 78, startBeat: 1.5, durationBeats: 1.0, velocity: 0.97 },
+        { id: 'llsvu1-3', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 2.5, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'llsvu1-4', sectionId: 'sec-llsv-chorus-up-1', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'llsvu1-5', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 4.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu1-6', sectionId: 'sec-llsv-chorus-up-1', midi: 74, startBeat: 4.5, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu1-7', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 5.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu1-8', sectionId: 'sec-llsv-chorus-up-1', midi: 71, startBeat: 5.5, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'llsvu1-9', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 6.5, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu1-10', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 7.0, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu1-11', sectionId: 'sec-llsv-chorus-up-1', midi: 80, startBeat: 7.5, durationBeats: 0.5, velocity: 0.97 },
+        { id: 'llsvu1-12', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 8.0, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'llsvu1-13', sectionId: 'sec-llsv-chorus-up-1', midi: 80, startBeat: 9.0, durationBeats: 0.5, velocity: 0.97 },
+        { id: 'llsvu1-14', sectionId: 'sec-llsv-chorus-up-1', midi: 78, startBeat: 9.5, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'llsvu1-15', sectionId: 'sec-llsv-chorus-up-1', midi: 81, startBeat: 10.0, durationBeats: 1.5, velocity: 0.98 },
+        { id: 'llsvu1-16', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 11.5, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu1-17', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'llsvu1-18', sectionId: 'sec-llsv-chorus-up-1', midi: 71, startBeat: 13.0, durationBeats: 1.5, velocity: 0.92 },
+        { id: 'llsvu1-19', sectionId: 'sec-llsv-chorus-up-1', midi: 69, startBeat: 15.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'llsvu1-20', sectionId: 'sec-llsv-chorus-up-1', midi: 71, startBeat: 15.5, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu1-21', sectionId: 'sec-llsv-chorus-up-1', midi: 78, startBeat: 16.0, durationBeats: 1.0, velocity: 0.97 },
+        { id: 'llsvu1-22', sectionId: 'sec-llsv-chorus-up-1', midi: 78, startBeat: 17.0, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'llsvu1-23', sectionId: 'sec-llsv-chorus-up-1', midi: 80, startBeat: 17.5, durationBeats: 0.5, velocity: 0.97 },
+        { id: 'llsvu1-24', sectionId: 'sec-llsv-chorus-up-1', midi: 78, startBeat: 18.0, durationBeats: 1.0, velocity: 0.96 },
+        { id: 'llsvu1-25', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 19.0, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu1-26', sectionId: 'sec-llsv-chorus-up-1', midi: 74, startBeat: 19.5, durationBeats: 2.0, velocity: 0.93 },
+        { id: 'llsvu1-27', sectionId: 'sec-llsv-chorus-up-1', midi: 69, startBeat: 21.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'llsvu1-28', sectionId: 'sec-llsv-chorus-up-1', midi: 71, startBeat: 22.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu1-29', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 22.5, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu1-30', sectionId: 'sec-llsv-chorus-up-1', midi: 76, startBeat: 23.0, durationBeats: 1.0, velocity: 0.96 },
+        { id: 'llsvu1-31', sectionId: 'sec-llsv-chorus-up-1', midi: 73, startBeat: 24.0, durationBeats: 3.5, velocity: 0.94 },
+        { id: 'llsvu1-32', sectionId: 'sec-llsv-chorus-up-1', midi: 69, startBeat: 29.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'llsvu1-33', sectionId: 'sec-llsv-chorus-up-1', midi: 68, startBeat: 30.0, durationBeats: 1.0, velocity: 0.91 },
+        { id: 'llsvu1-34', sectionId: 'sec-llsv-chorus-up-1', midi: 66, startBeat: 31.0, durationBeats: 1.0, velocity: 0.90 },
 
-        // 8. Chorus Up 2 (8 bars = 32 beats, Tone F#m, exact +1 semitone)
-        { id: 'psmu2-1', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 0.0, durationBeats: 1.5, velocity: 0.94 }, // sẽ
-        { id: 'psmu2-2', sectionId: 'sec-psmcg-chorus-up-2', midi: 78, startBeat: 1.5, durationBeats: 0.5, velocity: 0.95 }, // lặng
-        { id: 'psmu2-3', sectionId: 'sec-psmcg-chorus-up-2', midi: 80, startBeat: 2.0, durationBeats: 1.5, velocity: 0.96 }, // lẽ
-        { id: 'psmu2-4', sectionId: 'sec-psmcg-chorus-up-2', midi: 78, startBeat: 3.5, durationBeats: 1.0, velocity: 0.94 }, // kế
-        { id: 'psmu2-5', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 4.5, durationBeats: 0.5, velocity: 0.93 }, // bên,
-        { id: 'psmu2-6', sectionId: 'sec-psmcg-chorus-up-2', midi: 74, startBeat: 5.0, durationBeats: 1.0, velocity: 0.92 }, // dù
-        { id: 'psmu2-7', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 6.0, durationBeats: 1.0, velocity: 0.93 }, // không
-        { id: 'psmu2-8', sectionId: 'sec-psmcg-chorus-up-2', midi: 78, startBeat: 7.0, durationBeats: 1.0, velocity: 0.94 }, // nắm
-        { id: 'psmu2-9', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 8.0, durationBeats: 1.0, velocity: 0.93 }, // tay
-        { id: 'psmu2-10', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.93 }, // nhưng
-        { id: 'psmu2-11', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 9.5, durationBeats: 0.5, velocity: 0.93 }, // đường
-        { id: 'psmu2-12', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 10.0, durationBeats: 1.5, velocity: 0.93 }, // chung
-        { id: 'psmu2-13', sectionId: 'sec-psmcg-chorus-up-2', midi: 81, startBeat: 11.5, durationBeats: 0.5, velocity: 0.96 }, // mãi
-        { id: 'psmu2-14', sectionId: 'sec-psmcg-chorus-up-2', midi: 81, startBeat: 12.0, durationBeats: 1.0, velocity: 0.95 }, // mãi.
-        { id: 'psmu2-15', sectionId: 'sec-psmcg-chorus-up-2', midi: 80, startBeat: 13.0, durationBeats: 0.5, velocity: 0.93 },
-        { id: 'psmu2-16', sectionId: 'sec-psmcg-chorus-up-2', midi: 78, startBeat: 13.5, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'psmu2-17', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 14.0, durationBeats: 2.0, velocity: 0.92 },
-        { id: 'psmu2-18', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 16.0, durationBeats: 2.0, velocity: 0.90 },
-        { id: 'psmu2-19', sectionId: 'sec-psmcg-chorus-up-2', midi: 69, startBeat: 19.0, durationBeats: 0.5, velocity: 0.91 }, // Và
-        { id: 'psmu2-20', sectionId: 'sec-psmcg-chorus-up-2', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.92 }, // từ
-        { id: 'psmu2-21', sectionId: 'sec-psmcg-chorus-up-2', midi: 73, startBeat: 20.0, durationBeats: 1.0, velocity: 0.93 }, // ấy
-        { id: 'psmu2-22', sectionId: 'sec-psmcg-chorus-up-2', midi: 74, startBeat: 21.0, durationBeats: 0.5, velocity: 0.93 }, // ánh
-        { id: 'psmu2-23', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 21.5, durationBeats: 1.0, velocity: 0.94 }, // mắt
-        { id: 'psmu2-24', sectionId: 'sec-psmcg-chorus-up-2', midi: 74, startBeat: 22.5, durationBeats: 0.5, velocity: 0.93 }, // anh
-        { id: 'psmu2-25', sectionId: 'sec-psmcg-chorus-up-2', midi: 73, startBeat: 23.0, durationBeats: 1.0, velocity: 0.92 }, // hồn
-        { id: 'psmu2-26', sectionId: 'sec-psmcg-chorus-up-2', midi: 74, startBeat: 24.0, durationBeats: 2.0, velocity: 0.93 }, // nhiên
-        { id: 'psmu2-27', sectionId: 'sec-psmcg-chorus-up-2', midi: 76, startBeat: 26.0, durationBeats: 2.0, velocity: 0.94 }, // đến
-        { id: 'psmu2-28', sectionId: 'sec-psmcg-chorus-up-2', midi: 78, startBeat: 28.0, durationBeats: 4.0, velocity: 0.95 }, // lạ.
+        // 8. Chorus Up 2 (8 bars = 32 beats, Tone F#m, exact +1 semitone modulation)
+        { id: 'llsvu2-1', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 0.0, durationBeats: 1.5, velocity: 0.95 },
+        { id: 'llsvu2-2', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 1.5, durationBeats: 0.5, velocity: 0.96 },
+        { id: 'llsvu2-3', sectionId: 'sec-llsv-chorus-up-2', midi: 80, startBeat: 2.0, durationBeats: 1.5, velocity: 0.98 },
+        { id: 'llsvu2-4', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 3.5, durationBeats: 1.5, velocity: 0.95 },
+        { id: 'llsvu2-5', sectionId: 'sec-llsv-chorus-up-2', midi: 74, startBeat: 5.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'llsvu2-6', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 6.0, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'llsvu2-7', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 7.0, durationBeats: 1.0, velocity: 0.95 },
+        { id: 'llsvu2-8', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 8.0, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'llsvu2-9', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu2-10', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 9.5, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu2-11', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 10.0, durationBeats: 1.5, velocity: 0.96 },
+        { id: 'llsvu2-12', sectionId: 'sec-llsv-chorus-up-2', midi: 81, startBeat: 11.5, durationBeats: 0.5, velocity: 0.98 },
+        { id: 'llsvu2-13', sectionId: 'sec-llsv-chorus-up-2', midi: 81, startBeat: 12.0, durationBeats: 1.0, velocity: 0.97 },
+        { id: 'llsvu2-14', sectionId: 'sec-llsv-chorus-up-2', midi: 80, startBeat: 13.0, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'llsvu2-15', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 13.5, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'llsvu2-16', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 14.0, durationBeats: 2.0, velocity: 0.92 },
+        { id: 'llsvu2-17', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 16.0, durationBeats: 2.0, velocity: 0.90 },
+        { id: 'llsvu2-18', sectionId: 'sec-llsv-chorus-up-2', midi: 69, startBeat: 19.0, durationBeats: 0.5, velocity: 0.91 },
+        { id: 'llsvu2-19', sectionId: 'sec-llsv-chorus-up-2', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'llsvu2-20', sectionId: 'sec-llsv-chorus-up-2', midi: 73, startBeat: 20.0, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'llsvu2-21', sectionId: 'sec-llsv-chorus-up-2', midi: 74, startBeat: 21.0, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu2-22', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 21.5, durationBeats: 1.0, velocity: 0.95 },
+        { id: 'llsvu2-23', sectionId: 'sec-llsv-chorus-up-2', midi: 74, startBeat: 22.5, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'llsvu2-24', sectionId: 'sec-llsv-chorus-up-2', midi: 73, startBeat: 23.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'llsvu2-25', sectionId: 'sec-llsv-chorus-up-2', midi: 74, startBeat: 24.0, durationBeats: 2.0, velocity: 0.94 },
+        { id: 'llsvu2-26', sectionId: 'sec-llsv-chorus-up-2', midi: 76, startBeat: 26.0, durationBeats: 2.0, velocity: 0.95 },
+        { id: 'llsvu2-27', sectionId: 'sec-llsv-chorus-up-2', midi: 78, startBeat: 28.0, durationBeats: 4.0, velocity: 0.96 },
 
         // 9. Outro (4 bars = 16 beats, Tone F#m)
-        { id: 'psmo-1', sectionId: 'sec-psmcg-outro', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.74 }, // Vì
-        { id: 'psmo-2', sectionId: 'sec-psmcg-outro', midi: 74, startBeat: 4.0, durationBeats: 0.5, velocity: 0.82 }, // sao
-        { id: 'psmo-3', sectionId: 'sec-psmcg-outro', midi: 74, startBeat: 4.5, durationBeats: 0.5, velocity: 0.78 }, // anh
-        { id: 'psmo-4', sectionId: 'sec-psmcg-outro', midi: 74, startBeat: 5.0, durationBeats: 0.5, velocity: 0.78 }, // không
-        { id: 'psmo-5', sectionId: 'sec-psmcg-outro', midi: 74, startBeat: 5.5, durationBeats: 0.5, velocity: 0.78 }, // thể
-        { id: 'psmo-6', sectionId: 'sec-psmcg-outro', midi: 76, startBeat: 6.0, durationBeats: 0.5, velocity: 0.82 }, // (luyến)
-        { id: 'psmo-7', sectionId: 'sec-psmcg-outro', midi: 73, startBeat: 6.5, durationBeats: 0.5, velocity: 0.78 }, // gặp
-        { id: 'psmo-8', sectionId: 'sec-psmcg-outro', midi: 71, startBeat: 7.0, durationBeats: 1.0, velocity: 0.74 }, // được
-        { id: 'psmo-9', sectionId: 'sec-psmcg-outro', midi: 71, startBeat: 8.0, durationBeats: 2.0, velocity: 0.74 }, // em
-        { id: 'psmo-10', sectionId: 'sec-psmcg-outro', midi: 76, startBeat: 10.0, durationBeats: 2.0, velocity: 0.78 }, // sớm
-        { id: 'psmo-11', sectionId: 'sec-psmcg-outro', midi: 78, startBeat: 12.0, durationBeats: 4.0, velocity: 0.82 }, // hơn.
+        { id: 'llsvo-1', sectionId: 'sec-llsv-outro', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.74 }, // Giờ
+        { id: 'llsvo-2', sectionId: 'sec-llsv-outro', midi: 74, startBeat: 4.0, durationBeats: 0.75, velocity: 0.82 }, // chỉ
+        { id: 'llsvo-3', sectionId: 'sec-llsv-outro', midi: 76, startBeat: 4.75, durationBeats: 0.75, velocity: 0.82 }, // ước
+        { id: 'llsvo-4', sectionId: 'sec-llsv-outro', midi: 74, startBeat: 5.5, durationBeats: 0.5, velocity: 0.79 }, // mình
+        { id: 'llsvo-5', sectionId: 'sec-llsv-outro', midi: 73, startBeat: 6.0, durationBeats: 0.5, velocity: 0.78 }, // gặp
+        { id: 'llsvo-6', sectionId: 'sec-llsv-outro', midi: 71, startBeat: 6.5, durationBeats: 0.75, velocity: 0.75 }, // được
+        { id: 'llsvo-7', sectionId: 'sec-llsv-outro', midi: 73, startBeat: 7.25, durationBeats: 0.75, velocity: 0.76 }, // nhau
+        { id: 'llsvo-8', sectionId: 'sec-llsv-outro', midi: 76, startBeat: 8.0, durationBeats: 2.0, velocity: 0.79 }, // sớm
+        { id: 'llsvo-9', sectionId: 'sec-llsv-outro', midi: 74, startBeat: 10.0, durationBeats: 2.0, velocity: 0.77 }, // hơn
+        { id: 'llsvo-10', sectionId: 'sec-llsv-outro', midi: 78, startBeat: 12.0, durationBeats: 4.0, velocity: 0.82 }, // thôi.
       ],
     },
     {
-      id: 'draft-di-vang-nhat-nhoa',
-      title: 'Dĩ Vãng Nhạt Nhòa (Sheet Tone Em · Beat Ballad)',
+      id: 'draft-ben-suong-ky-uc',
+      title: 'Bến Sương Ký Ức (Ballad Cổ Điển · Tone Em)',
       keyRoot: 'E',
       scaleMode: 'minor',
       mood: 'pop-ballad',
@@ -3472,13 +3463,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
       updatedAt: now + 45_000,
       sections: [
         {
-          id: 'sec-dvnn-intro',
+          id: 'sec-bsku-intro',
           kind: 'Intro',
-          label: 'Intro — Chủ Đề Điệp Khúc (Tone Em · 4/4)',
+          label: 'Intro — Giai Điệu Bến Sương (Tone Em · 4/4)',
           bars: 8,
           text:
-            '[Em](Dạo: Chủ đề điệp khúc) [Am]... [C]... [D] [G7]\n' +
-            '[Em](Trống & Bass vào nhịp) [Bm]... [C] [D] [Em] [B7]',
+            '[Em](Dạo Piano: Giai điệu điệp khúc) [Am]... [C]... [D] [G7]\n' +
+            '[Em](Trống & Bass mở nhịp) [Bm]... [C] [D] [Em] [B7]',
           chordSchedule: [
             { symbol: 'Em', startBeat: 0, durationBeats: 4, arpPattern: 'rising-arp' },
             { symbol: 'Am', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
@@ -3494,15 +3485,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-dvnn-verse-1',
+          id: 'sec-bsku-verse-1',
           kind: 'Verse',
-          label: 'Lời 1 — Chờ Người Tình Lỡ',
+          label: 'Lời 1 — Bến Vắng Chiều Buông',
           bars: 8,
           text:
-            '[Em]Chờ người tình lỡ. Là tình [Em/B]đầu tình rực rỡ. Tình trong dĩ\n' +
-            '[Am]vãng nhạt nhòa... [Am/E]\n' +
-            '[Dm]Vào mùa trăng đó. [D7]Nàng từ phương xa về như giấc\n' +
-            '[G]mơ... [B7]',
+            '[Em]Bến vắng chiều buông. Hàng liễu [Em/B]rủ in bóng sông dài. Một thời\n' +
+            '[Am]thương đã hóa sương...\n' +
+            '[Am/E] [Dm]Dưới ánh đèn khuya. [D7]Người xưa giờ xa xăm tựa khói\n' +
+            '[G]mây... [B7]',
           chordSchedule: [
             { symbol: 'Em', startBeat: 0, durationBeats: 4, arpPattern: 'ballad-wave' },
             { symbol: 'Em/B', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
@@ -3515,15 +3506,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-dvnn-verse-2',
+          id: 'sec-bsku-verse-2',
           kind: 'Verse',
-          label: 'Lời 2 — Tình Đầu Gặp Gỡ',
+          label: 'Lời 2 — Gió Lạnh Mùa Sang',
           bars: 8,
           text:
-            '[Em]Tình đầu gặp gỡ. Rồi trọn [Em/B]đời còn nhớ tình tha thiết\n' +
-            '[Am]đắm say... [Am/E] [G7] Ánh\n' +
-            '[C]mắt ngây thơ như ru hồn. Rũ [Am]áo phong sương em [Bm]vui tình\n' +
-            '[Em]duyên... [Em/B] Lúc đắm',
+            '[Em]Gió lạnh mùa sang. Còn giữ [Em/B]mãi hơi ấm đôi bàn tay ngày\n' +
+            '[Am]nào đắm say... [Am/E] [G7] Từng\n' +
+            '[C]phím đàn buồn như gọi tên. Rồi [Am]bước chân đi em [Bm]quên câu\n' +
+            '[Em]thề... [Em/B] Giữa màn',
           chordSchedule: [
             { symbol: 'Em', startBeat: 0, durationBeats: 4, arpPattern: 'ballad-wave' },
             { symbol: 'Em/B', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
@@ -3538,15 +3529,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-dvnn-chorus',
+          id: 'sec-bsku-chorus',
           kind: 'Chorus',
-          label: 'ĐK — Lúc Đắm Đuối Em Cho Rằng',
+          label: 'ĐK — Giữa Màn Sương Em Ngỡ Rằng',
           bars: 8,
           text:
-            '[Em]đuối em cho rằng tình ta như ánh [Am]trăng rằm. Chứ đâu\n' +
-            '[C]biết dòng đời lắm nhiều con sóng [D]phũ phàng... [G7] Cho lứa\n' +
-            '[Em]đôi chia phôi đợi chờ cho nhau mãi [Bm]thương nhớ... Cho đến\n' +
-            '[C]nay em thuyền [D]đã sang [Em]bờ.',
+            '[Em]sương em ngỡ rằng tình ta tựa vầng [Am]trăng treo. Nào đâu\n' +
+            '[C]hay dòng đời cuốn đi bao mùa [D]gió lạnh... [G7] Để lứa\n' +
+            '[Em]đôi xa xôi ngậm ngùi nhìn nhau chẳng [Bm]thốt nên... Giờ bến\n' +
+            '[C]xưa con đò [D]đã sang [Em]ngang.',
           chordSchedule: [
             { symbol: 'Em', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'Am', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
@@ -3561,11 +3552,11 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-dvnn-outro',
+          id: 'sec-bsku-outro',
           kind: 'Outro',
-          label: 'Outro — Thuyền Đã Sang Bờ',
+          label: 'Outro — Con Đò Đã Sang Ngang',
           bars: 4,
-          text: '[Am]Cho đến nay em [Bm]thuyền đã sang [Em]bờ... [Em]',
+          text: '[Am]Giờ bến xưa con [Bm]đò đã sang [Em]ngang... [Em]',
           chordSchedule: [
             { symbol: 'Am', startBeat: 0, durationBeats: 4, arpPattern: 'falling-arp' },
             { symbol: 'Bm', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
@@ -3575,193 +3566,172 @@ export function createStarterDrafts(): SketchpadDraft[] {
         },
       ],
       melodyNotes: [
-        // 1. Intro (8 bars = 32 beats — iconic Chorus-theme Piano Intro in singing octave B4..E5/E4..E5)
-        // Bars 1–4: "Lúc đắm đuối em cho rằng tình ta như ánh trăng rằm / Chứ đâu biết dòng đời lắm nhiều con sóng phũ phàng"
-        { id: 'dvnni-1', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 0.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-2', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 0.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-3', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'dvnni-4', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 1.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'dvnni-5', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'dvnni-6', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 2.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-7', sectionId: 'sec-dvnn-intro', midi: 69, startBeat: 3.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-8', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 3.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnni-9', sectionId: 'sec-dvnn-intro', midi: 69, startBeat: 4.0, durationBeats: 1.5, velocity: 0.82 },
-        { id: 'dvnni-10', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 5.5, durationBeats: 1.5, velocity: 0.76 },
-        { id: 'dvnni-11', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 7.0, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'dvnni-12', sectionId: 'sec-dvnn-intro', midi: 66, startBeat: 7.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'dvnni-13', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnni-14', sectionId: 'sec-dvnn-intro', midi: 72, startBeat: 8.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnni-15', sectionId: 'sec-dvnn-intro', midi: 72, startBeat: 9.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-16', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 9.5, durationBeats: 1.0, velocity: 0.8 },
-        { id: 'dvnni-17', sectionId: 'sec-dvnn-intro', midi: 66, startBeat: 10.5, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'dvnni-18', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 11.0, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-19', sectionId: 'sec-dvnn-intro', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-20', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 12.0, durationBeats: 1.5, velocity: 0.78 },
-        { id: 'dvnni-21', sectionId: 'sec-dvnn-intro', midi: 62, startBeat: 13.5, durationBeats: 1.5, velocity: 0.76 },
-        { id: 'dvnni-22', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 15.0, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-23', sectionId: 'sec-dvnn-intro', midi: 72, startBeat: 15.5, durationBeats: 0.5, velocity: 0.8 },
-        // Bars 5–8: "Cho lứa đôi chia phôi đợi chờ cho nhau mãi thương nhớ / Cho đến nay em thuyền đã sang bờ" + turnaround
-        { id: 'dvnni-24', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnni-25', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-26', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-27', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-28', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-29', sectionId: 'sec-dvnn-intro', midi: 66, startBeat: 18.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-30', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnni-31', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnni-32', sectionId: 'sec-dvnn-intro', midi: 69, startBeat: 20.0, durationBeats: 1.5, velocity: 0.84 },
-        { id: 'dvnni-33', sectionId: 'sec-dvnn-intro', midi: 76, startBeat: 21.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'dvnni-34', sectionId: 'sec-dvnn-intro', midi: 74, startBeat: 22.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'dvnni-35', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 23.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnni-36', sectionId: 'sec-dvnn-intro', midi: 72, startBeat: 23.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnni-37', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 24.0, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'dvnni-38', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.8 },
-        { id: 'dvnni-39', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 25.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnni-40', sectionId: 'sec-dvnn-intro', midi: 67, startBeat: 26.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'dvnni-41', sectionId: 'sec-dvnn-intro', midi: 66, startBeat: 27.0, durationBeats: 1.0, velocity: 0.8 },
-        { id: 'dvnni-42', sectionId: 'sec-dvnn-intro', midi: 64, startBeat: 28.0, durationBeats: 2.0, velocity: 0.82 },
-        { id: 'dvnni-43', sectionId: 'sec-dvnn-intro', midi: 66, startBeat: 30.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'dvnni-44', sectionId: 'sec-dvnn-intro', midi: 71, startBeat: 31.0, durationBeats: 1.0, velocity: 0.78 },
+        // 1. Intro (8 bars = 32 beats — poetic Chorus-theme piano intro in Tone Em)
+        { id: 'bskui-1', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 0.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskui-2', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 0.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskui-3', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskui-4', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 1.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskui-5', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'bskui-6', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 2.5, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskui-7', sectionId: 'sec-bsku-intro', midi: 69, startBeat: 3.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskui-8', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 3.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'bskui-9', sectionId: 'sec-bsku-intro', midi: 69, startBeat: 4.0, durationBeats: 1.5, velocity: 0.81 },
+        { id: 'bskui-10', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 5.5, durationBeats: 1.5, velocity: 0.75 },
+        { id: 'bskui-11', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 7.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskui-12', sectionId: 'sec-bsku-intro', midi: 69, startBeat: 7.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskui-13', sectionId: 'sec-bsku-intro', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'bskui-14', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 8.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskui-15', sectionId: 'sec-bsku-intro', midi: 72, startBeat: 9.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskui-16', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 9.5, durationBeats: 1.0, velocity: 0.79 },
+        { id: 'bskui-17', sectionId: 'sec-bsku-intro', midi: 66, startBeat: 10.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskui-18', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 11.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskui-19', sectionId: 'sec-bsku-intro', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskui-20', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 12.0, durationBeats: 1.5, velocity: 0.78 },
+        { id: 'bskui-21', sectionId: 'sec-bsku-intro', midi: 62, startBeat: 13.5, durationBeats: 1.5, velocity: 0.75 },
+        { id: 'bskui-22', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 15.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskui-23', sectionId: 'sec-bsku-intro', midi: 72, startBeat: 15.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskui-24', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'bskui-25', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskui-26', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskui-27', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskui-28', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskui-29', sectionId: 'sec-bsku-intro', midi: 66, startBeat: 18.5, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskui-30', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'bskui-31', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'bskui-32', sectionId: 'sec-bsku-intro', midi: 69, startBeat: 20.0, durationBeats: 1.5, velocity: 0.83 },
+        { id: 'bskui-33', sectionId: 'sec-bsku-intro', midi: 76, startBeat: 21.5, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'bskui-34', sectionId: 'sec-bsku-intro', midi: 74, startBeat: 22.0, durationBeats: 1.0, velocity: 0.83 },
+        { id: 'bskui-35', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 23.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskui-36', sectionId: 'sec-bsku-intro', midi: 72, startBeat: 23.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'bskui-37', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 24.0, durationBeats: 0.75, velocity: 0.83 },
+        { id: 'bskui-38', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.79 },
+        { id: 'bskui-39', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 25.5, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskui-40', sectionId: 'sec-bsku-intro', midi: 67, startBeat: 26.0, durationBeats: 1.0, velocity: 0.81 },
+        { id: 'bskui-41', sectionId: 'sec-bsku-intro', midi: 66, startBeat: 27.0, durationBeats: 1.0, velocity: 0.79 },
+        { id: 'bskui-42', sectionId: 'sec-bsku-intro', midi: 64, startBeat: 28.0, durationBeats: 2.0, velocity: 0.81 },
+        { id: 'bskui-43', sectionId: 'sec-bsku-intro', midi: 66, startBeat: 30.0, durationBeats: 1.0, velocity: 0.75 },
+        { id: 'bskui-44', sectionId: 'sec-bsku-intro', midi: 71, startBeat: 31.0, durationBeats: 1.0, velocity: 0.77 },
 
-        // 2. Verse 1 (8 bars = 32 beats, 100% sheet-verified Tone Em)
-        // Bar 1 [Em]: B3 B3 B3 G4 | B3 B3
-        { id: 'dvnnv1-1', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 0.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-2', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 0.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-3', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 1.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv1-4', sectionId: 'sec-dvnn-verse-1', midi: 67, startBeat: 1.5, durationBeats: 2.0, velocity: 0.88 },
-        { id: 'dvnnv1-5', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 3.5, durationBeats: 0.25, velocity: 0.76 },
-        { id: 'dvnnv1-6', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 3.75, durationBeats: 0.25, velocity: 0.76 },
-        // Bar 2 [Em/B]: B3 B3 B3 G4 | G4 A4 B4
-        { id: 'dvnnv1-7', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 4.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-8', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 4.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-9', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 5.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv1-10', sectionId: 'sec-dvnn-verse-1', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'dvnnv1-11', sectionId: 'sec-dvnn-verse-1', midi: 67, startBeat: 6.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv1-12', sectionId: 'sec-dvnn-verse-1', midi: 69, startBeat: 7.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnv1-13', sectionId: 'sec-dvnn-verse-1', midi: 71, startBeat: 7.5, durationBeats: 0.5, velocity: 0.88 },
-        // Bar 3–4 [Am] -> [Am/E]: C5 C4 D4 C4 (tie across barline)
-        { id: 'dvnnv1-14', sectionId: 'sec-dvnn-verse-1', midi: 72, startBeat: 8.0, durationBeats: 1.5, velocity: 0.9 },
-        { id: 'dvnnv1-15', sectionId: 'sec-dvnn-verse-1', midi: 60, startBeat: 9.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'dvnnv1-16', sectionId: 'sec-dvnn-verse-1', midi: 62, startBeat: 10.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-17', sectionId: 'sec-dvnn-verse-1', midi: 60, startBeat: 10.5, durationBeats: 5.0, velocity: 0.84 },
-        // Bar 5 [Dm]: B3 B3 B3 F4 ("Vào mùa trăng đó")
-        { id: 'dvnnv1-18', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 16.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-19', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 16.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv1-20', sectionId: 'sec-dvnn-verse-1', midi: 59, startBeat: 17.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv1-21', sectionId: 'sec-dvnn-verse-1', midi: 65, startBeat: 17.5, durationBeats: 2.5, velocity: 0.86 },
-        // Bar 6 [D7]: F#4 F#4 G4 A4 | G4 A4 C5 ("Nàng từ phương xa về như giấc")
-        { id: 'dvnnv1-22', sectionId: 'sec-dvnn-verse-1', midi: 66, startBeat: 20.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv1-23', sectionId: 'sec-dvnn-verse-1', midi: 66, startBeat: 20.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv1-24', sectionId: 'sec-dvnn-verse-1', midi: 67, startBeat: 21.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv1-25', sectionId: 'sec-dvnn-verse-1', midi: 69, startBeat: 21.5, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'dvnnv1-26', sectionId: 'sec-dvnn-verse-1', midi: 67, startBeat: 22.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv1-27', sectionId: 'sec-dvnn-verse-1', midi: 69, startBeat: 23.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnv1-28', sectionId: 'sec-dvnn-verse-1', midi: 72, startBeat: 23.5, durationBeats: 0.5, velocity: 0.88 },
-        // Bar 7–8 [G] -> [B7]: B4 ("mơ.")
-        { id: 'dvnnv1-29', sectionId: 'sec-dvnn-verse-1', midi: 71, startBeat: 24.0, durationBeats: 6.0, velocity: 0.88 },
+        // 2. Verse 1 (8 bars = 32 beats, Tone Em — intimate singing range)
+        { id: 'bskuv1-1', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 0.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'bskuv1-2', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 0.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-3', sectionId: 'sec-bsku-verse-1', midi: 62, startBeat: 1.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskuv1-4', sectionId: 'sec-bsku-verse-1', midi: 67, startBeat: 1.5, durationBeats: 2.0, velocity: 0.79 },
+        { id: 'bskuv1-5', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 3.5, durationBeats: 0.25, velocity: 0.71 },
+        { id: 'bskuv1-6', sectionId: 'sec-bsku-verse-1', midi: 60, startBeat: 3.75, durationBeats: 0.25, velocity: 0.72 },
+        { id: 'bskuv1-7', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 4.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-8', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 4.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-9', sectionId: 'sec-bsku-verse-1', midi: 62, startBeat: 5.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskuv1-10', sectionId: 'sec-bsku-verse-1', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'bskuv1-11', sectionId: 'sec-bsku-verse-1', midi: 67, startBeat: 6.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskuv1-12', sectionId: 'sec-bsku-verse-1', midi: 69, startBeat: 7.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskuv1-13', sectionId: 'sec-bsku-verse-1', midi: 71, startBeat: 7.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskuv1-14', sectionId: 'sec-bsku-verse-1', midi: 72, startBeat: 8.0, durationBeats: 1.5, velocity: 0.81 },
+        { id: 'bskuv1-15', sectionId: 'sec-bsku-verse-1', midi: 64, startBeat: 9.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-16', sectionId: 'sec-bsku-verse-1', midi: 62, startBeat: 10.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-17', sectionId: 'sec-bsku-verse-1', midi: 60, startBeat: 10.5, durationBeats: 5.0, velocity: 0.76 },
+        { id: 'bskuv1-18', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 16.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-19', sectionId: 'sec-bsku-verse-1', midi: 59, startBeat: 16.5, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'bskuv1-20', sectionId: 'sec-bsku-verse-1', midi: 62, startBeat: 17.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskuv1-21', sectionId: 'sec-bsku-verse-1', midi: 65, startBeat: 17.5, durationBeats: 2.5, velocity: 0.78 },
+        { id: 'bskuv1-22', sectionId: 'sec-bsku-verse-1', midi: 66, startBeat: 20.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskuv1-23', sectionId: 'sec-bsku-verse-1', midi: 66, startBeat: 20.5, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'bskuv1-24', sectionId: 'sec-bsku-verse-1', midi: 67, startBeat: 21.0, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskuv1-25', sectionId: 'sec-bsku-verse-1', midi: 69, startBeat: 21.5, durationBeats: 1.0, velocity: 0.80 },
+        { id: 'bskuv1-26', sectionId: 'sec-bsku-verse-1', midi: 67, startBeat: 22.5, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskuv1-27', sectionId: 'sec-bsku-verse-1', midi: 69, startBeat: 23.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'bskuv1-28', sectionId: 'sec-bsku-verse-1', midi: 72, startBeat: 23.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskuv1-29', sectionId: 'sec-bsku-verse-1', midi: 71, startBeat: 24.0, durationBeats: 6.0, velocity: 0.79 },
 
-        // 3. Verse 2 (8 bars = 32 beats, 100% sheet-verified Tone Em)
-        // Bar 9 [Em]: B3 B3 B3 G4 | B3 B3
-        { id: 'dvnnv2-1', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 0.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv2-2', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 0.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv2-3', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 1.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv2-4', sectionId: 'sec-dvnn-verse-2', midi: 67, startBeat: 1.5, durationBeats: 2.0, velocity: 0.88 },
-        { id: 'dvnnv2-5', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 3.5, durationBeats: 0.25, velocity: 0.76 },
-        { id: 'dvnnv2-6', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 3.75, durationBeats: 0.25, velocity: 0.76 },
-        // Bar 10 [Em/B]: B3 B3 G4 | G4 A4 B4
-        { id: 'dvnnv2-7', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 4.0, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv2-8', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 4.5, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'dvnnv2-9', sectionId: 'sec-dvnn-verse-2', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'dvnnv2-10', sectionId: 'sec-dvnn-verse-2', midi: 67, startBeat: 6.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv2-11', sectionId: 'sec-dvnn-verse-2', midi: 69, startBeat: 7.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnv2-12', sectionId: 'sec-dvnn-verse-2', midi: 71, startBeat: 7.5, durationBeats: 0.5, velocity: 0.88 },
-        // Bar 11–12 [Am] -> [Am/E] -> [G7]: A4 ("đắm") A4 ("say.") ... B4 ("Ánh")
-        { id: 'dvnnv2-13', sectionId: 'sec-dvnn-verse-2', midi: 69, startBeat: 8.0, durationBeats: 1.5, velocity: 0.88 },
-        { id: 'dvnnv2-14', sectionId: 'sec-dvnn-verse-2', midi: 69, startBeat: 9.5, durationBeats: 4.5, velocity: 0.86 },
-        { id: 'dvnnv2-15', sectionId: 'sec-dvnn-verse-2', midi: 71, startBeat: 15.5, durationBeats: 0.5, velocity: 0.86 },
-        // Bar 13 [C]: B4 G4 G4 E4 E4 C4 A4 ("mắt ngây thơ như ru hồn. Rũ")
-        { id: 'dvnnv2-16', sectionId: 'sec-dvnn-verse-2', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'dvnnv2-17', sectionId: 'sec-dvnn-verse-2', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.85 },
-        { id: 'dvnnv2-18', sectionId: 'sec-dvnn-verse-2', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv2-19', sectionId: 'sec-dvnn-verse-2', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv2-20', sectionId: 'sec-dvnn-verse-2', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv2-21', sectionId: 'sec-dvnn-verse-2', midi: 60, startBeat: 18.5, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'dvnnv2-22', sectionId: 'sec-dvnn-verse-2', midi: 69, startBeat: 19.5, durationBeats: 0.5, velocity: 0.86 },
-        // Bar 14 [Am] -> [Bm]: A4 F#4 F#4 D4 D4 B3 ("áo phong sương em vui tình")
-        { id: 'dvnnv2-23', sectionId: 'sec-dvnn-verse-2', midi: 69, startBeat: 20.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnv2-24', sectionId: 'sec-dvnn-verse-2', midi: 66, startBeat: 20.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnv2-25', sectionId: 'sec-dvnn-verse-2', midi: 66, startBeat: 21.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnv2-26', sectionId: 'sec-dvnn-verse-2', midi: 62, startBeat: 21.5, durationBeats: 0.5, velocity: 0.8 },
-        { id: 'dvnnv2-27', sectionId: 'sec-dvnn-verse-2', midi: 62, startBeat: 22.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'dvnnv2-28', sectionId: 'sec-dvnn-verse-2', midi: 59, startBeat: 23.0, durationBeats: 1.0, velocity: 0.8 },
-        // Bar 15–16 [Em] -> [Em/B]: E4 ("duyên.") + pickup B4 B4 ("Lúc đắm")
-        { id: 'dvnnv2-29', sectionId: 'sec-dvnn-verse-2', midi: 64, startBeat: 24.0, durationBeats: 7.0, velocity: 0.86 },
-        { id: 'dvnnv2-30', sectionId: 'sec-dvnn-verse-2', midi: 71, startBeat: 31.5, durationBeats: 0.25, velocity: 0.84 },
-        { id: 'dvnnv2-31', sectionId: 'sec-dvnn-verse-2', midi: 71, startBeat: 31.75, durationBeats: 0.25, velocity: 0.86 },
+        // 3. Verse 2 (8 bars = 32 beats, Tone Em)
+        { id: 'bskuv2-1', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 0.0, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskuv2-2', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 0.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskuv2-3', sectionId: 'sec-bsku-verse-2', midi: 62, startBeat: 1.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskuv2-4', sectionId: 'sec-bsku-verse-2', midi: 67, startBeat: 1.5, durationBeats: 2.0, velocity: 0.83 },
+        { id: 'bskuv2-5', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 3.5, durationBeats: 0.25, velocity: 0.74 },
+        { id: 'bskuv2-6', sectionId: 'sec-bsku-verse-2', midi: 60, startBeat: 3.75, durationBeats: 0.25, velocity: 0.75 },
+        { id: 'bskuv2-7', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 4.0, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'bskuv2-8', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 4.5, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'bskuv2-9', sectionId: 'sec-bsku-verse-2', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'bskuv2-10', sectionId: 'sec-bsku-verse-2', midi: 67, startBeat: 6.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskuv2-11', sectionId: 'sec-bsku-verse-2', midi: 69, startBeat: 7.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'bskuv2-12', sectionId: 'sec-bsku-verse-2', midi: 71, startBeat: 7.5, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'bskuv2-13', sectionId: 'sec-bsku-verse-2', midi: 69, startBeat: 8.0, durationBeats: 1.5, velocity: 0.84 },
+        { id: 'bskuv2-14', sectionId: 'sec-bsku-verse-2', midi: 69, startBeat: 9.5, durationBeats: 4.5, velocity: 0.82 },
+        { id: 'bskuv2-15', sectionId: 'sec-bsku-verse-2', midi: 71, startBeat: 15.5, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'bskuv2-16', sectionId: 'sec-bsku-verse-2', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'bskuv2-17', sectionId: 'sec-bsku-verse-2', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'bskuv2-18', sectionId: 'sec-bsku-verse-2', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskuv2-19', sectionId: 'sec-bsku-verse-2', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskuv2-20', sectionId: 'sec-bsku-verse-2', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskuv2-21', sectionId: 'sec-bsku-verse-2', midi: 60, startBeat: 18.5, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'bskuv2-22', sectionId: 'sec-bsku-verse-2', midi: 69, startBeat: 19.5, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'bskuv2-23', sectionId: 'sec-bsku-verse-2', midi: 69, startBeat: 20.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'bskuv2-24', sectionId: 'sec-bsku-verse-2', midi: 66, startBeat: 20.5, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'bskuv2-25', sectionId: 'sec-bsku-verse-2', midi: 66, startBeat: 21.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'bskuv2-26', sectionId: 'sec-bsku-verse-2', midi: 62, startBeat: 21.5, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'bskuv2-27', sectionId: 'sec-bsku-verse-2', midi: 62, startBeat: 22.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'bskuv2-28', sectionId: 'sec-bsku-verse-2', midi: 59, startBeat: 23.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'bskuv2-29', sectionId: 'sec-bsku-verse-2', midi: 64, startBeat: 24.0, durationBeats: 7.0, velocity: 0.82 },
+        { id: 'bskuv2-30', sectionId: 'sec-bsku-verse-2', midi: 71, startBeat: 31.5, durationBeats: 0.25, velocity: 0.82 },
+        { id: 'bskuv2-31', sectionId: 'sec-bsku-verse-2', midi: 71, startBeat: 31.75, durationBeats: 0.25, velocity: 0.84 },
 
-        // 4. Chorus (8 bars = 32 beats, 100% sheet-verified Page 2)
-        // Bar 17 [Em]: B4 G4 G4 E4 E4 G4 A4 B4
-        { id: 'dvnnc-1', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 0.0, durationBeats: 0.5, velocity: 0.9 },
-        { id: 'dvnnc-2', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 0.5, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnc-3', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.85 },
-        { id: 'dvnnc-4', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 1.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-5', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-6', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 2.5, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnc-7', sectionId: 'sec-dvnn-chorus', midi: 69, startBeat: 3.0, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'dvnnc-8', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 3.5, durationBeats: 0.5, velocity: 0.9 },
-        // Bar 18 [Am]: A4 D4 G4 A4 ("trăng rằm. Chứ đâu")
-        { id: 'dvnnc-9', sectionId: 'sec-dvnn-chorus', midi: 69, startBeat: 4.0, durationBeats: 1.5, velocity: 0.9 },
-        { id: 'dvnnc-10', sectionId: 'sec-dvnn-chorus', midi: 62, startBeat: 5.5, durationBeats: 2.0, velocity: 0.85 },
-        { id: 'dvnnc-11', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 7.5, durationBeats: 0.25, velocity: 0.82 },
-        { id: 'dvnnc-12', sectionId: 'sec-dvnn-chorus', midi: 69, startBeat: 7.75, durationBeats: 0.25, velocity: 0.84 },
-        // Bar 19 [C]: B4 C4 C4 G4 F#4 G4 A4 ("biết dòng đời lắm nhiều con sóng")
-        { id: 'dvnnc-13', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 8.0, durationBeats: 0.5, velocity: 0.9 },
-        { id: 'dvnnc-14', sectionId: 'sec-dvnn-chorus', midi: 60, startBeat: 8.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnc-15', sectionId: 'sec-dvnn-chorus', midi: 60, startBeat: 9.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'dvnnc-16', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 9.5, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'dvnnc-17', sectionId: 'sec-dvnn-chorus', midi: 66, startBeat: 10.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-18', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 11.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnc-19', sectionId: 'sec-dvnn-chorus', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.88 },
-        // Bar 20 [D] -> [G7]: E4(1.5 "phũ") D4(2.0 "phàng.") B4 C5 ("Cho lứa")
-        { id: 'dvnnc-20', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 12.0, durationBeats: 1.5, velocity: 0.86 },
-        { id: 'dvnnc-21', sectionId: 'sec-dvnn-chorus', midi: 62, startBeat: 13.5, durationBeats: 2.0, velocity: 0.86 },
-        { id: 'dvnnc-22', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 15.5, durationBeats: 0.25, velocity: 0.86 },
-        { id: 'dvnnc-23', sectionId: 'sec-dvnn-chorus', midi: 72, startBeat: 15.75, durationBeats: 0.25, velocity: 0.88 },
-        // Bar 21 [Em]: B4 G4 G4 E4 E4 F#4 G4 B4
-        { id: 'dvnnc-24', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.9 },
-        { id: 'dvnnc-25', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnc-26', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.85 },
-        { id: 'dvnnc-27', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-28', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-29', sectionId: 'sec-dvnn-chorus', midi: 66, startBeat: 18.5, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'dvnnc-30', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'dvnnc-31', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.9 },
-        // Bar 22 [Bm]: A4 E5 D5 | B4 C5 ("thương nhớ... Cho đến")
-        { id: 'dvnnc-32', sectionId: 'sec-dvnn-chorus', midi: 69, startBeat: 20.0, durationBeats: 1.5, velocity: 0.9 },
-        { id: 'dvnnc-33', sectionId: 'sec-dvnn-chorus', midi: 76, startBeat: 21.5, durationBeats: 0.5, velocity: 0.94 },
-        { id: 'dvnnc-34', sectionId: 'sec-dvnn-chorus', midi: 74, startBeat: 22.0, durationBeats: 0.75, velocity: 0.9 },
-        { id: 'dvnnc-35', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 23.5, durationBeats: 0.25, velocity: 0.86 },
-        { id: 'dvnnc-36', sectionId: 'sec-dvnn-chorus', midi: 72, startBeat: 23.75, durationBeats: 0.25, velocity: 0.88 },
-        // Bar 23–24 [C] -> [D] -> [Em]: B4(0.75 "nay") G4(0.75 "em") E4(0.5 "thuyền") G4(1.0 "đã") F#4(1.0 "sang") E4(4.0 "bờ.")
-        { id: 'dvnnc-37', sectionId: 'sec-dvnn-chorus', midi: 71, startBeat: 24.0, durationBeats: 0.75, velocity: 0.9 },
-        { id: 'dvnnc-38', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'dvnnc-39', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 25.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'dvnnc-40', sectionId: 'sec-dvnn-chorus', midi: 67, startBeat: 26.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'dvnnc-41', sectionId: 'sec-dvnn-chorus', midi: 66, startBeat: 27.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'dvnnc-42', sectionId: 'sec-dvnn-chorus', midi: 64, startBeat: 28.0, durationBeats: 4.0, velocity: 0.9 },
+        // 4. Chorus (8 bars = 32 beats — sweeping expressive Em ballad climax)
+        { id: 'bskuc-1', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 0.0, durationBeats: 0.5, velocity: 0.91 },
+        { id: 'bskuc-2', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 0.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-3', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'bskuc-4', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 1.5, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'bskuc-5', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'bskuc-6', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 2.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-7', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 3.0, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'bskuc-8', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 3.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'bskuc-9', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 4.0, durationBeats: 1.5, velocity: 0.92 },
+        { id: 'bskuc-10', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 5.5, durationBeats: 2.0, velocity: 0.87 },
+        { id: 'bskuc-11', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 7.5, durationBeats: 0.25, velocity: 0.85 },
+        { id: 'bskuc-12', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 7.75, durationBeats: 0.25, velocity: 0.86 },
+        { id: 'bskuc-13', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 8.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'bskuc-14', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 8.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-15', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 9.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-16', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 9.5, durationBeats: 1.0, velocity: 0.91 },
+        { id: 'bskuc-17', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 10.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-18', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 11.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-19', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'bskuc-20', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 12.0, durationBeats: 1.5, velocity: 0.88 },
+        { id: 'bskuc-21', sectionId: 'sec-bsku-chorus', midi: 62, startBeat: 13.5, durationBeats: 2.0, velocity: 0.87 },
+        { id: 'bskuc-22', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 15.5, durationBeats: 0.25, velocity: 0.88 },
+        { id: 'bskuc-23', sectionId: 'sec-bsku-chorus', midi: 72, startBeat: 15.75, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'bskuc-24', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 16.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'bskuc-25', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 16.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'bskuc-26', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 17.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'bskuc-27', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 17.5, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'bskuc-28', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 18.0, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'bskuc-29', sectionId: 'sec-bsku-chorus', midi: 66, startBeat: 18.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'bskuc-30', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.91 },
+        { id: 'bskuc-31', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 19.5, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'bskuc-32', sectionId: 'sec-bsku-chorus', midi: 69, startBeat: 20.0, durationBeats: 1.5, velocity: 0.92 },
+        { id: 'bskuc-33', sectionId: 'sec-bsku-chorus', midi: 76, startBeat: 21.5, durationBeats: 0.5, velocity: 0.96 },
+        { id: 'bskuc-34', sectionId: 'sec-bsku-chorus', midi: 74, startBeat: 22.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'bskuc-35', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 23.5, durationBeats: 0.25, velocity: 0.88 },
+        { id: 'bskuc-36', sectionId: 'sec-bsku-chorus', midi: 72, startBeat: 23.75, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'bskuc-37', sectionId: 'sec-bsku-chorus', midi: 71, startBeat: 24.0, durationBeats: 0.75, velocity: 0.92 },
+        { id: 'bskuc-38', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'bskuc-39', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 25.5, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'bskuc-40', sectionId: 'sec-bsku-chorus', midi: 67, startBeat: 26.0, durationBeats: 1.0, velocity: 0.90 },
+        { id: 'bskuc-41', sectionId: 'sec-bsku-chorus', midi: 66, startBeat: 27.0, durationBeats: 1.0, velocity: 0.90 },
+        { id: 'bskuc-42', sectionId: 'sec-bsku-chorus', midi: 64, startBeat: 28.0, durationBeats: 4.0, velocity: 0.91 },
 
-        // 5. Outro (4 bars = 16 beats — expressive piano echo of "Cho đến nay em thuyền đã sang bờ")
-        { id: 'dvnno-1', sectionId: 'sec-dvnn-outro', midi: 71, startBeat: 0.0, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'dvnno-2', sectionId: 'sec-dvnn-outro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'dvnno-3', sectionId: 'sec-dvnn-outro', midi: 69, startBeat: 1.5, durationBeats: 1.5, velocity: 0.8 },
-        { id: 'dvnno-4', sectionId: 'sec-dvnn-outro', midi: 67, startBeat: 3.0, durationBeats: 1.0, velocity: 0.78 },
-        { id: 'dvnno-5', sectionId: 'sec-dvnn-outro', midi: 71, startBeat: 4.0, durationBeats: 1.0, velocity: 0.8 },
-        { id: 'dvnno-6', sectionId: 'sec-dvnn-outro', midi: 69, startBeat: 5.0, durationBeats: 1.0, velocity: 0.78 },
-        { id: 'dvnno-7', sectionId: 'sec-dvnn-outro', midi: 67, startBeat: 6.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'dvnno-8', sectionId: 'sec-dvnn-outro', midi: 66, startBeat: 7.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'dvnno-9', sectionId: 'sec-dvnn-outro', midi: 64, startBeat: 8.0, durationBeats: 2.0, velocity: 0.8 },
-        { id: 'dvnno-10', sectionId: 'sec-dvnn-outro', midi: 71, startBeat: 10.0, durationBeats: 2.0, velocity: 0.78 },
-        { id: 'dvnno-11', sectionId: 'sec-dvnn-outro', midi: 76, startBeat: 12.0, durationBeats: 4.0, velocity: 0.78 },
+        // 5. Outro (4 bars = 16 beats — gentle piano echo resolving to E5)
+        { id: 'bskuo-1', sectionId: 'sec-bsku-outro', midi: 71, startBeat: 0.0, durationBeats: 0.75, velocity: 0.81 },
+        { id: 'bskuo-2', sectionId: 'sec-bsku-outro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'bskuo-3', sectionId: 'sec-bsku-outro', midi: 69, startBeat: 1.5, durationBeats: 1.5, velocity: 0.79 },
+        { id: 'bskuo-4', sectionId: 'sec-bsku-outro', midi: 67, startBeat: 3.0, durationBeats: 1.0, velocity: 0.77 },
+        { id: 'bskuo-5', sectionId: 'sec-bsku-outro', midi: 71, startBeat: 4.0, durationBeats: 1.0, velocity: 0.79 },
+        { id: 'bskuo-6', sectionId: 'sec-bsku-outro', midi: 69, startBeat: 5.0, durationBeats: 1.0, velocity: 0.77 },
+        { id: 'bskuo-7', sectionId: 'sec-bsku-outro', midi: 67, startBeat: 6.0, durationBeats: 1.0, velocity: 0.75 },
+        { id: 'bskuo-8', sectionId: 'sec-bsku-outro', midi: 66, startBeat: 7.0, durationBeats: 1.0, velocity: 0.74 },
+        { id: 'bskuo-9', sectionId: 'sec-bsku-outro', midi: 64, startBeat: 8.0, durationBeats: 2.0, velocity: 0.78 },
+        { id: 'bskuo-10', sectionId: 'sec-bsku-outro', midi: 71, startBeat: 10.0, durationBeats: 2.0, velocity: 0.76 },
+        { id: 'bskuo-11', sectionId: 'sec-bsku-outro', midi: 76, startBeat: 12.0, durationBeats: 4.0, velocity: 0.76 },
       ],
     },
     {
@@ -3847,8 +3817,8 @@ export function createStarterDrafts(): SketchpadDraft[] {
       ],
     },
     {
-      id: 'draft-thang-tu-la-loi-noi-doi-cua-em',
-      title: 'Tháng Tư Là Lời Nói Dối Của Em (Tone C)',
+      id: 'draft-mua-hoa-chua-kip-noi',
+      title: 'Mùa Hoa Chưa Kịp Nói (Piano Ballad 2/4 · Tone C)',
       keyRoot: 'C',
       scaleMode: 'major',
       timeSignature: '2/4',
@@ -3864,13 +3834,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
       updatedAt: now + 20_000,
       sections: [
         {
-          id: 'sec-tt-verse-1a',
+          id: 'sec-mhckn-verse-1a',
           kind: 'Verse',
-          label: '1A. Mùa Xuân Có Em (Ô 1–8)',
+          label: '1A. Gió Xuân Mang Em (Ô 1–8)',
           bars: 8,
           text:
-            '[F] Mùa xuân có [G7/F]em như chưa [Em]bắt [Am]đầu\n' +
-            '[Dm7] Và cơn [G]gió đang khẽ mơn man lay từng nhành [Am]hoa rơi',
+            '[F] Gió xuân mang [G7/F]em qua thềm [Em]chưa vội [Am]tan\n' +
+            '[Dm7] Vài vệt [G]nắng khẽ rơi nhẹ nhàng trên tà [Am]áo nghiêng',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.0, durationBeats: 2.0, arpPattern: 'arp-ballad-1' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'arp-ballad-2' },
@@ -3882,13 +3852,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-verse-1b',
+          id: 'sec-mhckn-verse-1b',
           kind: 'Verse',
-          label: '1B. Em Đã Bước Tới (Ô 9–16)',
+          label: '1B. Em Khẽ Mỉm Cười (Ô 9–16)',
           bars: 8,
           text:
-            '[F] Em đã bước [G7/F]tới như em [Em]đã [Am]từng\n' +
-            '[Dm7]Chạy trốn với anh trên [Em]cánh đồng [Asus4]xanh [A]',
+            '[F] Em khẽ mỉm [G7/F]cười như vẫn [Em]rất gần [Am]đây\n' +
+            '[Dm7]Cùng tôi băng qua bao [Em]lối cỏ [Asus4]xanh [A]',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.0, durationBeats: 2.0, arpPattern: 'arp-ballad-1' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'arp-ballad-2' },
@@ -3901,13 +3871,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-verse-2a',
+          id: 'sec-mhckn-verse-2a',
           kind: 'Verse',
-          label: '2A. Khúc Nhạc Nắng Chiều (Ô 17–24)',
+          label: '2A. Câu Hát Gió Chiều (Ô 17–24)',
           bars: 8,
           text:
-            '[Fmaj7]Khúc nhạc hòa cùng nắng chiều dịu dàng [Em]để mình gần lại [Am]mãi\n' +
-            'Nói lời [Dm7]thì thầm những điều [G]thật thà đã [Cmaj7]giữ trong tim mình [C7/G] Những',
+            '[Fmaj7]Câu hát hòa cùng gió chiều bình yên [Em]để lòng gần lại [Am]mãi\n' +
+            'Muốn gửi [Dm7]lời thì thầm những điều [G]dịu êm đã [Cmaj7]cất sâu trong lòng [C7/G] Bao',
           chordSchedule: [
             { symbol: 'Fmaj7', startBeat: 0.0, durationBeats: 4.0, arpPattern: 'arp-ballad-2' },
             { symbol: 'Em', startBeat: 4.0, durationBeats: 2.0, arpPattern: 'pinch-plucked' },
@@ -3919,13 +3889,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-verse-2b',
+          id: 'sec-mhckn-verse-2b',
           kind: 'Verse',
-          label: '2B. Tháng Tư Mỉm Cười (Ô 25–32)',
+          label: '2B. Mùa Hoa Rạng Cười (Ô 25–32)',
           bars: 8,
           text:
-            '[Fmaj7]chặng đường dài ngỡ mình mệt nhoài [Em]đã một lần gục [Am]ngã\n' +
-            'Tháng [Dm7]tư có em [Em]ở đây nhìn tôi [Asus4]mỉm [A]cười',
+            '[Fmaj7]đoạn đường dài ngỡ đời mệt nhoài [Em]những ngày buồn đi [Am]qua\n' +
+            'Mùa [Dm7]hoa có em [Em]kề bên nhìn tôi [Asus4]rạng [A]cười',
           chordSchedule: [
             { symbol: 'Fmaj7', startBeat: 0.0, durationBeats: 4.0, arpPattern: 'arp-ballad-2' },
             { symbol: 'Em', startBeat: 4.0, durationBeats: 2.0, arpPattern: 'ballad-wave' },
@@ -3937,13 +3907,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-chorus-1a',
+          id: 'sec-mhckn-chorus-1a',
           kind: 'Chorus',
-          label: 'ĐK 1A — Những Cánh Hoa (𝄋 Ô 33–40)',
+          label: 'ĐK 1A — Bao Cánh Hoa Rơi (Ô 33–40)',
           bars: 8,
           text:
-            'Những cánh hoa [F]phai tàn thật [G7/F]nhanh, em có [Em7]bay xa, em có [Am]đi xa mãi\n' +
-            'Tháng tư đôi khi [Dm7]thật mong [G]manh để mình nói [C]ra những câu chân thật',
+            'Bao cánh hoa [F]rơi theo làn [G7/F]gió, em có [Em7]đi xa, em có [Am]quên nơi này\n' +
+            'Mùa xuân đôi khi [Dm7]thật mong [G]manh để tôi viết [C]ra những câu chưa lời',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.6, durationBeats: 1.4, arpPattern: 'rich-block' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'arp-ballad-3' },
@@ -3955,13 +3925,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-chorus-1b',
+          id: 'sec-mhckn-chorus-1b',
           kind: 'Chorus',
-          label: 'ĐK 1B — Mây Gió Tháng Tư (Fine Ô 41–48)',
+          label: 'ĐK 1B — Mây Trắng Mùa Hoa (Fine Ô 41–48)',
           bars: 8,
           text:
-            'Giá như tôi một [F]lần tin [Fm]em, cô gái [Em]tôi thương, nay hóa theo [D#dim7]mây gió\n' +
-            'Để [Dm7]lại tháng [Em]tư ở [A]đó',
+            'Giá như tôi một [F]lần giữ [Fm]tay, người thương [Em]năm xưa, nay hóa theo [D#dim7]mây trắng\n' +
+            'Để [Dm7]lại mùa [Em]hoa ở [A]đó',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.9, durationBeats: 1.3, arpPattern: 'rich-block' },
             { symbol: 'Fm', startBeat: 2.2, durationBeats: 1.8, arpPattern: 'falling-arp' },
@@ -3973,12 +3943,12 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-interlude',
+          id: 'sec-mhckn-interlude',
           kind: 'Interlude',
           label: 'Gian Tấu — Piano Solo (Ô 49–57)',
           bars: 8,
           text:
-            '[F](Piano solo chủ đề) [Fm](Chuyển thứ sâu lắng) [C/E](Đỉnh cao giai điệu) [Ddim7](Đi lên) [Dm7](Chạy ngón) [G](Dẫn cầu nối)',
+            '[F](Piano solo chủ đề) [Fm](Chuyển thứ da diết) [C/E](Đỉnh cao giai điệu) [Ddim7](Dẫn lên) [Dm7](Chạy ngón) [G](Về cầu nối)',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.0, durationBeats: 3.0, arpPattern: 'rising-arp' },
             { symbol: 'Fm', startBeat: 3.0, durationBeats: 3.0, arpPattern: 'falling-arp' },
@@ -3989,13 +3959,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-bridge-a',
+          id: 'sec-mhckn-bridge-a',
           kind: 'Bridge',
           label: 'Bridge 1 — Và Tôi Sẽ Sống (Ô 58–64)',
           bars: 8,
           text:
-            '[F] Và tôi sẽ [G7/F]sống như những [Em]gì em từng [Am]mơ\n' +
-            '[Dm7] Và tôi sẽ [G]bước tiếp trên con đường mình [Am]đã chọn',
+            '[F] Và tôi sẽ [G7/F]sống cho những [Em]điều em hằng [Am]mong\n' +
+            '[Dm7] Và tôi sẽ [G]bước tiếp trên con đường mình [Am]đã tin',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.0, durationBeats: 2.0, arpPattern: 'pinch-plucked' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'rising-arp' },
@@ -4007,13 +3977,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-bridge-b',
+          id: 'sec-mhckn-bridge-b',
           kind: 'Bridge',
-          label: 'Bridge 2 — Cô Gái Tháng Tư (D.S. Ô 65–72)',
+          label: 'Bridge 2 — Mùa Hoa Năm Cũ (D.S. Ô 65–72)',
           bars: 8,
           text:
-            '[F] Và khi tôi [G7/F]chết sẽ mỉm [Em]cười khi gặp [Am]em\n' +
-            '[Dm7] Khẽ chào cô gái [Em]tháng tư của [Asus4]tôi [A] (Những kỷ niệm)',
+            '[F] Và mai đây [G7/F]nếu giữa mây [Em]trời ta gặp [Am]nhau\n' +
+            '[Dm7] Khẽ gọi tên mùa [Em]hoa năm cũ [Asus4]thôi [A] (Bao kỷ niệm)',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.0, durationBeats: 2.0, arpPattern: 'rich-block' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'rising-arp' },
@@ -4026,13 +3996,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-chorus-2a',
+          id: 'sec-mhckn-chorus-2a',
           kind: 'Chorus',
-          label: 'ĐK 2A — Những Kỷ Niệm Phai (D.S. al Fine)',
+          label: 'ĐK 2A — Bao Kỷ Niệm Phai (D.S. al Fine)',
           bars: 8,
           text:
-            'Những kỷ niệm [F]phai tàn thật [G7/F]nhanh, em đã [Em7]bay xa, em đã [Am]đi xa mãi\n' +
-            'Tháng tư đôi khi [Dm7]thật mong [G]manh để mình nói [C]ra những câu chân thật',
+            'Bao kỷ niệm [F]phai theo làn [G7/F]gió, em đã [Em7]đi xa, em đã [Am]quên nơi này\n' +
+            'Mùa xuân đôi khi [Dm7]thật mong [G]manh để tôi viết [C]ra những câu chưa lời',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.6, durationBeats: 1.4, arpPattern: 'rich-block' },
             { symbol: 'G7/F', startBeat: 2.0, durationBeats: 2.0, arpPattern: 'arp-ballad-3' },
@@ -4044,13 +4014,13 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-tt-chorus-2b',
+          id: 'sec-mhckn-chorus-2b',
           kind: 'Chorus',
-          label: 'ĐK 2B — Tháng Tư Mình Anh (Fine)',
+          label: 'ĐK 2B — Mùa Hoa Mình Tôi (Fine)',
           bars: 8,
           text:
-            'Giá như tôi một [F]lần tin [Fm]em, cô gái [Em]tôi thương, nay hóa theo [D#dim7]mây gió\n' +
-            'Để [Dm7]lại tháng [Em]tư mình [A]anh',
+            'Giá như tôi một [F]lần giữ [Fm]tay, người thương [Em]năm xưa, nay hóa theo [D#dim7]mây trắng\n' +
+            'Để [Dm7]lại mùa [Em]hoa mình [A]tôi',
           chordSchedule: [
             { symbol: 'F', startBeat: 0.9, durationBeats: 1.3, arpPattern: 'rich-block' },
             { symbol: 'Fm', startBeat: 2.2, durationBeats: 1.8, arpPattern: 'falling-arp' },
@@ -4063,291 +4033,291 @@ export function createStarterDrafts(): SketchpadDraft[] {
         },
       ],
       melodyNotes: [
-        // 1A. Verse 1A (2/4, 8 bars = 16 beats: Ô 1–8)
-        { id: 'ttv1a-1', sectionId: 'sec-tt-verse-1a', midi: 65, startBeat: 1.0, durationBeats: 0.33, velocity: 0.75 },
-        { id: 'ttv1a-2', sectionId: 'sec-tt-verse-1a', midi: 67, startBeat: 1.33, durationBeats: 0.33, velocity: 0.76 },
-        { id: 'ttv1a-3', sectionId: 'sec-tt-verse-1a', midi: 69, startBeat: 1.66, durationBeats: 0.34, velocity: 0.80 },
-        { id: 'ttv1a-4', sectionId: 'sec-tt-verse-1a', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.78 },
-        { id: 'ttv1a-5', sectionId: 'sec-tt-verse-1a', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'ttv1a-6', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.73 },
-        { id: 'ttv1a-7', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 4.0, durationBeats: 0.75, velocity: 0.76 },
-        { id: 'ttv1a-8', sectionId: 'sec-tt-verse-1a', midi: 62, startBeat: 4.75, durationBeats: 1.25, velocity: 0.73 },
-        { id: 'ttv1a-9', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 6.0, durationBeats: 2.0, velocity: 0.76 },
-        { id: 'ttv1a-10', sectionId: 'sec-tt-verse-1a', midi: 62, startBeat: 9.0, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'ttv1a-11', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 9.5, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'ttv1a-12', sectionId: 'sec-tt-verse-1a', midi: 65, startBeat: 10.0, durationBeats: 0.75, velocity: 0.78 },
-        { id: 'ttv1a-13', sectionId: 'sec-tt-verse-1a', midi: 65, startBeat: 10.75, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'ttv1a-14', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 11.25, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'ttv1a-15', sectionId: 'sec-tt-verse-1a', midi: 62, startBeat: 11.65, durationBeats: 0.35, velocity: 0.73 },
-        { id: 'ttv1a-16', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 12.0, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'ttv1a-17', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 12.5, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'ttv1a-18', sectionId: 'sec-tt-verse-1a', midi: 62, startBeat: 13.0, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'ttv1a-19', sectionId: 'sec-tt-verse-1a', midi: 60, startBeat: 13.5, durationBeats: 0.5, velocity: 0.71 },
-        { id: 'ttv1a-20', sectionId: 'sec-tt-verse-1a', midi: 62, startBeat: 14.0, durationBeats: 0.5, velocity: 0.73 },
-        { id: 'ttv1a-21', sectionId: 'sec-tt-verse-1a', midi: 64, startBeat: 14.5, durationBeats: 1.5, velocity: 0.76 },
+        // 1A. Verse 1A (2/4, 8 bars = 16 beats)
+        { id: 'mhcknv1a-1', sectionId: 'sec-mhckn-verse-1a', midi: 65, startBeat: 1.0, durationBeats: 0.33, velocity: 0.74 },
+        { id: 'mhcknv1a-2', sectionId: 'sec-mhckn-verse-1a', midi: 67, startBeat: 1.33, durationBeats: 0.33, velocity: 0.75 },
+        { id: 'mhcknv1a-3', sectionId: 'sec-mhckn-verse-1a', midi: 69, startBeat: 1.66, durationBeats: 0.34, velocity: 0.79 },
+        { id: 'mhcknv1a-4', sectionId: 'sec-mhckn-verse-1a', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.77 },
+        { id: 'mhcknv1a-5', sectionId: 'sec-mhckn-verse-1a', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'mhcknv1a-6', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.73 },
+        { id: 'mhcknv1a-7', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 4.0, durationBeats: 0.75, velocity: 0.76 },
+        { id: 'mhcknv1a-8', sectionId: 'sec-mhckn-verse-1a', midi: 62, startBeat: 4.75, durationBeats: 1.25, velocity: 0.73 },
+        { id: 'mhcknv1a-9', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 6.0, durationBeats: 2.0, velocity: 0.76 },
+        { id: 'mhcknv1a-10', sectionId: 'sec-mhckn-verse-1a', midi: 62, startBeat: 9.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'mhcknv1a-11', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 9.5, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'mhcknv1a-12', sectionId: 'sec-mhckn-verse-1a', midi: 65, startBeat: 10.0, durationBeats: 0.75, velocity: 0.78 },
+        { id: 'mhcknv1a-13', sectionId: 'sec-mhckn-verse-1a', midi: 67, startBeat: 10.75, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'mhcknv1a-14', sectionId: 'sec-mhckn-verse-1a', midi: 65, startBeat: 11.25, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'mhcknv1a-15', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 11.65, durationBeats: 0.35, velocity: 0.73 },
+        { id: 'mhcknv1a-16', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 12.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'mhcknv1a-17', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 12.5, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'mhcknv1a-18', sectionId: 'sec-mhckn-verse-1a', midi: 62, startBeat: 13.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'mhcknv1a-19', sectionId: 'sec-mhckn-verse-1a', midi: 60, startBeat: 13.5, durationBeats: 0.5, velocity: 0.71 },
+        { id: 'mhcknv1a-20', sectionId: 'sec-mhckn-verse-1a', midi: 62, startBeat: 14.0, durationBeats: 0.5, velocity: 0.73 },
+        { id: 'mhcknv1a-21', sectionId: 'sec-mhckn-verse-1a', midi: 64, startBeat: 14.5, durationBeats: 1.5, velocity: 0.76 },
 
-        // 1B. Verse 1B (2/4, 8 bars = 16 beats: Ô 9–16)
-        { id: 'ttv1b-1', sectionId: 'sec-tt-verse-1b', midi: 65, startBeat: 1.0, durationBeats: 0.33, velocity: 0.74 },
-        { id: 'ttv1b-2', sectionId: 'sec-tt-verse-1b', midi: 67, startBeat: 1.33, durationBeats: 0.33, velocity: 0.76 },
-        { id: 'ttv1b-3', sectionId: 'sec-tt-verse-1b', midi: 69, startBeat: 1.66, durationBeats: 0.34, velocity: 0.78 },
-        { id: 'ttv1b-4', sectionId: 'sec-tt-verse-1b', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.78 },
-        { id: 'ttv1b-5', sectionId: 'sec-tt-verse-1b', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'ttv1b-6', sectionId: 'sec-tt-verse-1b', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.72 },
-        { id: 'ttv1b-7', sectionId: 'sec-tt-verse-1b', midi: 67, startBeat: 4.0, durationBeats: 1.0, velocity: 0.76 },
-        { id: 'ttv1b-8', sectionId: 'sec-tt-verse-1b', midi: 64, startBeat: 5.0, durationBeats: 1.0, velocity: 0.72 },
-        { id: 'ttv1b-9', sectionId: 'sec-tt-verse-1b', midi: 64, startBeat: 6.0, durationBeats: 1.5, velocity: 0.74 },
-        { id: 'ttv1b-10', sectionId: 'sec-tt-verse-1b', midi: 62, startBeat: 8.0, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'ttv1b-11', sectionId: 'sec-tt-verse-1b', midi: 64, startBeat: 8.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'ttv1b-12', sectionId: 'sec-tt-verse-1b', midi: 65, startBeat: 9.0, durationBeats: 0.5, velocity: 0.76 },
-        { id: 'ttv1b-13', sectionId: 'sec-tt-verse-1b', midi: 62, startBeat: 9.5, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'ttv1b-14', sectionId: 'sec-tt-verse-1b', midi: 65, startBeat: 10.0, durationBeats: 1.5, velocity: 0.76 },
-        { id: 'ttv1b-15', sectionId: 'sec-tt-verse-1b', midi: 67, startBeat: 12.0, durationBeats: 1.0, velocity: 0.78 },
-        { id: 'ttv1b-16', sectionId: 'sec-tt-verse-1b', midi: 67, startBeat: 13.0, durationBeats: 1.0, velocity: 0.78 },
-        { id: 'ttv1b-17', sectionId: 'sec-tt-verse-1b', midi: 69, startBeat: 14.0, durationBeats: 1.0, velocity: 0.80 },
-        { id: 'ttv1b-18', sectionId: 'sec-tt-verse-1b', midi: 69, startBeat: 15.0, durationBeats: 1.0, velocity: 0.78 },
+        // 1B. Verse 1B (2/4, 8 bars = 16 beats)
+        { id: 'mhcknv1b-1', sectionId: 'sec-mhckn-verse-1b', midi: 65, startBeat: 1.0, durationBeats: 0.33, velocity: 0.74 },
+        { id: 'mhcknv1b-2', sectionId: 'sec-mhckn-verse-1b', midi: 67, startBeat: 1.33, durationBeats: 0.33, velocity: 0.76 },
+        { id: 'mhcknv1b-3', sectionId: 'sec-mhckn-verse-1b', midi: 69, startBeat: 1.66, durationBeats: 0.34, velocity: 0.78 },
+        { id: 'mhcknv1b-4', sectionId: 'sec-mhckn-verse-1b', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.78 },
+        { id: 'mhcknv1b-5', sectionId: 'sec-mhckn-verse-1b', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'mhcknv1b-6', sectionId: 'sec-mhckn-verse-1b', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.72 },
+        { id: 'mhcknv1b-7', sectionId: 'sec-mhckn-verse-1b', midi: 67, startBeat: 4.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'mhcknv1b-8', sectionId: 'sec-mhckn-verse-1b', midi: 64, startBeat: 5.0, durationBeats: 1.0, velocity: 0.73 },
+        { id: 'mhcknv1b-9', sectionId: 'sec-mhckn-verse-1b', midi: 64, startBeat: 6.0, durationBeats: 1.5, velocity: 0.75 },
+        { id: 'mhcknv1b-10', sectionId: 'sec-mhckn-verse-1b', midi: 62, startBeat: 8.0, durationBeats: 0.5, velocity: 0.72 },
+        { id: 'mhcknv1b-11', sectionId: 'sec-mhckn-verse-1b', midi: 64, startBeat: 8.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'mhcknv1b-12', sectionId: 'sec-mhckn-verse-1b', midi: 65, startBeat: 9.0, durationBeats: 0.5, velocity: 0.76 },
+        { id: 'mhcknv1b-13', sectionId: 'sec-mhckn-verse-1b', midi: 62, startBeat: 9.5, durationBeats: 0.5, velocity: 0.72 },
+        { id: 'mhcknv1b-14', sectionId: 'sec-mhckn-verse-1b', midi: 65, startBeat: 10.0, durationBeats: 1.5, velocity: 0.76 },
+        { id: 'mhcknv1b-15', sectionId: 'sec-mhckn-verse-1b', midi: 67, startBeat: 12.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'mhcknv1b-16', sectionId: 'sec-mhckn-verse-1b', midi: 69, startBeat: 13.0, durationBeats: 1.0, velocity: 0.80 },
+        { id: 'mhcknv1b-17', sectionId: 'sec-mhckn-verse-1b', midi: 69, startBeat: 14.0, durationBeats: 1.0, velocity: 0.80 },
+        { id: 'mhcknv1b-18', sectionId: 'sec-mhckn-verse-1b', midi: 71, startBeat: 15.0, durationBeats: 1.0, velocity: 0.79 },
 
-        // 2A. Verse 2A (2/4, 8 bars = 16 beats: Ô 17–24)
-        { id: 'ttv2a-1', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 0.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'ttv2a-2', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-3', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-4', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 1.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-5', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'ttv2a-6', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 2.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-7', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 3.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-8', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-9', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 4.0, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-10', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 4.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-11', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 5.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-12', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 5.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-13', sectionId: 'sec-tt-verse-2a', midi: 76, startBeat: 6.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'ttv2a-14', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 7.4, durationBeats: 0.3, velocity: 0.78 },
-        { id: 'ttv2a-15', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 7.7, durationBeats: 0.3, velocity: 0.81 },
-        { id: 'ttv2a-16', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 8.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'ttv2a-17', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 8.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-18', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 9.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-19', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 9.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttv2a-20', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 10.0, durationBeats: 0.65, velocity: 0.81 },
-        { id: 'ttv2a-21', sectionId: 'sec-tt-verse-2a', midi: 69, startBeat: 10.65, durationBeats: 0.6, velocity: 0.83 },
-        { id: 'ttv2a-22', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 11.25, durationBeats: 0.75, velocity: 0.81 },
-        { id: 'ttv2a-23', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 12.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-24', sectionId: 'sec-tt-verse-2a', midi: 67, startBeat: 12.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2a-25', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 13.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'ttv2a-26', sectionId: 'sec-tt-verse-2a', midi: 62, startBeat: 13.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'ttv2a-27', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 14.0, durationBeats: 1.25, velocity: 0.81 },
-        { id: 'ttv2a-28', sectionId: 'sec-tt-verse-2a', midi: 64, startBeat: 15.5, durationBeats: 0.5, velocity: 0.80 },
+        // 2A. Verse 2A (2/4, 8 bars = 16 beats)
+        { id: 'mhcknv2a-1', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 0.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'mhcknv2a-2', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-3', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2a-4', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 1.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-5', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'mhcknv2a-6', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 2.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-7', sectionId: 'sec-mhckn-verse-2a', midi: 71, startBeat: 3.0, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'mhcknv2a-8', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-9', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 4.0, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-10', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 4.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-11', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 5.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2a-12', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 5.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-13', sectionId: 'sec-mhckn-verse-2a', midi: 76, startBeat: 6.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'mhcknv2a-14', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 7.4, durationBeats: 0.3, velocity: 0.78 },
+        { id: 'mhcknv2a-15', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 7.7, durationBeats: 0.3, velocity: 0.81 },
+        { id: 'mhcknv2a-16', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 8.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'mhcknv2a-17', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 8.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-18', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 9.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2a-19', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 9.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknv2a-20', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 10.0, durationBeats: 0.65, velocity: 0.81 },
+        { id: 'mhcknv2a-21', sectionId: 'sec-mhckn-verse-2a', midi: 69, startBeat: 10.65, durationBeats: 0.6, velocity: 0.83 },
+        { id: 'mhcknv2a-22', sectionId: 'sec-mhckn-verse-2a', midi: 71, startBeat: 11.25, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'mhcknv2a-23', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 12.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2a-24', sectionId: 'sec-mhckn-verse-2a', midi: 67, startBeat: 12.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2a-25', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 13.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'mhcknv2a-26', sectionId: 'sec-mhckn-verse-2a', midi: 62, startBeat: 13.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'mhcknv2a-27', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 14.0, durationBeats: 1.25, velocity: 0.81 },
+        { id: 'mhcknv2a-28', sectionId: 'sec-mhckn-verse-2a', midi: 64, startBeat: 15.5, durationBeats: 0.5, velocity: 0.80 },
 
-        // 2B. Verse 2B (2/4, 8 bars = 16 beats: Ô 25–32)
-        { id: 'ttv2b-1', sectionId: 'sec-tt-verse-2b', midi: 64, startBeat: 0.0, durationBeats: 0.5, velocity: 0.79 },
-        { id: 'ttv2b-2', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-3', sectionId: 'sec-tt-verse-2b', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.79 },
-        { id: 'ttv2b-4', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 1.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-5', sectionId: 'sec-tt-verse-2b', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.79 },
-        { id: 'ttv2b-6', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 2.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-7', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 3.0, durationBeats: 1.0, velocity: 0.81 },
-        { id: 'ttv2b-8', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 4.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-9', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 4.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-10', sectionId: 'sec-tt-verse-2b', midi: 67, startBeat: 5.0, durationBeats: 0.5, velocity: 0.79 },
-        { id: 'ttv2b-11', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 5.5, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-12', sectionId: 'sec-tt-verse-2b', midi: 76, startBeat: 6.0, durationBeats: 1.35, velocity: 0.86 },
-        { id: 'ttv2b-13', sectionId: 'sec-tt-verse-2b', midi: 72, startBeat: 7.45, durationBeats: 0.55, velocity: 0.81 },
-        { id: 'ttv2b-14', sectionId: 'sec-tt-verse-2b', midi: 72, startBeat: 8.0, durationBeats: 0.65, velocity: 0.84 },
-        { id: 'ttv2b-15', sectionId: 'sec-tt-verse-2b', midi: 71, startBeat: 8.65, durationBeats: 0.6, velocity: 0.81 },
-        { id: 'ttv2b-16', sectionId: 'sec-tt-verse-2b', midi: 72, startBeat: 9.25, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'ttv2b-17', sectionId: 'sec-tt-verse-2b', midi: 71, startBeat: 10.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-18', sectionId: 'sec-tt-verse-2b', midi: 72, startBeat: 10.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'ttv2b-19', sectionId: 'sec-tt-verse-2b', midi: 71, startBeat: 11.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttv2b-20', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.79 },
-        { id: 'ttv2b-21', sectionId: 'sec-tt-verse-2b', midi: 67, startBeat: 12.0, durationBeats: 2.0, velocity: 0.81 },
-        { id: 'ttv2b-22', sectionId: 'sec-tt-verse-2b', midi: 69, startBeat: 14.0, durationBeats: 1.75, velocity: 0.84 },
+        // 2B. Verse 2B (2/4, 8 bars = 16 beats)
+        { id: 'mhcknv2b-1', sectionId: 'sec-mhckn-verse-2b', midi: 64, startBeat: 0.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhcknv2b-2', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-3', sectionId: 'sec-mhckn-verse-2b', midi: 67, startBeat: 1.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhcknv2b-4', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 1.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-5', sectionId: 'sec-mhckn-verse-2b', midi: 64, startBeat: 2.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhcknv2b-6', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 2.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-7', sectionId: 'sec-mhckn-verse-2b', midi: 71, startBeat: 3.0, durationBeats: 1.0, velocity: 0.83 },
+        { id: 'mhcknv2b-8', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 4.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-9', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 4.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-10', sectionId: 'sec-mhckn-verse-2b', midi: 67, startBeat: 5.0, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhcknv2b-11', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 5.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-12', sectionId: 'sec-mhckn-verse-2b', midi: 76, startBeat: 6.0, durationBeats: 1.35, velocity: 0.86 },
+        { id: 'mhcknv2b-13', sectionId: 'sec-mhckn-verse-2b', midi: 72, startBeat: 7.45, durationBeats: 0.55, velocity: 0.81 },
+        { id: 'mhcknv2b-14', sectionId: 'sec-mhckn-verse-2b', midi: 72, startBeat: 8.0, durationBeats: 0.65, velocity: 0.84 },
+        { id: 'mhcknv2b-15', sectionId: 'sec-mhckn-verse-2b', midi: 71, startBeat: 8.65, durationBeats: 0.6, velocity: 0.81 },
+        { id: 'mhcknv2b-16', sectionId: 'sec-mhckn-verse-2b', midi: 72, startBeat: 9.25, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'mhcknv2b-17', sectionId: 'sec-mhckn-verse-2b', midi: 71, startBeat: 10.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-18', sectionId: 'sec-mhckn-verse-2b', midi: 72, startBeat: 10.5, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'mhcknv2b-19', sectionId: 'sec-mhckn-verse-2b', midi: 71, startBeat: 11.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknv2b-20', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 11.5, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhcknv2b-21', sectionId: 'sec-mhckn-verse-2b', midi: 67, startBeat: 12.0, durationBeats: 2.0, velocity: 0.81 },
+        { id: 'mhcknv2b-22', sectionId: 'sec-mhckn-verse-2b', midi: 69, startBeat: 14.0, durationBeats: 1.75, velocity: 0.84 },
 
-        // ĐK 1A (2/4, 8 bars = 16 beats: Ô 33–40)
-        { id: 'ttc1a-1', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 0.0, durationBeats: 0.2, velocity: 0.87 },
-        { id: 'ttc1a-2', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 0.2, durationBeats: 0.2, velocity: 0.87 },
-        { id: 'ttc1a-3', sectionId: 'sec-tt-chorus-1a', midi: 72, startBeat: 0.4, durationBeats: 0.2, velocity: 0.87 },
-        { id: 'ttc1a-4', sectionId: 'sec-tt-chorus-1a', midi: 69, startBeat: 0.6, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'ttc1a-5', sectionId: 'sec-tt-chorus-1a', midi: 72, startBeat: 1.1, durationBeats: 0.45, velocity: 0.89 },
-        { id: 'ttc1a-6', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 1.55, durationBeats: 0.45, velocity: 0.90 },
-        { id: 'ttc1a-7', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 2.0, durationBeats: 0.9, velocity: 0.90 },
-        { id: 'ttc1a-8', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 3.0, durationBeats: 0.5, velocity: 0.90 },
-        { id: 'ttc1a-9', sectionId: 'sec-tt-chorus-1a', midi: 79, startBeat: 3.5, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'ttc1a-10', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.89 },
-        { id: 'ttc1a-11', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 4.45, durationBeats: 0.7, velocity: 0.90 },
-        { id: 'ttc1a-12', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 5.2, durationBeats: 0.4, velocity: 0.90 },
-        { id: 'ttc1a-13', sectionId: 'sec-tt-chorus-1a', midi: 79, startBeat: 5.6, durationBeats: 0.4, velocity: 0.92 },
-        { id: 'ttc1a-14', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 6.0, durationBeats: 0.4, velocity: 0.90 },
-        { id: 'ttc1a-15', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 6.4, durationBeats: 0.4, velocity: 0.89 },
-        { id: 'ttc1a-16', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 6.8, durationBeats: 1.0, velocity: 0.90 },
-        { id: 'ttc1a-17', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 8.0, durationBeats: 0.25, velocity: 0.89 },
-        { id: 'ttc1a-18', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 8.25, durationBeats: 0.25, velocity: 0.87 },
-        { id: 'ttc1a-19', sectionId: 'sec-tt-chorus-1a', midi: 72, startBeat: 8.5, durationBeats: 0.25, velocity: 0.87 },
-        { id: 'ttc1a-20', sectionId: 'sec-tt-chorus-1a', midi: 71, startBeat: 8.75, durationBeats: 0.25, velocity: 0.86 },
-        { id: 'ttc1a-21', sectionId: 'sec-tt-chorus-1a', midi: 69, startBeat: 9.0, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'ttc1a-22', sectionId: 'sec-tt-chorus-1a', midi: 72, startBeat: 9.5, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'ttc1a-23', sectionId: 'sec-tt-chorus-1a', midi: 74, startBeat: 10.0, durationBeats: 0.9, velocity: 0.90 },
-        { id: 'ttc1a-24', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 11.0, durationBeats: 0.33, velocity: 0.90 },
-        { id: 'ttc1a-25', sectionId: 'sec-tt-chorus-1a', midi: 79, startBeat: 11.33, durationBeats: 0.33, velocity: 0.92 },
-        { id: 'ttc1a-26', sectionId: 'sec-tt-chorus-1a', midi: 84, startBeat: 11.66, durationBeats: 0.34, velocity: 0.93 },
-        { id: 'ttc1a-27', sectionId: 'sec-tt-chorus-1a', midi: 83, startBeat: 12.0, durationBeats: 0.55, velocity: 0.92 },
-        { id: 'ttc1a-28', sectionId: 'sec-tt-chorus-1a', midi: 84, startBeat: 12.55, durationBeats: 0.45, velocity: 0.93 },
-        { id: 'ttc1a-29', sectionId: 'sec-tt-chorus-1a', midi: 83, startBeat: 13.0, durationBeats: 0.45, velocity: 0.92 },
-        { id: 'ttc1a-30', sectionId: 'sec-tt-chorus-1a', midi: 79, startBeat: 13.45, durationBeats: 0.55, velocity: 0.90 },
-        { id: 'ttc1a-31', sectionId: 'sec-tt-chorus-1a', midi: 76, startBeat: 14.0, durationBeats: 1.5, velocity: 0.89 },
+        // ĐK 1A (2/4, 8 bars = 16 beats)
+        { id: 'mhcknc1a-1', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 0.0, durationBeats: 0.2, velocity: 0.88 },
+        { id: 'mhcknc1a-2', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 0.2, durationBeats: 0.2, velocity: 0.88 },
+        { id: 'mhcknc1a-3', sectionId: 'sec-mhckn-chorus-1a', midi: 72, startBeat: 0.4, durationBeats: 0.2, velocity: 0.88 },
+        { id: 'mhcknc1a-4', sectionId: 'sec-mhckn-chorus-1a', midi: 69, startBeat: 0.6, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'mhcknc1a-5', sectionId: 'sec-mhckn-chorus-1a', midi: 72, startBeat: 1.1, durationBeats: 0.45, velocity: 0.90 },
+        { id: 'mhcknc1a-6', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 1.55, durationBeats: 0.45, velocity: 0.91 },
+        { id: 'mhcknc1a-7', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 2.0, durationBeats: 0.9, velocity: 0.91 },
+        { id: 'mhcknc1a-8', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 3.0, durationBeats: 0.5, velocity: 0.91 },
+        { id: 'mhcknc1a-9', sectionId: 'sec-mhckn-chorus-1a', midi: 79, startBeat: 3.5, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'mhcknc1a-10', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.90 },
+        { id: 'mhcknc1a-11', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 4.45, durationBeats: 0.7, velocity: 0.91 },
+        { id: 'mhcknc1a-12', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 5.2, durationBeats: 0.4, velocity: 0.91 },
+        { id: 'mhcknc1a-13', sectionId: 'sec-mhckn-chorus-1a', midi: 79, startBeat: 5.6, durationBeats: 0.4, velocity: 0.93 },
+        { id: 'mhcknc1a-14', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 6.0, durationBeats: 0.4, velocity: 0.91 },
+        { id: 'mhcknc1a-15', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 6.4, durationBeats: 0.4, velocity: 0.90 },
+        { id: 'mhcknc1a-16', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 6.8, durationBeats: 1.0, velocity: 0.91 },
+        { id: 'mhcknc1a-17', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 8.0, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'mhcknc1a-18', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 8.25, durationBeats: 0.25, velocity: 0.88 },
+        { id: 'mhcknc1a-19', sectionId: 'sec-mhckn-chorus-1a', midi: 72, startBeat: 8.5, durationBeats: 0.25, velocity: 0.88 },
+        { id: 'mhcknc1a-20', sectionId: 'sec-mhckn-chorus-1a', midi: 71, startBeat: 8.75, durationBeats: 0.25, velocity: 0.87 },
+        { id: 'mhcknc1a-21', sectionId: 'sec-mhckn-chorus-1a', midi: 69, startBeat: 9.0, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'mhcknc1a-22', sectionId: 'sec-mhckn-chorus-1a', midi: 72, startBeat: 9.5, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'mhcknc1a-23', sectionId: 'sec-mhckn-chorus-1a', midi: 74, startBeat: 10.0, durationBeats: 0.9, velocity: 0.91 },
+        { id: 'mhcknc1a-24', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 11.0, durationBeats: 0.33, velocity: 0.91 },
+        { id: 'mhcknc1a-25', sectionId: 'sec-mhckn-chorus-1a', midi: 79, startBeat: 11.33, durationBeats: 0.33, velocity: 0.93 },
+        { id: 'mhcknc1a-26', sectionId: 'sec-mhckn-chorus-1a', midi: 84, startBeat: 11.66, durationBeats: 0.34, velocity: 0.95 },
+        { id: 'mhcknc1a-27', sectionId: 'sec-mhckn-chorus-1a', midi: 83, startBeat: 12.0, durationBeats: 0.55, velocity: 0.93 },
+        { id: 'mhcknc1a-28', sectionId: 'sec-mhckn-chorus-1a', midi: 84, startBeat: 12.55, durationBeats: 0.45, velocity: 0.95 },
+        { id: 'mhcknc1a-29', sectionId: 'sec-mhckn-chorus-1a', midi: 83, startBeat: 13.0, durationBeats: 0.45, velocity: 0.93 },
+        { id: 'mhcknc1a-30', sectionId: 'sec-mhckn-chorus-1a', midi: 79, startBeat: 13.45, durationBeats: 0.55, velocity: 0.91 },
+        { id: 'mhcknc1a-31', sectionId: 'sec-mhckn-chorus-1a', midi: 76, startBeat: 14.0, durationBeats: 1.5, velocity: 0.90 },
 
-        // ĐK 1B (2/4, 8 bars = 16 beats: Ô 41–48 Fine)
-        { id: 'ttc1b-1', sectionId: 'sec-tt-chorus-1b', midi: 76, startBeat: 0.0, durationBeats: 0.22, velocity: 0.89 },
-        { id: 'ttc1b-2', sectionId: 'sec-tt-chorus-1b', midi: 74, startBeat: 0.22, durationBeats: 0.22, velocity: 0.88 },
-        { id: 'ttc1b-3', sectionId: 'sec-tt-chorus-1b', midi: 72, startBeat: 0.44, durationBeats: 0.22, velocity: 0.88 },
-        { id: 'ttc1b-4', sectionId: 'sec-tt-chorus-1b', midi: 71, startBeat: 0.66, durationBeats: 0.24, velocity: 0.86 },
-        { id: 'ttc1b-5', sectionId: 'sec-tt-chorus-1b', midi: 69, startBeat: 0.9, durationBeats: 0.65, velocity: 0.89 },
-        { id: 'ttc1b-6', sectionId: 'sec-tt-chorus-1b', midi: 72, startBeat: 1.55, durationBeats: 0.65, velocity: 0.89 },
-        { id: 'ttc1b-7', sectionId: 'sec-tt-chorus-1b', midi: 74, startBeat: 2.2, durationBeats: 0.85, velocity: 0.91 },
-        { id: 'ttc1b-8', sectionId: 'sec-tt-chorus-1b', midi: 76, startBeat: 3.15, durationBeats: 0.4, velocity: 0.91 },
-        { id: 'ttc1b-9', sectionId: 'sec-tt-chorus-1b', midi: 79, startBeat: 3.55, durationBeats: 0.45, velocity: 0.92 },
-        { id: 'ttc1b-10', sectionId: 'sec-tt-chorus-1b', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.89 },
-        { id: 'ttc1b-11', sectionId: 'sec-tt-chorus-1b', midi: 74, startBeat: 4.45, durationBeats: 0.6, velocity: 0.91 },
-        { id: 'ttc1b-12', sectionId: 'sec-tt-chorus-1b', midi: 76, startBeat: 5.1, durationBeats: 0.3, velocity: 0.91 },
-        { id: 'ttc1b-13', sectionId: 'sec-tt-chorus-1b', midi: 79, startBeat: 5.4, durationBeats: 0.3, velocity: 0.92 },
-        { id: 'ttc1b-14', sectionId: 'sec-tt-chorus-1b', midi: 76, startBeat: 5.7, durationBeats: 0.3, velocity: 0.91 },
-        { id: 'ttc1b-15', sectionId: 'sec-tt-chorus-1b', midi: 72, startBeat: 6.0, durationBeats: 0.65, velocity: 0.89 },
-        { id: 'ttc1b-16', sectionId: 'sec-tt-chorus-1b', midi: 69, startBeat: 6.65, durationBeats: 0.75, velocity: 0.88 },
-        { id: 'ttc1b-17', sectionId: 'sec-tt-chorus-1b', midi: 67, startBeat: 7.5, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'ttc1b-18', sectionId: 'sec-tt-chorus-1b', midi: 69, startBeat: 8.0, durationBeats: 0.9, velocity: 0.89 },
-        { id: 'ttc1b-19', sectionId: 'sec-tt-chorus-1b', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.91 },
-        { id: 'ttc1b-20', sectionId: 'sec-tt-chorus-1b', midi: 74, startBeat: 10.0, durationBeats: 0.95, velocity: 0.91 },
-        { id: 'ttc1b-21', sectionId: 'sec-tt-chorus-1b', midi: 79, startBeat: 11.0, durationBeats: 1.0, velocity: 0.92 },
-        { id: 'ttc1b-22', sectionId: 'sec-tt-chorus-1b', midi: 81, startBeat: 12.0, durationBeats: 3.5, velocity: 0.94 },
+        // ĐK 1B (2/4, 8 bars = 16 beats Fine)
+        { id: 'mhcknc1b-1', sectionId: 'sec-mhckn-chorus-1b', midi: 76, startBeat: 0.0, durationBeats: 0.22, velocity: 0.90 },
+        { id: 'mhcknc1b-2', sectionId: 'sec-mhckn-chorus-1b', midi: 74, startBeat: 0.22, durationBeats: 0.22, velocity: 0.89 },
+        { id: 'mhcknc1b-3', sectionId: 'sec-mhckn-chorus-1b', midi: 72, startBeat: 0.44, durationBeats: 0.22, velocity: 0.89 },
+        { id: 'mhcknc1b-4', sectionId: 'sec-mhckn-chorus-1b', midi: 71, startBeat: 0.66, durationBeats: 0.24, velocity: 0.87 },
+        { id: 'mhcknc1b-5', sectionId: 'sec-mhckn-chorus-1b', midi: 69, startBeat: 0.9, durationBeats: 0.65, velocity: 0.90 },
+        { id: 'mhcknc1b-6', sectionId: 'sec-mhckn-chorus-1b', midi: 72, startBeat: 1.55, durationBeats: 0.65, velocity: 0.90 },
+        { id: 'mhcknc1b-7', sectionId: 'sec-mhckn-chorus-1b', midi: 74, startBeat: 2.2, durationBeats: 0.85, velocity: 0.92 },
+        { id: 'mhcknc1b-8', sectionId: 'sec-mhckn-chorus-1b', midi: 76, startBeat: 3.15, durationBeats: 0.4, velocity: 0.92 },
+        { id: 'mhcknc1b-9', sectionId: 'sec-mhckn-chorus-1b', midi: 79, startBeat: 3.55, durationBeats: 0.45, velocity: 0.93 },
+        { id: 'mhcknc1b-10', sectionId: 'sec-mhckn-chorus-1b', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.90 },
+        { id: 'mhcknc1b-11', sectionId: 'sec-mhckn-chorus-1b', midi: 74, startBeat: 4.45, durationBeats: 0.6, velocity: 0.92 },
+        { id: 'mhcknc1b-12', sectionId: 'sec-mhckn-chorus-1b', midi: 76, startBeat: 5.1, durationBeats: 0.3, velocity: 0.92 },
+        { id: 'mhcknc1b-13', sectionId: 'sec-mhckn-chorus-1b', midi: 79, startBeat: 5.4, durationBeats: 0.3, velocity: 0.93 },
+        { id: 'mhcknc1b-14', sectionId: 'sec-mhckn-chorus-1b', midi: 76, startBeat: 5.7, durationBeats: 0.3, velocity: 0.92 },
+        { id: 'mhcknc1b-15', sectionId: 'sec-mhckn-chorus-1b', midi: 72, startBeat: 6.0, durationBeats: 0.65, velocity: 0.90 },
+        { id: 'mhcknc1b-16', sectionId: 'sec-mhckn-chorus-1b', midi: 69, startBeat: 6.65, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'mhcknc1b-17', sectionId: 'sec-mhckn-chorus-1b', midi: 67, startBeat: 7.5, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'mhcknc1b-18', sectionId: 'sec-mhckn-chorus-1b', midi: 69, startBeat: 8.0, durationBeats: 0.9, velocity: 0.90 },
+        { id: 'mhcknc1b-19', sectionId: 'sec-mhckn-chorus-1b', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'mhcknc1b-20', sectionId: 'sec-mhckn-chorus-1b', midi: 74, startBeat: 10.0, durationBeats: 0.95, velocity: 0.92 },
+        { id: 'mhcknc1b-21', sectionId: 'sec-mhckn-chorus-1b', midi: 79, startBeat: 11.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'mhcknc1b-22', sectionId: 'sec-mhckn-chorus-1b', midi: 81, startBeat: 12.0, durationBeats: 3.5, velocity: 0.95 },
 
-        // Gian tấu Piano Solo (2/4, 8 bars = 16 beats: Ô 49–57)
-        { id: 'tti-1', sectionId: 'sec-tt-interlude', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'tti-2', sectionId: 'sec-tt-interlude', midi: 70, startBeat: 1.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'tti-3', sectionId: 'sec-tt-interlude', midi: 71, startBeat: 1.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'tti-4', sectionId: 'sec-tt-interlude', midi: 76, startBeat: 2.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'tti-5', sectionId: 'sec-tt-interlude', midi: 68, startBeat: 3.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'tti-6', sectionId: 'sec-tt-interlude', midi: 70, startBeat: 4.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'tti-7', sectionId: 'sec-tt-interlude', midi: 72, startBeat: 4.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'tti-8', sectionId: 'sec-tt-interlude', midi: 75, startBeat: 5.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'tti-9', sectionId: 'sec-tt-interlude', midi: 79, startBeat: 6.0, durationBeats: 1.5, velocity: 0.87 },
-        { id: 'tti-10', sectionId: 'sec-tt-interlude', midi: 72, startBeat: 7.5, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'tti-11', sectionId: 'sec-tt-interlude', midi: 74, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'tti-12', sectionId: 'sec-tt-interlude', midi: 76, startBeat: 8.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'tti-13', sectionId: 'sec-tt-interlude', midi: 79, startBeat: 9.0, durationBeats: 0.5, velocity: 0.85 },
-        { id: 'tti-14', sectionId: 'sec-tt-interlude', midi: 76, startBeat: 9.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'tti-15', sectionId: 'sec-tt-interlude', midi: 81, startBeat: 10.0, durationBeats: 0.5, velocity: 0.87 },
-        { id: 'tti-16', sectionId: 'sec-tt-interlude', midi: 83, startBeat: 10.5, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'tti-17', sectionId: 'sec-tt-interlude', midi: 84, startBeat: 11.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'tti-18', sectionId: 'sec-tt-interlude', midi: 83, startBeat: 11.5, durationBeats: 0.5, velocity: 0.87 },
-        { id: 'tti-19', sectionId: 'sec-tt-interlude', midi: 84, startBeat: 12.0, durationBeats: 0.25, velocity: 0.89 },
-        { id: 'tti-20', sectionId: 'sec-tt-interlude', midi: 83, startBeat: 12.25, durationBeats: 0.25, velocity: 0.87 },
-        { id: 'tti-21', sectionId: 'sec-tt-interlude', midi: 81, startBeat: 12.5, durationBeats: 0.25, velocity: 0.85 },
-        { id: 'tti-22', sectionId: 'sec-tt-interlude', midi: 79, startBeat: 12.75, durationBeats: 0.25, velocity: 0.84 },
-        { id: 'tti-23', sectionId: 'sec-tt-interlude', midi: 77, startBeat: 13.0, durationBeats: 0.25, velocity: 0.82 },
-        { id: 'tti-24', sectionId: 'sec-tt-interlude', midi: 76, startBeat: 13.25, durationBeats: 0.25, velocity: 0.80 },
-        { id: 'tti-25', sectionId: 'sec-tt-interlude', midi: 74, startBeat: 13.5, durationBeats: 0.25, velocity: 0.78 },
-        { id: 'tti-26', sectionId: 'sec-tt-interlude', midi: 72, startBeat: 13.75, durationBeats: 0.25, velocity: 0.76 },
-        { id: 'tti-27', sectionId: 'sec-tt-interlude', midi: 79, startBeat: 14.0, durationBeats: 1.5, velocity: 0.84 },
+        // Gian tấu Piano Solo (2/4, 8 bars = 16 beats — sparkling climb to C6 and gentle cascade)
+        { id: 'mhckni-1', sectionId: 'sec-mhckn-interlude', midi: 69, startBeat: 0.5, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhckni-2', sectionId: 'sec-mhckn-interlude', midi: 71, startBeat: 1.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhckni-3', sectionId: 'sec-mhckn-interlude', midi: 72, startBeat: 1.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhckni-4', sectionId: 'sec-mhckn-interlude', midi: 76, startBeat: 2.0, durationBeats: 1.0, velocity: 0.85 },
+        { id: 'mhckni-5', sectionId: 'sec-mhckn-interlude', midi: 68, startBeat: 3.5, durationBeats: 0.5, velocity: 0.79 },
+        { id: 'mhckni-6', sectionId: 'sec-mhckn-interlude', midi: 70, startBeat: 4.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhckni-7', sectionId: 'sec-mhckn-interlude', midi: 72, startBeat: 4.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhckni-8', sectionId: 'sec-mhckn-interlude', midi: 75, startBeat: 5.0, durationBeats: 1.0, velocity: 0.85 },
+        { id: 'mhckni-9', sectionId: 'sec-mhckn-interlude', midi: 79, startBeat: 6.0, durationBeats: 1.5, velocity: 0.88 },
+        { id: 'mhckni-10', sectionId: 'sec-mhckn-interlude', midi: 72, startBeat: 7.5, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhckni-11', sectionId: 'sec-mhckn-interlude', midi: 74, startBeat: 8.0, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhckni-12', sectionId: 'sec-mhckn-interlude', midi: 76, startBeat: 8.5, durationBeats: 0.5, velocity: 0.85 },
+        { id: 'mhckni-13', sectionId: 'sec-mhckn-interlude', midi: 79, startBeat: 9.0, durationBeats: 0.5, velocity: 0.86 },
+        { id: 'mhckni-14', sectionId: 'sec-mhckn-interlude', midi: 76, startBeat: 9.5, durationBeats: 0.5, velocity: 0.85 },
+        { id: 'mhckni-15', sectionId: 'sec-mhckn-interlude', midi: 81, startBeat: 10.0, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'mhckni-16', sectionId: 'sec-mhckn-interlude', midi: 83, startBeat: 10.5, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'mhckni-17', sectionId: 'sec-mhckn-interlude', midi: 84, startBeat: 11.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'mhckni-18', sectionId: 'sec-mhckn-interlude', midi: 83, startBeat: 11.5, durationBeats: 0.5, velocity: 0.88 },
+        { id: 'mhckni-19', sectionId: 'sec-mhckn-interlude', midi: 84, startBeat: 12.0, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'mhckni-20', sectionId: 'sec-mhckn-interlude', midi: 83, startBeat: 12.25, durationBeats: 0.25, velocity: 0.88 },
+        { id: 'mhckni-21', sectionId: 'sec-mhckn-interlude', midi: 81, startBeat: 12.5, durationBeats: 0.25, velocity: 0.86 },
+        { id: 'mhckni-22', sectionId: 'sec-mhckn-interlude', midi: 79, startBeat: 12.75, durationBeats: 0.25, velocity: 0.85 },
+        { id: 'mhckni-23', sectionId: 'sec-mhckn-interlude', midi: 77, startBeat: 13.0, durationBeats: 0.25, velocity: 0.83 },
+        { id: 'mhckni-24', sectionId: 'sec-mhckn-interlude', midi: 76, startBeat: 13.25, durationBeats: 0.25, velocity: 0.81 },
+        { id: 'mhckni-25', sectionId: 'sec-mhckn-interlude', midi: 74, startBeat: 13.5, durationBeats: 0.25, velocity: 0.79 },
+        { id: 'mhckni-26', sectionId: 'sec-mhckn-interlude', midi: 72, startBeat: 13.75, durationBeats: 0.25, velocity: 0.77 },
+        { id: 'mhckni-27', sectionId: 'sec-mhckn-interlude', midi: 79, startBeat: 14.0, durationBeats: 1.5, velocity: 0.85 },
 
-        // Bridge 1 (2/4, 8 bars = 16 beats: Ô 58–64)
-        { id: 'ttba-1', sectionId: 'sec-tt-bridge-a', midi: 65, startBeat: 0.75, durationBeats: 0.4, velocity: 0.84 },
-        { id: 'ttba-2', sectionId: 'sec-tt-bridge-a', midi: 67, startBeat: 1.15, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'ttba-3', sectionId: 'sec-tt-bridge-a', midi: 69, startBeat: 1.55, durationBeats: 0.45, velocity: 0.87 },
-        { id: 'ttba-4', sectionId: 'sec-tt-bridge-a', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'ttba-5', sectionId: 'sec-tt-bridge-a', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'ttba-6', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.83 },
-        { id: 'ttba-7', sectionId: 'sec-tt-bridge-a', midi: 67, startBeat: 4.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'ttba-8', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 4.75, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttba-9', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 5.25, durationBeats: 0.75, velocity: 0.83 },
-        { id: 'ttba-10', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 6.0, durationBeats: 2.0, velocity: 0.84 },
-        { id: 'ttba-11', sectionId: 'sec-tt-bridge-a', midi: 62, startBeat: 8.75, durationBeats: 0.4, velocity: 0.81 },
-        { id: 'ttba-12', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 9.15, durationBeats: 0.4, velocity: 0.83 },
-        { id: 'ttba-13', sectionId: 'sec-tt-bridge-a', midi: 65, startBeat: 9.55, durationBeats: 0.45, velocity: 0.84 },
-        { id: 'ttba-14', sectionId: 'sec-tt-bridge-a', midi: 65, startBeat: 10.0, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'ttba-15', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 10.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttba-16', sectionId: 'sec-tt-bridge-a', midi: 62, startBeat: 11.0, durationBeats: 0.33, velocity: 0.81 },
-        { id: 'ttba-17', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 11.33, durationBeats: 0.33, velocity: 0.83 },
-        { id: 'ttba-18', sectionId: 'sec-tt-bridge-a', midi: 62, startBeat: 11.66, durationBeats: 0.34, velocity: 0.81 },
-        { id: 'ttba-19', sectionId: 'sec-tt-bridge-a', midi: 60, startBeat: 12.0, durationBeats: 0.65, velocity: 0.80 },
-        { id: 'ttba-20', sectionId: 'sec-tt-bridge-a', midi: 62, startBeat: 12.65, durationBeats: 0.65, velocity: 0.81 },
-        { id: 'ttba-21', sectionId: 'sec-tt-bridge-a', midi: 64, startBeat: 13.3, durationBeats: 2.2, velocity: 0.84 },
+        // Bridge 1 (2/4, 8 bars = 16 beats)
+        { id: 'mhcknba-1', sectionId: 'sec-mhckn-bridge-a', midi: 65, startBeat: 0.75, durationBeats: 0.4, velocity: 0.84 },
+        { id: 'mhcknba-2', sectionId: 'sec-mhckn-bridge-a', midi: 67, startBeat: 1.15, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'mhcknba-3', sectionId: 'sec-mhckn-bridge-a', midi: 69, startBeat: 1.55, durationBeats: 0.45, velocity: 0.87 },
+        { id: 'mhcknba-4', sectionId: 'sec-mhckn-bridge-a', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'mhcknba-5', sectionId: 'sec-mhckn-bridge-a', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'mhcknba-6', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.83 },
+        { id: 'mhcknba-7', sectionId: 'sec-mhckn-bridge-a', midi: 67, startBeat: 4.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'mhcknba-8', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 4.75, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknba-9', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 5.25, durationBeats: 0.75, velocity: 0.83 },
+        { id: 'mhcknba-10', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 6.0, durationBeats: 2.0, velocity: 0.84 },
+        { id: 'mhcknba-11', sectionId: 'sec-mhckn-bridge-a', midi: 62, startBeat: 8.75, durationBeats: 0.4, velocity: 0.81 },
+        { id: 'mhcknba-12', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 9.15, durationBeats: 0.4, velocity: 0.83 },
+        { id: 'mhcknba-13', sectionId: 'sec-mhckn-bridge-a', midi: 65, startBeat: 9.55, durationBeats: 0.45, velocity: 0.84 },
+        { id: 'mhcknba-14', sectionId: 'sec-mhckn-bridge-a', midi: 65, startBeat: 10.0, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'mhcknba-15', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 10.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknba-16', sectionId: 'sec-mhckn-bridge-a', midi: 62, startBeat: 11.0, durationBeats: 0.33, velocity: 0.81 },
+        { id: 'mhcknba-17', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 11.33, durationBeats: 0.33, velocity: 0.83 },
+        { id: 'mhcknba-18', sectionId: 'sec-mhckn-bridge-a', midi: 62, startBeat: 11.66, durationBeats: 0.34, velocity: 0.81 },
+        { id: 'mhcknba-19', sectionId: 'sec-mhckn-bridge-a', midi: 60, startBeat: 12.0, durationBeats: 0.65, velocity: 0.80 },
+        { id: 'mhcknba-20', sectionId: 'sec-mhckn-bridge-a', midi: 62, startBeat: 12.65, durationBeats: 0.65, velocity: 0.81 },
+        { id: 'mhcknba-21', sectionId: 'sec-mhckn-bridge-a', midi: 64, startBeat: 13.3, durationBeats: 2.2, velocity: 0.84 },
 
-        // Bridge 2 (2/4, 8 bars = 16 beats: Ô 65–72 -> D.S. al Fine)
-        { id: 'ttbb-1', sectionId: 'sec-tt-bridge-b', midi: 65, startBeat: 0.75, durationBeats: 0.4, velocity: 0.85 },
-        { id: 'ttbb-2', sectionId: 'sec-tt-bridge-b', midi: 67, startBeat: 1.15, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'ttbb-3', sectionId: 'sec-tt-bridge-b', midi: 69, startBeat: 1.55, durationBeats: 0.45, velocity: 0.88 },
-        { id: 'ttbb-4', sectionId: 'sec-tt-bridge-b', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'ttbb-5', sectionId: 'sec-tt-bridge-b', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.85 },
-        { id: 'ttbb-6', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.83 },
-        { id: 'ttbb-7', sectionId: 'sec-tt-bridge-b', midi: 67, startBeat: 4.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'ttbb-8', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 4.75, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttbb-9', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 5.25, durationBeats: 0.75, velocity: 0.83 },
-        { id: 'ttbb-10', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 6.0, durationBeats: 1.75, velocity: 0.85 },
-        { id: 'ttbb-11', sectionId: 'sec-tt-bridge-b', midi: 62, startBeat: 8.25, durationBeats: 0.4, velocity: 0.81 },
-        { id: 'ttbb-12', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 8.65, durationBeats: 0.4, velocity: 0.83 },
-        { id: 'ttbb-13', sectionId: 'sec-tt-bridge-b', midi: 65, startBeat: 9.05, durationBeats: 0.45, velocity: 0.85 },
-        { id: 'ttbb-14', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 9.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttbb-15', sectionId: 'sec-tt-bridge-b', midi: 62, startBeat: 10.0, durationBeats: 0.5, velocity: 0.81 },
-        { id: 'ttbb-16', sectionId: 'sec-tt-bridge-b', midi: 64, startBeat: 10.5, durationBeats: 0.5, velocity: 0.83 },
-        { id: 'ttbb-17', sectionId: 'sec-tt-bridge-b', midi: 67, startBeat: 11.0, durationBeats: 0.9, velocity: 0.86 },
-        { id: 'ttbb-18', sectionId: 'sec-tt-bridge-b', midi: 69, startBeat: 12.0, durationBeats: 1.8, velocity: 0.88 },
-        { id: 'ttbb-19', sectionId: 'sec-tt-bridge-b', midi: 69, startBeat: 14.0, durationBeats: 1.25, velocity: 0.86 },
-        { id: 'ttbb-20', sectionId: 'sec-tt-bridge-b', midi: 76, startBeat: 15.35, durationBeats: 0.3, velocity: 0.86 },
-        { id: 'ttbb-21', sectionId: 'sec-tt-bridge-b', midi: 74, startBeat: 15.65, durationBeats: 0.3, velocity: 0.85 },
+        // Bridge 2 (2/4, 8 bars = 16 beats -> D.S. al Fine)
+        { id: 'mhcknbb-1', sectionId: 'sec-mhckn-bridge-b', midi: 65, startBeat: 0.75, durationBeats: 0.4, velocity: 0.85 },
+        { id: 'mhcknbb-2', sectionId: 'sec-mhckn-bridge-b', midi: 67, startBeat: 1.15, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'mhcknbb-3', sectionId: 'sec-mhckn-bridge-b', midi: 69, startBeat: 1.55, durationBeats: 0.45, velocity: 0.88 },
+        { id: 'mhcknbb-4', sectionId: 'sec-mhckn-bridge-b', midi: 67, startBeat: 2.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'mhcknbb-5', sectionId: 'sec-mhckn-bridge-b', midi: 65, startBeat: 2.75, durationBeats: 0.5, velocity: 0.85 },
+        { id: 'mhcknbb-6', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 3.25, durationBeats: 0.75, velocity: 0.83 },
+        { id: 'mhcknbb-7', sectionId: 'sec-mhckn-bridge-b', midi: 67, startBeat: 4.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'mhcknbb-8', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 4.75, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknbb-9', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 5.25, durationBeats: 0.75, velocity: 0.83 },
+        { id: 'mhcknbb-10', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 6.0, durationBeats: 1.75, velocity: 0.85 },
+        { id: 'mhcknbb-11', sectionId: 'sec-mhckn-bridge-b', midi: 62, startBeat: 8.25, durationBeats: 0.4, velocity: 0.81 },
+        { id: 'mhcknbb-12', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 8.65, durationBeats: 0.4, velocity: 0.83 },
+        { id: 'mhcknbb-13', sectionId: 'sec-mhckn-bridge-b', midi: 65, startBeat: 9.05, durationBeats: 0.45, velocity: 0.85 },
+        { id: 'mhcknbb-14', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 9.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknbb-15', sectionId: 'sec-mhckn-bridge-b', midi: 62, startBeat: 10.0, durationBeats: 0.5, velocity: 0.81 },
+        { id: 'mhcknbb-16', sectionId: 'sec-mhckn-bridge-b', midi: 64, startBeat: 10.5, durationBeats: 0.5, velocity: 0.83 },
+        { id: 'mhcknbb-17', sectionId: 'sec-mhckn-bridge-b', midi: 67, startBeat: 11.0, durationBeats: 0.9, velocity: 0.86 },
+        { id: 'mhcknbb-18', sectionId: 'sec-mhckn-bridge-b', midi: 69, startBeat: 12.0, durationBeats: 1.8, velocity: 0.88 },
+        { id: 'mhcknbb-19', sectionId: 'sec-mhckn-bridge-b', midi: 69, startBeat: 14.0, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'mhcknbb-20', sectionId: 'sec-mhckn-bridge-b', midi: 76, startBeat: 15.35, durationBeats: 0.3, velocity: 0.86 },
+        { id: 'mhcknbb-21', sectionId: 'sec-mhckn-bridge-b', midi: 74, startBeat: 15.65, durationBeats: 0.3, velocity: 0.85 },
 
         // ĐK 2A (D.S. al Fine, 2/4, 8 bars = 16 beats)
-        { id: 'ttc2a-1', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 0.0, durationBeats: 0.2, velocity: 0.89 },
-        { id: 'ttc2a-2', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 0.2, durationBeats: 0.2, velocity: 0.89 },
-        { id: 'ttc2a-3', sectionId: 'sec-tt-chorus-2a', midi: 72, startBeat: 0.4, durationBeats: 0.2, velocity: 0.89 },
-        { id: 'ttc2a-4', sectionId: 'sec-tt-chorus-2a', midi: 69, startBeat: 0.6, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'ttc2a-5', sectionId: 'sec-tt-chorus-2a', midi: 72, startBeat: 1.1, durationBeats: 0.45, velocity: 0.91 },
-        { id: 'ttc2a-6', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 1.55, durationBeats: 0.45, velocity: 0.92 },
-        { id: 'ttc2a-7', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 2.0, durationBeats: 0.9, velocity: 0.92 },
-        { id: 'ttc2a-8', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 3.0, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'ttc2a-9', sectionId: 'sec-tt-chorus-2a', midi: 79, startBeat: 3.5, durationBeats: 0.5, velocity: 0.94 },
-        { id: 'ttc2a-10', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.91 },
-        { id: 'ttc2a-11', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 4.45, durationBeats: 0.7, velocity: 0.92 },
-        { id: 'ttc2a-12', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 5.2, durationBeats: 0.4, velocity: 0.92 },
-        { id: 'ttc2a-13', sectionId: 'sec-tt-chorus-2a', midi: 79, startBeat: 5.6, durationBeats: 0.4, velocity: 0.94 },
-        { id: 'ttc2a-14', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 6.0, durationBeats: 0.4, velocity: 0.92 },
-        { id: 'ttc2a-15', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 6.4, durationBeats: 0.4, velocity: 0.91 },
-        { id: 'ttc2a-16', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 6.8, durationBeats: 1.0, velocity: 0.92 },
-        { id: 'ttc2a-17', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 8.0, durationBeats: 0.25, velocity: 0.91 },
-        { id: 'ttc2a-18', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 8.25, durationBeats: 0.25, velocity: 0.89 },
-        { id: 'ttc2a-19', sectionId: 'sec-tt-chorus-2a', midi: 72, startBeat: 8.5, durationBeats: 0.25, velocity: 0.89 },
-        { id: 'ttc2a-20', sectionId: 'sec-tt-chorus-2a', midi: 71, startBeat: 8.75, durationBeats: 0.25, velocity: 0.88 },
-        { id: 'ttc2a-21', sectionId: 'sec-tt-chorus-2a', midi: 69, startBeat: 9.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'ttc2a-22', sectionId: 'sec-tt-chorus-2a', midi: 72, startBeat: 9.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'ttc2a-23', sectionId: 'sec-tt-chorus-2a', midi: 74, startBeat: 10.0, durationBeats: 0.9, velocity: 0.92 },
-        { id: 'ttc2a-24', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 11.0, durationBeats: 0.33, velocity: 0.92 },
-        { id: 'ttc2a-25', sectionId: 'sec-tt-chorus-2a', midi: 79, startBeat: 11.33, durationBeats: 0.33, velocity: 0.94 },
-        { id: 'ttc2a-26', sectionId: 'sec-tt-chorus-2a', midi: 84, startBeat: 11.66, durationBeats: 0.34, velocity: 0.95 },
-        { id: 'ttc2a-27', sectionId: 'sec-tt-chorus-2a', midi: 83, startBeat: 12.0, durationBeats: 0.55, velocity: 0.94 },
-        { id: 'ttc2a-28', sectionId: 'sec-tt-chorus-2a', midi: 84, startBeat: 12.55, durationBeats: 0.45, velocity: 0.95 },
-        { id: 'ttc2a-29', sectionId: 'sec-tt-chorus-2a', midi: 83, startBeat: 13.0, durationBeats: 0.45, velocity: 0.94 },
-        { id: 'ttc2a-30', sectionId: 'sec-tt-chorus-2a', midi: 79, startBeat: 13.45, durationBeats: 0.55, velocity: 0.92 },
-        { id: 'ttc2a-31', sectionId: 'sec-tt-chorus-2a', midi: 76, startBeat: 14.0, durationBeats: 1.5, velocity: 0.91 },
+        { id: 'mhcknc2a-1', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 0.0, durationBeats: 0.2, velocity: 0.90 },
+        { id: 'mhcknc2a-2', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 0.2, durationBeats: 0.2, velocity: 0.90 },
+        { id: 'mhcknc2a-3', sectionId: 'sec-mhckn-chorus-2a', midi: 72, startBeat: 0.4, durationBeats: 0.2, velocity: 0.90 },
+        { id: 'mhcknc2a-4', sectionId: 'sec-mhckn-chorus-2a', midi: 69, startBeat: 0.6, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'mhcknc2a-5', sectionId: 'sec-mhckn-chorus-2a', midi: 72, startBeat: 1.1, durationBeats: 0.45, velocity: 0.92 },
+        { id: 'mhcknc2a-6', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 1.55, durationBeats: 0.45, velocity: 0.93 },
+        { id: 'mhcknc2a-7', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 2.0, durationBeats: 0.9, velocity: 0.93 },
+        { id: 'mhcknc2a-8', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 3.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'mhcknc2a-9', sectionId: 'sec-mhckn-chorus-2a', midi: 79, startBeat: 3.5, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'mhcknc2a-10', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.92 },
+        { id: 'mhcknc2a-11', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 4.45, durationBeats: 0.7, velocity: 0.93 },
+        { id: 'mhcknc2a-12', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 5.2, durationBeats: 0.4, velocity: 0.93 },
+        { id: 'mhcknc2a-13', sectionId: 'sec-mhckn-chorus-2a', midi: 79, startBeat: 5.6, durationBeats: 0.4, velocity: 0.95 },
+        { id: 'mhcknc2a-14', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 6.0, durationBeats: 0.4, velocity: 0.93 },
+        { id: 'mhcknc2a-15', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 6.4, durationBeats: 0.4, velocity: 0.92 },
+        { id: 'mhcknc2a-16', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 6.8, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'mhcknc2a-17', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 8.0, durationBeats: 0.25, velocity: 0.92 },
+        { id: 'mhcknc2a-18', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 8.25, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'mhcknc2a-19', sectionId: 'sec-mhckn-chorus-2a', midi: 72, startBeat: 8.5, durationBeats: 0.25, velocity: 0.90 },
+        { id: 'mhcknc2a-20', sectionId: 'sec-mhckn-chorus-2a', midi: 71, startBeat: 8.75, durationBeats: 0.25, velocity: 0.89 },
+        { id: 'mhcknc2a-21', sectionId: 'sec-mhckn-chorus-2a', midi: 69, startBeat: 9.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'mhcknc2a-22', sectionId: 'sec-mhckn-chorus-2a', midi: 72, startBeat: 9.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'mhcknc2a-23', sectionId: 'sec-mhckn-chorus-2a', midi: 74, startBeat: 10.0, durationBeats: 0.9, velocity: 0.93 },
+        { id: 'mhcknc2a-24', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 11.0, durationBeats: 0.33, velocity: 0.93 },
+        { id: 'mhcknc2a-25', sectionId: 'sec-mhckn-chorus-2a', midi: 79, startBeat: 11.33, durationBeats: 0.33, velocity: 0.95 },
+        { id: 'mhcknc2a-26', sectionId: 'sec-mhckn-chorus-2a', midi: 84, startBeat: 11.66, durationBeats: 0.34, velocity: 0.96 },
+        { id: 'mhcknc2a-27', sectionId: 'sec-mhckn-chorus-2a', midi: 83, startBeat: 12.0, durationBeats: 0.55, velocity: 0.95 },
+        { id: 'mhcknc2a-28', sectionId: 'sec-mhckn-chorus-2a', midi: 84, startBeat: 12.55, durationBeats: 0.45, velocity: 0.96 },
+        { id: 'mhcknc2a-29', sectionId: 'sec-mhckn-chorus-2a', midi: 83, startBeat: 13.0, durationBeats: 0.45, velocity: 0.95 },
+        { id: 'mhcknc2a-30', sectionId: 'sec-mhckn-chorus-2a', midi: 79, startBeat: 13.45, durationBeats: 0.55, velocity: 0.93 },
+        { id: 'mhcknc2a-31', sectionId: 'sec-mhckn-chorus-2a', midi: 76, startBeat: 14.0, durationBeats: 1.5, velocity: 0.92 },
 
-        // ĐK 2B (Fine: Để lại tháng tư mình anh, 2/4, 8 bars = 16 beats)
-        { id: 'ttc2b-1', sectionId: 'sec-tt-chorus-2b', midi: 76, startBeat: 0.0, durationBeats: 0.22, velocity: 0.92 },
-        { id: 'ttc2b-2', sectionId: 'sec-tt-chorus-2b', midi: 74, startBeat: 0.22, durationBeats: 0.22, velocity: 0.90 },
-        { id: 'ttc2b-3', sectionId: 'sec-tt-chorus-2b', midi: 72, startBeat: 0.44, durationBeats: 0.22, velocity: 0.90 },
-        { id: 'ttc2b-4', sectionId: 'sec-tt-chorus-2b', midi: 71, startBeat: 0.66, durationBeats: 0.24, velocity: 0.88 },
-        { id: 'ttc2b-5', sectionId: 'sec-tt-chorus-2b', midi: 69, startBeat: 0.9, durationBeats: 0.65, velocity: 0.92 },
-        { id: 'ttc2b-6', sectionId: 'sec-tt-chorus-2b', midi: 72, startBeat: 1.55, durationBeats: 0.65, velocity: 0.92 },
-        { id: 'ttc2b-7', sectionId: 'sec-tt-chorus-2b', midi: 74, startBeat: 2.2, durationBeats: 0.85, velocity: 0.93 },
-        { id: 'ttc2b-8', sectionId: 'sec-tt-chorus-2b', midi: 76, startBeat: 3.15, durationBeats: 0.4, velocity: 0.93 },
-        { id: 'ttc2b-9', sectionId: 'sec-tt-chorus-2b', midi: 79, startBeat: 3.55, durationBeats: 0.45, velocity: 0.95 },
-        { id: 'ttc2b-10', sectionId: 'sec-tt-chorus-2b', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.92 },
-        { id: 'ttc2b-11', sectionId: 'sec-tt-chorus-2b', midi: 74, startBeat: 4.45, durationBeats: 0.6, velocity: 0.93 },
-        { id: 'ttc2b-12', sectionId: 'sec-tt-chorus-2b', midi: 76, startBeat: 5.1, durationBeats: 0.3, velocity: 0.93 },
-        { id: 'ttc2b-13', sectionId: 'sec-tt-chorus-2b', midi: 79, startBeat: 5.4, durationBeats: 0.3, velocity: 0.95 },
-        { id: 'ttc2b-14', sectionId: 'sec-tt-chorus-2b', midi: 76, startBeat: 5.7, durationBeats: 0.3, velocity: 0.93 },
-        { id: 'ttc2b-15', sectionId: 'sec-tt-chorus-2b', midi: 72, startBeat: 6.0, durationBeats: 0.65, velocity: 0.92 },
-        { id: 'ttc2b-16', sectionId: 'sec-tt-chorus-2b', midi: 69, startBeat: 6.65, durationBeats: 0.75, velocity: 0.90 },
-        { id: 'ttc2b-17', sectionId: 'sec-tt-chorus-2b', midi: 67, startBeat: 7.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'ttc2b-18', sectionId: 'sec-tt-chorus-2b', midi: 69, startBeat: 8.0, durationBeats: 0.9, velocity: 0.92 },
-        { id: 'ttc2b-19', sectionId: 'sec-tt-chorus-2b', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.93 },
-        { id: 'ttc2b-20', sectionId: 'sec-tt-chorus-2b', midi: 74, startBeat: 10.0, durationBeats: 0.95, velocity: 0.93 },
-        { id: 'ttc2b-21', sectionId: 'sec-tt-chorus-2b', midi: 79, startBeat: 11.0, durationBeats: 1.0, velocity: 0.95 },
-        { id: 'ttc2b-22', sectionId: 'sec-tt-chorus-2b', midi: 81, startBeat: 12.0, durationBeats: 3.5, velocity: 0.88 },
+        // ĐK 2B (Fine: Để lại mùa hoa mình tôi, 2/4, 8 bars = 16 beats)
+        { id: 'mhcknc2b-1', sectionId: 'sec-mhckn-chorus-2b', midi: 76, startBeat: 0.0, durationBeats: 0.22, velocity: 0.93 },
+        { id: 'mhcknc2b-2', sectionId: 'sec-mhckn-chorus-2b', midi: 74, startBeat: 0.22, durationBeats: 0.22, velocity: 0.91 },
+        { id: 'mhcknc2b-3', sectionId: 'sec-mhckn-chorus-2b', midi: 72, startBeat: 0.44, durationBeats: 0.22, velocity: 0.91 },
+        { id: 'mhcknc2b-4', sectionId: 'sec-mhckn-chorus-2b', midi: 71, startBeat: 0.66, durationBeats: 0.24, velocity: 0.89 },
+        { id: 'mhcknc2b-5', sectionId: 'sec-mhckn-chorus-2b', midi: 69, startBeat: 0.9, durationBeats: 0.65, velocity: 0.93 },
+        { id: 'mhcknc2b-6', sectionId: 'sec-mhckn-chorus-2b', midi: 72, startBeat: 1.55, durationBeats: 0.65, velocity: 0.93 },
+        { id: 'mhcknc2b-7', sectionId: 'sec-mhckn-chorus-2b', midi: 74, startBeat: 2.2, durationBeats: 0.85, velocity: 0.94 },
+        { id: 'mhcknc2b-8', sectionId: 'sec-mhckn-chorus-2b', midi: 76, startBeat: 3.15, durationBeats: 0.4, velocity: 0.94 },
+        { id: 'mhcknc2b-9', sectionId: 'sec-mhckn-chorus-2b', midi: 79, startBeat: 3.55, durationBeats: 0.45, velocity: 0.96 },
+        { id: 'mhcknc2b-10', sectionId: 'sec-mhckn-chorus-2b', midi: 74, startBeat: 4.0, durationBeats: 0.45, velocity: 0.93 },
+        { id: 'mhcknc2b-11', sectionId: 'sec-mhckn-chorus-2b', midi: 74, startBeat: 4.45, durationBeats: 0.6, velocity: 0.94 },
+        { id: 'mhcknc2b-12', sectionId: 'sec-mhckn-chorus-2b', midi: 76, startBeat: 5.1, durationBeats: 0.3, velocity: 0.94 },
+        { id: 'mhcknc2b-13', sectionId: 'sec-mhckn-chorus-2b', midi: 79, startBeat: 5.4, durationBeats: 0.3, velocity: 0.96 },
+        { id: 'mhcknc2b-14', sectionId: 'sec-mhckn-chorus-2b', midi: 76, startBeat: 5.7, durationBeats: 0.3, velocity: 0.94 },
+        { id: 'mhcknc2b-15', sectionId: 'sec-mhckn-chorus-2b', midi: 72, startBeat: 6.0, durationBeats: 0.65, velocity: 0.93 },
+        { id: 'mhcknc2b-16', sectionId: 'sec-mhckn-chorus-2b', midi: 69, startBeat: 6.65, durationBeats: 0.75, velocity: 0.91 },
+        { id: 'mhcknc2b-17', sectionId: 'sec-mhckn-chorus-2b', midi: 67, startBeat: 7.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'mhcknc2b-18', sectionId: 'sec-mhckn-chorus-2b', midi: 69, startBeat: 8.0, durationBeats: 0.9, velocity: 0.93 },
+        { id: 'mhcknc2b-19', sectionId: 'sec-mhckn-chorus-2b', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.94 },
+        { id: 'mhcknc2b-20', sectionId: 'sec-mhckn-chorus-2b', midi: 74, startBeat: 10.0, durationBeats: 0.95, velocity: 0.94 },
+        { id: 'mhcknc2b-21', sectionId: 'sec-mhckn-chorus-2b', midi: 79, startBeat: 11.0, durationBeats: 1.0, velocity: 0.96 },
+        { id: 'mhcknc2b-22', sectionId: 'sec-mhckn-chorus-2b', midi: 81, startBeat: 12.0, durationBeats: 3.5, velocity: 0.89 },
       ],
     },
     {
@@ -4481,8 +4451,8 @@ export function createStarterDrafts(): SketchpadDraft[] {
       ],
     },
     {
-      id: 'draft-hai-trinh-tan-vo',
-      title: 'Hải Trình Tan Vỡ — Phạm Anh Duy & Trungg I.U (Tone Am)',
+      id: 'draft-con-song-lac-ben-bo',
+      title: 'Con Sóng Lạc Bến Bờ (Ballad Tự Sự · Tone Am)',
       keyRoot: 'A',
       scaleMode: 'minor',
       timeSignature: '4/4',
@@ -4501,7 +4471,7 @@ export function createStarterDrafts(): SketchpadDraft[] {
       updatedAt: now + 45_000,
       sections: [
         {
-          id: 'sec-httv-intro',
+          id: 'sec-cslb-intro',
           kind: 'Intro',
           label: 'Intro — Piano Tự Sự (Tone Am · 4/4)',
           bars: 4,
@@ -4516,15 +4486,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-v1',
+          id: 'sec-cslb-v1',
           kind: 'Verse',
-          label: 'Verse 1 — Mỗi Khi Người Hối Hận',
+          label: 'Verse 1 — Đêm Khuya Nhìn Mưa Rơi',
           bars: 8,
           text:
-            '[Dm7]Mỗi khi người hối hận vì mọi việc không vui xảy [G]ra\n' +
-            '[C]Lúc ấy nhắm mắt, lau đôi mi khô, [F]tất cả sẽ qua\n' +
-            '[Dm7]Đừng thấy khó xử, cũng dễ hiểu [E7]thôi\n' +
-            '[Am]Cứ dần rời xa, [A7]sao phải khóc?',
+            '[Dm7]Đêm khuya nhìn mưa rơi lặng lẽ bên hiên nhà [G]xưa\n' +
+            '[C]Nhắm mắt nghe gió về qua khe cửa, [F]nỗi nhớ chưa phai\n' +
+            '[Dm7]Chẳng trách ai đâu, chỉ thương đời [E7]mình\n' +
+            '[Am]Lạc bước xa nhau, [A7]biết nói chi?',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-1' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'pinch-plucked' },
@@ -4537,15 +4507,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-pre',
+          id: 'sec-cslb-pre',
           kind: 'Pre-Chorus',
-          label: 'Verse 1B — Anh Đã Biết Trước',
+          label: 'Verse 1B — Chuyện Mình Sâu Đậm',
           bars: 8,
           text:
-            '[Dm7]Anh đã biết trước rằng chuyện tụi mình ra [G]nông nỗi này\n' +
-            '[C]Chắc do hai ta chẳng [A7]gặp may\n' +
-            '[Dm7]Gặp nhau, yêu nhau đến [E7]vậy…\n' +
-            '[Am]Giờ đành phải ôm [E7]đớn đau này',
+            '[Dm7]Tôi vẫn biết trước ngày mai chẳng còn [G]chung một lối\n' +
+            '[C]Chắc do hai ta lỡ [A7]nhịp thương\n' +
+            '[Dm7]Chuyện mình sâu đậm đến [E7]thế…\n' +
+            '[Am]Sao đành ôm trọn [E7]xót xa này',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-2' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'rising-arp' },
@@ -4558,15 +4528,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-v2',
+          id: 'sec-cslb-v2',
           kind: 'Verse',
-          label: 'Verse 2 — Chiều Dần Buông, Bão Lòng',
+          label: 'Verse 2 — Hoàng Hôn Buông Rơi',
           bars: 8,
           text:
-            '[Dm7]Chiều dần buông, chiều vương, vương [G]theo bóng người\n' +
-            '[C]Bỗng mưa rơi nặng hạt trong [F]đôi mắt anh\n' +
-            '[Dm7]Đại dương gập ghềnh, sóng [E7]vỗ lênh đênh\n' +
-            '[Am]Những cơn bão [A7]lòng...',
+            '[Dm7]Hoàng hôn buông rơi, tan nhanh [G]theo làn mây\n' +
+            '[C]Ánh mắt sâu buồn lặng yên trong [F]chiều gió lay\n' +
+            '[Dm7]Biển rộng mênh mang, con [E7]nước dâng đầy\n' +
+            '[Am]Cuốn trôi bao [A7]mộng...',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'lofi-broken' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'ballad-wave' },
@@ -4579,15 +4549,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-chorus-1',
+          id: 'sec-cslb-chorus-1',
           kind: 'Chorus',
-          label: 'Điệp Khúc 1 — Hải Trình Tan Vỡ',
+          label: 'Điệp Khúc 1 — Đời Người Như Con Sóng',
           bars: 8,
           text:
-            '[Dm7]Dòng đời như giông tố, nối tiếp, nối tiếp từng [G]chặng đau\n' +
-            '[C]Hải trình tan vỡ, sao ta viết tiếp đoạn [F]đường sau?\n' +
-            '[Dm7]Để lại cho nhau nụ cười kèm theo hối [E7]tiếc một thời\n' +
-            '[Am]Chìm vào vực sâu [A7]cô đơn',
+            '[Dm7]Đời người như con sóng, nối tiếp, nối tiếp xô [G]vào đêm\n' +
+            '[C]Lòng này còn thương nhớ, sao ta bước hết đoạn [F]đường xa?\n' +
+            '[Dm7]Gửi lại cho nhau nụ cười đọng theo nuối [E7]tiếc một thời\n' +
+            '[Am]Trôi vào đại dương [A7]lặng im',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-3' },
@@ -4600,15 +4570,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-chorus-2',
+          id: 'sec-cslb-chorus-2',
           kind: 'Chorus',
-          label: 'Điệp Khúc 2 — Con Thuyền Nhỏ Chênh Vênh',
+          label: 'Điệp Khúc 2 — Con Đò Nhỏ Chênh Vênh',
           bars: 8,
           text:
-            '[Dm7]Anh trên con thuyền nhỏ chênh vênh đuổi [G]bóng em\n' +
-            '[C]Đang rời khỏi thế giới chúng ta [A7]đã từng\n' +
-            '[Dm7]Nhìn xem ai đang cố [E7]bơi về nơi\n' +
-            '[Am]Vết thương chưa [E7]lành...',
+            '[Dm7]Tôi trên con đò nhỏ chênh vênh gọi [G]gió khơi\n' +
+            '[C]Đang trôi xa khỏi bến xưa ta [A7]đã từng\n' +
+            '[Dm7]Chẳng biết ai đang cố [E7]quay về nơi\n' +
+            '[Am]Tháng năm chưa [E7]tàn...',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'rich-block' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'arp-ballad-drive' },
@@ -4621,15 +4591,15 @@ export function createStarterDrafts(): SketchpadDraft[] {
           ],
         },
         {
-          id: 'sec-httv-outro',
+          id: 'sec-cslb-outro',
           kind: 'Outro',
-          label: 'Bridge & Outro — Con Thuyền Nhỏ Ngoài Khơi',
+          label: 'Bridge & Outro — Con Đò Nhỏ Ngoài Khơi',
           bars: 8,
           text:
-            '[Dm7]Những cơn sóng lớn vẫn [G]giày vò\n' +
-            '[Cmaj7]Con thuyền nhỏ ngoài [Fmaj7]khơi...\n' +
-            '[Dm7]Về nơi vết [E7]thương\n' +
-            '[Am]Chưa lành...',
+            '[Dm7]Ngoài khơi con sóng vẫn [G]mãi vỗ\n' +
+            '[Cmaj7]Con đò nhỏ lạc [Fmaj7]trôi...\n' +
+            '[Dm7]Về nơi tháng [E7]năm\n' +
+            '[Am]Chưa tàn...',
           chordSchedule: [
             { symbol: 'Dm7', startBeat: 0, durationBeats: 4, arpPattern: 'arp-ballad-1' },
             { symbol: 'G', startBeat: 4, durationBeats: 4, arpPattern: 'falling-arp' },
@@ -4642,244 +4612,221 @@ export function createStarterDrafts(): SketchpadDraft[] {
         },
       ],
       melodyNotes: [
-        // 1. Intro (4 bars = 16 beats)
-        { id: 'httvi-1', sectionId: 'sec-httv-intro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.74 },
-        { id: 'httvi-2', sectionId: 'sec-httv-intro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.75 },
-        { id: 'httvi-3', sectionId: 'sec-httv-intro', midi: 74, startBeat: 1.5, durationBeats: 1.5, velocity: 0.78 },
-        { id: 'httvi-4', sectionId: 'sec-httv-intro', midi: 72, startBeat: 3.0, durationBeats: 1.0, velocity: 0.75 },
-        { id: 'httvi-5', sectionId: 'sec-httv-intro', midi: 71, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
-        { id: 'httvi-6', sectionId: 'sec-httv-intro', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.73 },
-        { id: 'httvi-7', sectionId: 'sec-httv-intro', midi: 69, startBeat: 6.5, durationBeats: 1.5, velocity: 0.75 },
-        { id: 'httvi-8', sectionId: 'sec-httv-intro', midi: 72, startBeat: 8.0, durationBeats: 1.0, velocity: 0.77 },
-        { id: 'httvi-9', sectionId: 'sec-httv-intro', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.80 },
-        { id: 'httvi-10', sectionId: 'sec-httv-intro', midi: 74, startBeat: 10.0, durationBeats: 1.0, velocity: 0.77 },
-        { id: 'httvi-11', sectionId: 'sec-httv-intro', midi: 72, startBeat: 11.0, durationBeats: 1.0, velocity: 0.75 },
-        { id: 'httvi-12', sectionId: 'sec-httv-intro', midi: 71, startBeat: 12.0, durationBeats: 1.0, velocity: 0.75 },
-        { id: 'httvi-13', sectionId: 'sec-httv-intro', midi: 68, startBeat: 13.0, durationBeats: 1.0, velocity: 0.72 },
-        { id: 'httvi-14', sectionId: 'sec-httv-intro', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.75 },
+        // 1. Intro (4 bars = 16 beats — expressive piano intro in Tone Am)
+        { id: 'cslbi-1', sectionId: 'sec-cslb-intro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.75 },
+        { id: 'cslbi-2', sectionId: 'sec-cslb-intro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.76 },
+        { id: 'cslbi-3', sectionId: 'sec-cslb-intro', midi: 74, startBeat: 1.5, durationBeats: 1.5, velocity: 0.79 },
+        { id: 'cslbi-4', sectionId: 'sec-cslb-intro', midi: 76, startBeat: 3.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'cslbi-5', sectionId: 'sec-cslb-intro', midi: 71, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
+        { id: 'cslbi-6', sectionId: 'sec-cslb-intro', midi: 67, startBeat: 5.5, durationBeats: 1.0, velocity: 0.74 },
+        { id: 'cslbi-7', sectionId: 'sec-cslb-intro', midi: 69, startBeat: 6.5, durationBeats: 1.5, velocity: 0.76 },
+        { id: 'cslbi-8', sectionId: 'sec-cslb-intro', midi: 72, startBeat: 8.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'cslbi-9', sectionId: 'sec-cslb-intro', midi: 76, startBeat: 9.0, durationBeats: 1.0, velocity: 0.81 },
+        { id: 'cslbi-10', sectionId: 'sec-cslb-intro', midi: 74, startBeat: 10.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'cslbi-11', sectionId: 'sec-cslb-intro', midi: 72, startBeat: 11.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'cslbi-12', sectionId: 'sec-cslb-intro', midi: 71, startBeat: 12.0, durationBeats: 1.0, velocity: 0.76 },
+        { id: 'cslbi-13', sectionId: 'sec-cslb-intro', midi: 68, startBeat: 13.0, durationBeats: 1.0, velocity: 0.73 },
+        { id: 'cslbi-14', sectionId: 'sec-cslb-intro', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.76 },
 
         // 2. Verse 1 (8 bars = 32 beats)
-        // [Dm7]Mỗi khi người hối hận vì mọi việc không vui xảy [G]ra
-        { id: 'httvv1-1', sectionId: 'sec-httv-v1', midi: 64, startBeat: 0.0, durationBeats: 0.4, velocity: 0.74 },
-        { id: 'httvv1-2', sectionId: 'sec-httv-v1', midi: 64, startBeat: 0.4, durationBeats: 0.4, velocity: 0.74 },
-        { id: 'httvv1-3', sectionId: 'sec-httv-v1', midi: 65, startBeat: 0.8, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'httvv1-4', sectionId: 'sec-httv-v1', midi: 69, startBeat: 1.2, durationBeats: 0.6, velocity: 0.78 },
-        { id: 'httvv1-5', sectionId: 'sec-httv-v1', midi: 67, startBeat: 1.8, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'httvv1-6', sectionId: 'sec-httv-v1', midi: 65, startBeat: 2.2, durationBeats: 0.3, velocity: 0.72 },
-        { id: 'httvv1-7', sectionId: 'sec-httv-v1', midi: 65, startBeat: 2.5, durationBeats: 0.3, velocity: 0.72 },
-        { id: 'httvv1-8', sectionId: 'sec-httv-v1', midi: 67, startBeat: 2.8, durationBeats: 0.4, velocity: 0.74 },
-        { id: 'httvv1-9', sectionId: 'sec-httv-v1', midi: 69, startBeat: 3.2, durationBeats: 0.3, velocity: 0.75 },
-        { id: 'httvv1-10', sectionId: 'sec-httv-v1', midi: 67, startBeat: 3.5, durationBeats: 0.25, velocity: 0.74 },
-        { id: 'httvv1-11', sectionId: 'sec-httv-v1', midi: 65, startBeat: 3.75, durationBeats: 0.25, velocity: 0.74 },
-        { id: 'httvv1-12', sectionId: 'sec-httv-v1', midi: 67, startBeat: 4.0, durationBeats: 2.5, velocity: 0.77 },
-        // [C]Lúc ấy nhắm mắt, lau đôi mi khô, [F]tất cả sẽ qua
-        { id: 'httvv1-13', sectionId: 'sec-httv-v1', midi: 67, startBeat: 8.0, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'httvv1-14', sectionId: 'sec-httv-v1', midi: 69, startBeat: 8.4, durationBeats: 0.4, velocity: 0.77 },
-        { id: 'httvv1-15', sectionId: 'sec-httv-v1', midi: 67, startBeat: 8.8, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'httvv1-16', sectionId: 'sec-httv-v1', midi: 64, startBeat: 9.2, durationBeats: 0.8, velocity: 0.74 },
-        { id: 'httvv1-17', sectionId: 'sec-httv-v1', midi: 64, startBeat: 10.0, durationBeats: 0.4, velocity: 0.74 },
-        { id: 'httvv1-18', sectionId: 'sec-httv-v1', midi: 65, startBeat: 10.4, durationBeats: 0.4, velocity: 0.75 },
-        { id: 'httvv1-19', sectionId: 'sec-httv-v1', midi: 67, startBeat: 10.8, durationBeats: 0.4, velocity: 0.77 },
-        { id: 'httvv1-20', sectionId: 'sec-httv-v1', midi: 64, startBeat: 11.2, durationBeats: 0.8, velocity: 0.74 },
-        { id: 'httvv1-21', sectionId: 'sec-httv-v1', midi: 65, startBeat: 12.0, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'httvv1-22', sectionId: 'sec-httv-v1', midi: 64, startBeat: 12.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'httvv1-23', sectionId: 'sec-httv-v1', midi: 62, startBeat: 13.0, durationBeats: 0.5, velocity: 0.72 },
-        { id: 'httvv1-24', sectionId: 'sec-httv-v1', midi: 65, startBeat: 13.5, durationBeats: 2.0, velocity: 0.77 },
-        // [Dm7]Đừng thấy khó xử, cũng dễ hiểu [E7]thôi
-        { id: 'httvv1-25', sectionId: 'sec-httv-v1', midi: 62, startBeat: 16.0, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'httvv1-26', sectionId: 'sec-httv-v1', midi: 65, startBeat: 16.5, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'httvv1-27', sectionId: 'sec-httv-v1', midi: 69, startBeat: 17.0, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'httvv1-28', sectionId: 'sec-httv-v1', midi: 67, startBeat: 17.5, durationBeats: 1.0, velocity: 0.75 },
-        { id: 'httvv1-29', sectionId: 'sec-httv-v1', midi: 65, startBeat: 18.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'httvv1-30', sectionId: 'sec-httv-v1', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'httvv1-31', sectionId: 'sec-httv-v1', midi: 65, startBeat: 19.5, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'httvv1-32', sectionId: 'sec-httv-v1', midi: 68, startBeat: 20.0, durationBeats: 3.0, velocity: 0.77 },
-        // [Am]Cứ dần rời xa, [A7]sao phải khóc?
-        { id: 'httvv1-33', sectionId: 'sec-httv-v1', midi: 69, startBeat: 24.0, durationBeats: 0.5, velocity: 0.77 },
-        { id: 'httvv1-34', sectionId: 'sec-httv-v1', midi: 67, startBeat: 24.5, durationBeats: 0.5, velocity: 0.75 },
-        { id: 'httvv1-35', sectionId: 'sec-httv-v1', midi: 65, startBeat: 25.0, durationBeats: 0.5, velocity: 0.74 },
-        { id: 'httvv1-36', sectionId: 'sec-httv-v1', midi: 69, startBeat: 25.5, durationBeats: 2.0, velocity: 0.78 },
-        { id: 'httvv1-37', sectionId: 'sec-httv-v1', midi: 69, startBeat: 28.0, durationBeats: 0.75, velocity: 0.78 },
-        { id: 'httvv1-38', sectionId: 'sec-httv-v1', midi: 67, startBeat: 28.75, durationBeats: 0.75, velocity: 0.77 },
-        { id: 'httvv1-39', sectionId: 'sec-httv-v1', midi: 73, startBeat: 29.5, durationBeats: 2.0, velocity: 0.80 },
+        { id: 'cslbv1-1', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 0.0, durationBeats: 0.4, velocity: 0.74 },
+        { id: 'cslbv1-2', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 0.4, durationBeats: 0.4, velocity: 0.74 },
+        { id: 'cslbv1-3', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 0.8, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-4', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 1.2, durationBeats: 0.6, velocity: 0.78 },
+        { id: 'cslbv1-5', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 1.8, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-6', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 2.2, durationBeats: 0.3, velocity: 0.73 },
+        { id: 'cslbv1-7', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 2.5, durationBeats: 0.3, velocity: 0.73 },
+        { id: 'cslbv1-8', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 2.8, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-9', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 3.2, durationBeats: 0.3, velocity: 0.76 },
+        { id: 'cslbv1-10', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 3.5, durationBeats: 0.25, velocity: 0.74 },
+        { id: 'cslbv1-11', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 3.75, durationBeats: 0.25, velocity: 0.74 },
+        { id: 'cslbv1-12', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 4.0, durationBeats: 2.5, velocity: 0.77 },
+        { id: 'cslbv1-13', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 8.0, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-14', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 8.4, durationBeats: 0.4, velocity: 0.77 },
+        { id: 'cslbv1-15', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 8.8, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-16', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 9.2, durationBeats: 0.8, velocity: 0.74 },
+        { id: 'cslbv1-17', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 10.0, durationBeats: 0.4, velocity: 0.74 },
+        { id: 'cslbv1-18', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 10.4, durationBeats: 0.4, velocity: 0.75 },
+        { id: 'cslbv1-19', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 10.8, durationBeats: 0.4, velocity: 0.77 },
+        { id: 'cslbv1-20', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 11.2, durationBeats: 0.8, velocity: 0.74 },
+        { id: 'cslbv1-21', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 12.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'cslbv1-22', sectionId: 'sec-cslb-v1', midi: 64, startBeat: 12.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'cslbv1-23', sectionId: 'sec-cslb-v1', midi: 62, startBeat: 13.0, durationBeats: 0.5, velocity: 0.72 },
+        { id: 'cslbv1-24', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 13.5, durationBeats: 2.0, velocity: 0.77 },
+        { id: 'cslbv1-25', sectionId: 'sec-cslb-v1', midi: 62, startBeat: 16.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'cslbv1-26', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 16.5, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'cslbv1-27', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 17.0, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'cslbv1-28', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 17.5, durationBeats: 1.0, velocity: 0.75 },
+        { id: 'cslbv1-29', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 18.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'cslbv1-30', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 19.0, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'cslbv1-31', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 19.5, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'cslbv1-32', sectionId: 'sec-cslb-v1', midi: 68, startBeat: 20.0, durationBeats: 3.0, velocity: 0.77 },
+        { id: 'cslbv1-33', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 24.0, durationBeats: 0.5, velocity: 0.77 },
+        { id: 'cslbv1-34', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 24.5, durationBeats: 0.5, velocity: 0.75 },
+        { id: 'cslbv1-35', sectionId: 'sec-cslb-v1', midi: 65, startBeat: 25.0, durationBeats: 0.5, velocity: 0.74 },
+        { id: 'cslbv1-36', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 25.5, durationBeats: 2.0, velocity: 0.78 },
+        { id: 'cslbv1-37', sectionId: 'sec-cslb-v1', midi: 69, startBeat: 28.0, durationBeats: 0.75, velocity: 0.78 },
+        { id: 'cslbv1-38', sectionId: 'sec-cslb-v1', midi: 67, startBeat: 28.75, durationBeats: 0.75, velocity: 0.77 },
+        { id: 'cslbv1-39', sectionId: 'sec-cslb-v1', midi: 73, startBeat: 29.5, durationBeats: 2.0, velocity: 0.80 },
 
         // 3. Verse 1B / Pre-Chorus (8 bars = 32 beats)
-        // [Dm7]Anh đã biết trước rằng chuyện tụi mình ra [G]nông nỗi này
-        { id: 'httvp-1', sectionId: 'sec-httv-pre', midi: 69, startBeat: 0.0, durationBeats: 0.4, velocity: 0.82 },
-        { id: 'httvp-2', sectionId: 'sec-httv-pre', midi: 72, startBeat: 0.4, durationBeats: 0.4, velocity: 0.84 },
-        { id: 'httvp-3', sectionId: 'sec-httv-pre', midi: 74, startBeat: 0.8, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'httvp-4', sectionId: 'sec-httv-pre', midi: 72, startBeat: 1.2, durationBeats: 0.8, velocity: 0.84 },
-        { id: 'httvp-5', sectionId: 'sec-httv-pre', midi: 69, startBeat: 2.0, durationBeats: 0.4, velocity: 0.80 },
-        { id: 'httvp-6', sectionId: 'sec-httv-pre', midi: 67, startBeat: 2.4, durationBeats: 0.4, velocity: 0.78 },
-        { id: 'httvp-7', sectionId: 'sec-httv-pre', midi: 69, startBeat: 2.8, durationBeats: 0.4, velocity: 0.80 },
-        { id: 'httvp-8', sectionId: 'sec-httv-pre', midi: 72, startBeat: 3.2, durationBeats: 0.4, velocity: 0.84 },
-        { id: 'httvp-9', sectionId: 'sec-httv-pre', midi: 69, startBeat: 3.6, durationBeats: 0.4, velocity: 0.80 },
-        { id: 'httvp-10', sectionId: 'sec-httv-pre', midi: 71, startBeat: 4.0, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvp-11', sectionId: 'sec-httv-pre', midi: 69, startBeat: 4.75, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvp-12', sectionId: 'sec-httv-pre', midi: 67, startBeat: 5.5, durationBeats: 2.0, velocity: 0.82 },
-        // [C]Chắc do hai ta chẳng [A7]gặp may
-        { id: 'httvp-13', sectionId: 'sec-httv-pre', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvp-14', sectionId: 'sec-httv-pre', midi: 69, startBeat: 8.75, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvp-15', sectionId: 'sec-httv-pre', midi: 67, startBeat: 9.5, durationBeats: 0.75, velocity: 0.80 },
-        { id: 'httvp-16', sectionId: 'sec-httv-pre', midi: 67, startBeat: 10.25, durationBeats: 0.75, velocity: 0.80 },
-        { id: 'httvp-17', sectionId: 'sec-httv-pre', midi: 65, startBeat: 11.0, durationBeats: 1.0, velocity: 0.78 },
-        { id: 'httvp-18', sectionId: 'sec-httv-pre', midi: 67, startBeat: 12.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'httvp-19', sectionId: 'sec-httv-pre', midi: 69, startBeat: 13.0, durationBeats: 2.5, velocity: 0.84 },
-        // [Dm7]Gặp nhau, yêu nhau đến [E7]vậy…
-        { id: 'httvp-20', sectionId: 'sec-httv-pre', midi: 69, startBeat: 16.0, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvp-21', sectionId: 'sec-httv-pre', midi: 72, startBeat: 16.75, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvp-22', sectionId: 'sec-httv-pre', midi: 71, startBeat: 17.75, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvp-23', sectionId: 'sec-httv-pre', midi: 72, startBeat: 18.5, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvp-24', sectionId: 'sec-httv-pre', midi: 74, startBeat: 19.25, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvp-25', sectionId: 'sec-httv-pre', midi: 71, startBeat: 20.0, durationBeats: 3.5, velocity: 0.86 },
-        // [Am]Giờ đành phải ôm [E7]đớn đau này
-        { id: 'httvp-26', sectionId: 'sec-httv-pre', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvp-27', sectionId: 'sec-httv-pre', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.80 },
-        { id: 'httvp-28', sectionId: 'sec-httv-pre', midi: 69, startBeat: 25.5, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvp-29', sectionId: 'sec-httv-pre', midi: 72, startBeat: 26.25, durationBeats: 1.25, velocity: 0.86 },
-        { id: 'httvp-30', sectionId: 'sec-httv-pre', midi: 74, startBeat: 28.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvp-31', sectionId: 'sec-httv-pre', midi: 71, startBeat: 29.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvp-32', sectionId: 'sec-httv-pre', midi: 69, startBeat: 30.0, durationBeats: 2.0, velocity: 0.84 },
+        { id: 'cslbp-1', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 0.0, durationBeats: 0.4, velocity: 0.82 },
+        { id: 'cslbp-2', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 0.4, durationBeats: 0.4, velocity: 0.84 },
+        { id: 'cslbp-3', sectionId: 'sec-cslb-pre', midi: 74, startBeat: 0.8, durationBeats: 0.4, velocity: 0.86 },
+        { id: 'cslbp-4', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 1.2, durationBeats: 0.8, velocity: 0.84 },
+        { id: 'cslbp-5', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 2.0, durationBeats: 0.4, velocity: 0.80 },
+        { id: 'cslbp-6', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 2.4, durationBeats: 0.4, velocity: 0.78 },
+        { id: 'cslbp-7', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 2.8, durationBeats: 0.4, velocity: 0.80 },
+        { id: 'cslbp-8', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 3.2, durationBeats: 0.4, velocity: 0.84 },
+        { id: 'cslbp-9', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 3.6, durationBeats: 0.4, velocity: 0.80 },
+        { id: 'cslbp-10', sectionId: 'sec-cslb-pre', midi: 71, startBeat: 4.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbp-11', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 4.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbp-12', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 5.5, durationBeats: 2.0, velocity: 0.82 },
+        { id: 'cslbp-13', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbp-14', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 8.75, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbp-15', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 9.5, durationBeats: 0.75, velocity: 0.80 },
+        { id: 'cslbp-16', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 10.25, durationBeats: 0.75, velocity: 0.80 },
+        { id: 'cslbp-17', sectionId: 'sec-cslb-pre', midi: 65, startBeat: 11.0, durationBeats: 1.0, velocity: 0.78 },
+        { id: 'cslbp-18', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 12.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'cslbp-19', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 13.0, durationBeats: 2.5, velocity: 0.84 },
+        { id: 'cslbp-20', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 16.0, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbp-21', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 16.75, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbp-22', sectionId: 'sec-cslb-pre', midi: 71, startBeat: 17.75, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbp-23', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 18.5, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbp-24', sectionId: 'sec-cslb-pre', midi: 74, startBeat: 19.25, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'cslbp-25', sectionId: 'sec-cslb-pre', midi: 71, startBeat: 20.0, durationBeats: 3.5, velocity: 0.86 },
+        { id: 'cslbp-26', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbp-27', sectionId: 'sec-cslb-pre', midi: 67, startBeat: 24.75, durationBeats: 0.75, velocity: 0.80 },
+        { id: 'cslbp-28', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 25.5, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbp-29', sectionId: 'sec-cslb-pre', midi: 72, startBeat: 26.25, durationBeats: 1.25, velocity: 0.86 },
+        { id: 'cslbp-30', sectionId: 'sec-cslb-pre', midi: 74, startBeat: 28.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbp-31', sectionId: 'sec-cslb-pre', midi: 71, startBeat: 29.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbp-32', sectionId: 'sec-cslb-pre', midi: 69, startBeat: 30.0, durationBeats: 2.0, velocity: 0.84 },
 
         // 4. Verse 2 (8 bars = 32 beats)
-        // [Dm7]Chiều dần buông, chiều vương, vương [G]theo bóng người
-        { id: 'httvv2-1', sectionId: 'sec-httv-v2', midi: 65, startBeat: 0.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'httvv2-2', sectionId: 'sec-httv-v2', midi: 64, startBeat: 0.5, durationBeats: 0.5, velocity: 0.78 },
-        { id: 'httvv2-3', sectionId: 'sec-httv-v2', midi: 65, startBeat: 1.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'httvv2-4', sectionId: 'sec-httv-v2', midi: 67, startBeat: 2.0, durationBeats: 0.5, velocity: 0.80 },
-        { id: 'httvv2-5', sectionId: 'sec-httv-v2', midi: 69, startBeat: 2.5, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvv2-6', sectionId: 'sec-httv-v2', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'httvv2-7', sectionId: 'sec-httv-v2', midi: 67, startBeat: 4.0, durationBeats: 1.0, velocity: 0.82 },
-        { id: 'httvv2-8', sectionId: 'sec-httv-v2', midi: 71, startBeat: 5.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvv2-9', sectionId: 'sec-httv-v2', midi: 67, startBeat: 6.0, durationBeats: 2.0, velocity: 0.82 },
-        // [C]Bỗng mưa rơi nặng hạt trong [F]đôi mắt anh
-        { id: 'httvv2-10', sectionId: 'sec-httv-v2', midi: 67, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'httvv2-11', sectionId: 'sec-httv-v2', midi: 69, startBeat: 8.5, durationBeats: 0.5, velocity: 0.84 },
-        { id: 'httvv2-12', sectionId: 'sec-httv-v2', midi: 72, startBeat: 9.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvv2-13', sectionId: 'sec-httv-v2', midi: 71, startBeat: 9.75, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvv2-14', sectionId: 'sec-httv-v2', midi: 69, startBeat: 10.5, durationBeats: 0.75, velocity: 0.82 },
-        { id: 'httvv2-15', sectionId: 'sec-httv-v2', midi: 67, startBeat: 11.25, durationBeats: 0.75, velocity: 0.80 },
-        { id: 'httvv2-16', sectionId: 'sec-httv-v2', midi: 69, startBeat: 12.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvv2-17', sectionId: 'sec-httv-v2', midi: 72, startBeat: 13.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvv2-18', sectionId: 'sec-httv-v2', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.84 },
-        // [Dm7]Đại dương gập ghềnh, sóng [E7]vỗ lênh đênh
-        { id: 'httvv2-19', sectionId: 'sec-httv-v2', midi: 69, startBeat: 16.0, durationBeats: 0.5, velocity: 0.82 },
-        { id: 'httvv2-20', sectionId: 'sec-httv-v2', midi: 74, startBeat: 16.5, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvv2-21', sectionId: 'sec-httv-v2', midi: 72, startBeat: 17.25, durationBeats: 0.75, velocity: 0.84 },
-        { id: 'httvv2-22', sectionId: 'sec-httv-v2', midi: 74, startBeat: 18.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvv2-23', sectionId: 'sec-httv-v2', midi: 72, startBeat: 19.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvv2-24', sectionId: 'sec-httv-v2', midi: 71, startBeat: 20.0, durationBeats: 1.0, velocity: 0.84 },
-        { id: 'httvv2-25', sectionId: 'sec-httv-v2', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvv2-26', sectionId: 'sec-httv-v2', midi: 71, startBeat: 22.0, durationBeats: 2.0, velocity: 0.84 },
-        // [Am]Những cơn bão [A7]lòng...
-        { id: 'httvv2-27', sectionId: 'sec-httv-v2', midi: 72, startBeat: 24.0, durationBeats: 1.0, velocity: 0.86 },
-        { id: 'httvv2-28', sectionId: 'sec-httv-v2', midi: 71, startBeat: 25.0, durationBeats: 1.5, velocity: 0.84 },
-        { id: 'httvv2-29', sectionId: 'sec-httv-v2', midi: 74, startBeat: 26.5, durationBeats: 1.5, velocity: 0.86 },
-        { id: 'httvv2-30', sectionId: 'sec-httv-v2', midi: 69, startBeat: 28.0, durationBeats: 3.5, velocity: 0.86 },
+        { id: 'cslbv2-1', sectionId: 'sec-cslb-v2', midi: 65, startBeat: 0.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'cslbv2-2', sectionId: 'sec-cslb-v2', midi: 64, startBeat: 0.5, durationBeats: 0.5, velocity: 0.78 },
+        { id: 'cslbv2-3', sectionId: 'sec-cslb-v2', midi: 65, startBeat: 1.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'cslbv2-4', sectionId: 'sec-cslb-v2', midi: 67, startBeat: 2.0, durationBeats: 0.5, velocity: 0.80 },
+        { id: 'cslbv2-5', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 2.5, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbv2-6', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 3.5, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'cslbv2-7', sectionId: 'sec-cslb-v2', midi: 67, startBeat: 4.0, durationBeats: 1.0, velocity: 0.82 },
+        { id: 'cslbv2-8', sectionId: 'sec-cslb-v2', midi: 71, startBeat: 5.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbv2-9', sectionId: 'sec-cslb-v2', midi: 67, startBeat: 6.0, durationBeats: 2.0, velocity: 0.82 },
+        { id: 'cslbv2-10', sectionId: 'sec-cslb-v2', midi: 67, startBeat: 8.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'cslbv2-11', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 8.5, durationBeats: 0.5, velocity: 0.84 },
+        { id: 'cslbv2-12', sectionId: 'sec-cslb-v2', midi: 72, startBeat: 9.0, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'cslbv2-13', sectionId: 'sec-cslb-v2', midi: 71, startBeat: 9.75, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbv2-14', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 10.5, durationBeats: 0.75, velocity: 0.82 },
+        { id: 'cslbv2-15', sectionId: 'sec-cslb-v2', midi: 67, startBeat: 11.25, durationBeats: 0.75, velocity: 0.80 },
+        { id: 'cslbv2-16', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 12.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbv2-17', sectionId: 'sec-cslb-v2', midi: 72, startBeat: 13.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbv2-18', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 14.0, durationBeats: 2.0, velocity: 0.84 },
+        { id: 'cslbv2-19', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 16.0, durationBeats: 0.5, velocity: 0.82 },
+        { id: 'cslbv2-20', sectionId: 'sec-cslb-v2', midi: 74, startBeat: 16.5, durationBeats: 0.75, velocity: 0.86 },
+        { id: 'cslbv2-21', sectionId: 'sec-cslb-v2', midi: 72, startBeat: 17.25, durationBeats: 0.75, velocity: 0.84 },
+        { id: 'cslbv2-22', sectionId: 'sec-cslb-v2', midi: 74, startBeat: 18.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbv2-23', sectionId: 'sec-cslb-v2', midi: 72, startBeat: 19.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbv2-24', sectionId: 'sec-cslb-v2', midi: 71, startBeat: 20.0, durationBeats: 1.0, velocity: 0.84 },
+        { id: 'cslbv2-25', sectionId: 'sec-cslb-v2', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbv2-26', sectionId: 'sec-cslb-v2', midi: 71, startBeat: 22.0, durationBeats: 2.0, velocity: 0.84 },
+        { id: 'cslbv2-27', sectionId: 'sec-cslb-v2', midi: 72, startBeat: 24.0, durationBeats: 1.0, velocity: 0.86 },
+        { id: 'cslbv2-28', sectionId: 'sec-cslb-v2', midi: 71, startBeat: 25.0, durationBeats: 1.5, velocity: 0.84 },
+        { id: 'cslbv2-29', sectionId: 'sec-cslb-v2', midi: 74, startBeat: 26.5, durationBeats: 1.5, velocity: 0.86 },
+        { id: 'cslbv2-30', sectionId: 'sec-cslb-v2', midi: 69, startBeat: 28.0, durationBeats: 3.5, velocity: 0.86 },
 
-        // 5. Chorus 1 (8 bars = 32 beats)
-        // [Dm7]Dòng đời như giông tố, nối tiếp, nối tiếp từng [G]chặng đau
-        { id: 'httvc1-1', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 0.0, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'httvc1-2', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc1-3', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc1-4', sectionId: 'sec-httv-chorus-1', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.93 },
-        { id: 'httvc1-5', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 2.0, durationBeats: 0.75, velocity: 0.91 },
-        { id: 'httvc1-6', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 2.75, durationBeats: 0.4, velocity: 0.88 },
-        { id: 'httvc1-7', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 3.15, durationBeats: 0.45, velocity: 0.91 },
-        { id: 'httvc1-8', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 3.6, durationBeats: 0.4, velocity: 0.88 },
-        { id: 'httvc1-9', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.91 },
-        { id: 'httvc1-10', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 5.0, durationBeats: 0.75, velocity: 0.88 },
-        { id: 'httvc1-11', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 5.75, durationBeats: 2.0, velocity: 0.88 },
-        // [C]Hải trình tan vỡ, sao ta viết tiếp đoạn [F]đường sau?
-        { id: 'httvc1-12', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'httvc1-13', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc1-14', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.93 },
-        { id: 'httvc1-15', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 9.5, durationBeats: 0.75, velocity: 0.88 },
-        { id: 'httvc1-16', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 10.25, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'httvc1-17', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 10.65, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'httvc1-18', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 11.05, durationBeats: 0.45, velocity: 0.88 },
-        { id: 'httvc1-19', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 11.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'httvc1-20', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 12.0, durationBeats: 0.75, velocity: 0.88 },
-        { id: 'httvc1-21', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 12.75, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvc1-22', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 13.5, durationBeats: 2.0, velocity: 0.91 },
-        // [Dm7]Để lại cho nhau nụ cười kèm theo hối [E7]tiếc một thời
-        { id: 'httvc1-23', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 16.0, durationBeats: 0.4, velocity: 0.86 },
-        { id: 'httvc1-24', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 16.4, durationBeats: 0.4, velocity: 0.88 },
-        { id: 'httvc1-25', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 16.8, durationBeats: 0.4, velocity: 0.91 },
-        { id: 'httvc1-26', sectionId: 'sec-httv-chorus-1', midi: 77, startBeat: 17.2, durationBeats: 0.8, velocity: 0.93 },
-        { id: 'httvc1-27', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 18.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc1-28', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 18.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'httvc1-29', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 19.0, durationBeats: 0.5, velocity: 0.86 },
-        { id: 'httvc1-30', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 19.5, durationBeats: 0.5, velocity: 0.88 },
-        { id: 'httvc1-31', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 20.0, durationBeats: 1.0, velocity: 0.91 },
-        { id: 'httvc1-32', sectionId: 'sec-httv-chorus-1', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'httvc1-33', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.86 },
-        // [Am]Chìm vào vực sâu [A7]cô đơn
-        { id: 'httvc1-34', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvc1-35', sectionId: 'sec-httv-chorus-1', midi: 72, startBeat: 24.75, durationBeats: 0.75, velocity: 0.88 },
-        { id: 'httvc1-36', sectionId: 'sec-httv-chorus-1', midi: 71, startBeat: 25.5, durationBeats: 0.75, velocity: 0.86 },
-        { id: 'httvc1-37', sectionId: 'sec-httv-chorus-1', midi: 69, startBeat: 26.25, durationBeats: 1.25, velocity: 0.86 },
-        { id: 'httvc1-38', sectionId: 'sec-httv-chorus-1', midi: 73, startBeat: 28.0, durationBeats: 1.0, velocity: 0.88 },
-        { id: 'httvc1-39', sectionId: 'sec-httv-chorus-1', midi: 76, startBeat: 29.0, durationBeats: 2.5, velocity: 0.91 },
+        // 5. Chorus 1 (8 bars = 32 beats — sweeping wave crest to F5)
+        { id: 'cslbc1-1', sectionId: 'sec-cslb-chorus-1', midi: 69, startBeat: 0.0, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'cslbc1-2', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc1-3', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc1-4', sectionId: 'sec-cslb-chorus-1', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'cslbc1-5', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 2.0, durationBeats: 0.75, velocity: 0.92 },
+        { id: 'cslbc1-6', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 2.75, durationBeats: 0.4, velocity: 0.89 },
+        { id: 'cslbc1-7', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 3.15, durationBeats: 0.45, velocity: 0.92 },
+        { id: 'cslbc1-8', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 3.6, durationBeats: 0.4, velocity: 0.89 },
+        { id: 'cslbc1-9', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'cslbc1-10', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 5.0, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'cslbc1-11', sectionId: 'sec-cslb-chorus-1', midi: 71, startBeat: 5.75, durationBeats: 2.0, velocity: 0.89 },
+        { id: 'cslbc1-12', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'cslbc1-13', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc1-14', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.94 },
+        { id: 'cslbc1-15', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 9.5, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'cslbc1-16', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 10.25, durationBeats: 0.4, velocity: 0.87 },
+        { id: 'cslbc1-17', sectionId: 'sec-cslb-chorus-1', midi: 71, startBeat: 10.65, durationBeats: 0.4, velocity: 0.87 },
+        { id: 'cslbc1-18', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 11.05, durationBeats: 0.45, velocity: 0.89 },
+        { id: 'cslbc1-19', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 11.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'cslbc1-20', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 12.0, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'cslbc1-21', sectionId: 'sec-cslb-chorus-1', midi: 69, startBeat: 12.75, durationBeats: 0.75, velocity: 0.87 },
+        { id: 'cslbc1-22', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 13.5, durationBeats: 2.0, velocity: 0.92 },
+        { id: 'cslbc1-23', sectionId: 'sec-cslb-chorus-1', midi: 69, startBeat: 16.0, durationBeats: 0.4, velocity: 0.87 },
+        { id: 'cslbc1-24', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 16.4, durationBeats: 0.4, velocity: 0.89 },
+        { id: 'cslbc1-25', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 16.8, durationBeats: 0.4, velocity: 0.92 },
+        { id: 'cslbc1-26', sectionId: 'sec-cslb-chorus-1', midi: 77, startBeat: 17.2, durationBeats: 0.8, velocity: 0.95 },
+        { id: 'cslbc1-27', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 18.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc1-28', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 18.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'cslbc1-29', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 19.0, durationBeats: 0.5, velocity: 0.87 },
+        { id: 'cslbc1-30', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 19.5, durationBeats: 0.5, velocity: 0.89 },
+        { id: 'cslbc1-31', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 20.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'cslbc1-32', sectionId: 'sec-cslb-chorus-1', midi: 74, startBeat: 21.0, durationBeats: 1.0, velocity: 0.89 },
+        { id: 'cslbc1-33', sectionId: 'sec-cslb-chorus-1', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.87 },
+        { id: 'cslbc1-34', sectionId: 'sec-cslb-chorus-1', midi: 69, startBeat: 24.0, durationBeats: 0.75, velocity: 0.87 },
+        { id: 'cslbc1-35', sectionId: 'sec-cslb-chorus-1', midi: 72, startBeat: 24.75, durationBeats: 0.75, velocity: 0.89 },
+        { id: 'cslbc1-36', sectionId: 'sec-cslb-chorus-1', midi: 71, startBeat: 25.5, durationBeats: 0.75, velocity: 0.87 },
+        { id: 'cslbc1-37', sectionId: 'sec-cslb-chorus-1', midi: 69, startBeat: 26.25, durationBeats: 1.25, velocity: 0.87 },
+        { id: 'cslbc1-38', sectionId: 'sec-cslb-chorus-1', midi: 73, startBeat: 28.0, durationBeats: 1.0, velocity: 0.89 },
+        { id: 'cslbc1-39', sectionId: 'sec-cslb-chorus-1', midi: 76, startBeat: 29.0, durationBeats: 2.5, velocity: 0.92 },
 
-        // 6. Chorus 2 (8 bars = 32 beats)
-        // [Dm7]Anh trên con thuyền nhỏ chênh vênh đuổi [G]bóng em
-        { id: 'httvc2-1', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 0.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-2', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'httvc2-3', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-4', sectionId: 'sec-httv-chorus-2', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.94 },
-        { id: 'httvc2-5', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 2.0, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'httvc2-6', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 2.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-7', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 3.0, durationBeats: 0.5, velocity: 0.89 },
-        { id: 'httvc2-8', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 3.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-9', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.92 },
-        { id: 'httvc2-10', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 5.0, durationBeats: 2.5, velocity: 0.91 },
-        // [C]Đang rời khỏi thế giới chúng ta [A7]đã từng
-        { id: 'httvc2-11', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-12', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.91 },
-        { id: 'httvc2-13', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'httvc2-14', sectionId: 'sec-httv-chorus-2', midi: 79, startBeat: 9.5, durationBeats: 0.75, velocity: 0.95 },
-        { id: 'httvc2-15', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 10.25, durationBeats: 0.5, velocity: 0.92 },
-        { id: 'httvc2-16', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 10.75, durationBeats: 0.6, velocity: 0.91 },
-        { id: 'httvc2-17', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 11.35, durationBeats: 0.65, velocity: 0.89 },
-        { id: 'httvc2-18', sectionId: 'sec-httv-chorus-2', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.91 },
-        { id: 'httvc2-19', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 13.0, durationBeats: 2.5, velocity: 0.92 },
-        // [Dm7]Nhìn xem ai đang cố [E7]bơi về nơi
-        { id: 'httvc2-20', sectionId: 'sec-httv-chorus-2', midi: 69, startBeat: 16.0, durationBeats: 0.65, velocity: 0.89 },
-        { id: 'httvc2-21', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 16.65, durationBeats: 0.65, velocity: 0.91 },
-        { id: 'httvc2-22', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 17.3, durationBeats: 0.7, velocity: 0.92 },
-        { id: 'httvc2-23', sectionId: 'sec-httv-chorus-2', midi: 77, startBeat: 18.0, durationBeats: 1.0, velocity: 0.94 },
-        { id: 'httvc2-24', sectionId: 'sec-httv-chorus-2', midi: 76, startBeat: 19.0, durationBeats: 1.0, velocity: 0.92 },
-        { id: 'httvc2-25', sectionId: 'sec-httv-chorus-2', midi: 74, startBeat: 20.0, durationBeats: 1.0, velocity: 0.91 },
-        { id: 'httvc2-26', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 21.0, durationBeats: 1.0, velocity: 0.89 },
-        { id: 'httvc2-27', sectionId: 'sec-httv-chorus-2', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.89 },
-        // [Am]Vết thương chưa [E7]lành...
-        { id: 'httvc2-28', sectionId: 'sec-httv-chorus-2', midi: 72, startBeat: 24.0, durationBeats: 1.25, velocity: 0.91 },
-        { id: 'httvc2-29', sectionId: 'sec-httv-chorus-2', midi: 71, startBeat: 25.25, durationBeats: 1.25, velocity: 0.89 },
-        { id: 'httvc2-30', sectionId: 'sec-httv-chorus-2', midi: 69, startBeat: 26.5, durationBeats: 1.5, velocity: 0.89 },
-        { id: 'httvc2-31', sectionId: 'sec-httv-chorus-2', midi: 68, startBeat: 28.0, durationBeats: 3.5, velocity: 0.88 },
+        // 6. Chorus 2 (8 bars = 32 beats — soaring G5 crest before falling gently)
+        { id: 'cslbc2-1', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 0.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-2', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 0.5, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'cslbc2-3', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 1.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-4', sectionId: 'sec-cslb-chorus-2', midi: 77, startBeat: 1.5, durationBeats: 0.5, velocity: 0.95 },
+        { id: 'cslbc2-5', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 2.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'cslbc2-6', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 2.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-7', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 3.0, durationBeats: 0.5, velocity: 0.90 },
+        { id: 'cslbc2-8', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 3.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-9', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 4.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'cslbc2-10', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 5.0, durationBeats: 2.5, velocity: 0.92 },
+        { id: 'cslbc2-11', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 8.0, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-12', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 8.5, durationBeats: 0.5, velocity: 0.92 },
+        { id: 'cslbc2-13', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 9.0, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'cslbc2-14', sectionId: 'sec-cslb-chorus-2', midi: 79, startBeat: 9.5, durationBeats: 0.75, velocity: 0.96 },
+        { id: 'cslbc2-15', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 10.25, durationBeats: 0.5, velocity: 0.93 },
+        { id: 'cslbc2-16', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 10.75, durationBeats: 0.6, velocity: 0.92 },
+        { id: 'cslbc2-17', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 11.35, durationBeats: 0.65, velocity: 0.90 },
+        { id: 'cslbc2-18', sectionId: 'sec-cslb-chorus-2', midi: 73, startBeat: 12.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'cslbc2-19', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 13.0, durationBeats: 2.5, velocity: 0.93 },
+        { id: 'cslbc2-20', sectionId: 'sec-cslb-chorus-2', midi: 69, startBeat: 16.0, durationBeats: 0.65, velocity: 0.90 },
+        { id: 'cslbc2-21', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 16.65, durationBeats: 0.65, velocity: 0.92 },
+        { id: 'cslbc2-22', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 17.3, durationBeats: 0.7, velocity: 0.93 },
+        { id: 'cslbc2-23', sectionId: 'sec-cslb-chorus-2', midi: 77, startBeat: 18.0, durationBeats: 1.0, velocity: 0.95 },
+        { id: 'cslbc2-24', sectionId: 'sec-cslb-chorus-2', midi: 76, startBeat: 19.0, durationBeats: 1.0, velocity: 0.93 },
+        { id: 'cslbc2-25', sectionId: 'sec-cslb-chorus-2', midi: 74, startBeat: 20.0, durationBeats: 1.0, velocity: 0.92 },
+        { id: 'cslbc2-26', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 21.0, durationBeats: 1.0, velocity: 0.90 },
+        { id: 'cslbc2-27', sectionId: 'sec-cslb-chorus-2', midi: 71, startBeat: 22.0, durationBeats: 1.5, velocity: 0.90 },
+        { id: 'cslbc2-28', sectionId: 'sec-cslb-chorus-2', midi: 72, startBeat: 24.0, durationBeats: 1.25, velocity: 0.92 },
+        { id: 'cslbc2-29', sectionId: 'sec-cslb-chorus-2', midi: 71, startBeat: 25.25, durationBeats: 1.25, velocity: 0.90 },
+        { id: 'cslbc2-30', sectionId: 'sec-cslb-chorus-2', midi: 69, startBeat: 26.5, durationBeats: 1.5, velocity: 0.90 },
+        { id: 'cslbc2-31', sectionId: 'sec-cslb-chorus-2', midi: 68, startBeat: 28.0, durationBeats: 3.5, velocity: 0.89 },
 
-        // 7. Bridge & Outro (8 bars = 32 beats)
-        // [Dm7]Những cơn sóng lớn vẫn [G]giày vò
-        { id: 'httvo-1', sectionId: 'sec-httv-outro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.75 },
-        { id: 'httvo-2', sectionId: 'sec-httv-outro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.77 },
-        { id: 'httvo-3', sectionId: 'sec-httv-outro', midi: 74, startBeat: 1.5, durationBeats: 1.25, velocity: 0.80 },
-        { id: 'httvo-4', sectionId: 'sec-httv-outro', midi: 76, startBeat: 2.75, durationBeats: 1.25, velocity: 0.82 },
-        { id: 'httvo-5', sectionId: 'sec-httv-outro', midi: 74, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
-        { id: 'httvo-6', sectionId: 'sec-httv-outro', midi: 71, startBeat: 5.5, durationBeats: 2.0, velocity: 0.75 },
-        // [Cmaj7]Con thuyền nhỏ ngoài [Fmaj7]khơi...
-        { id: 'httvo-7', sectionId: 'sec-httv-outro', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.77 },
-        { id: 'httvo-8', sectionId: 'sec-httv-outro', midi: 74, startBeat: 8.75, durationBeats: 0.75, velocity: 0.80 },
-        { id: 'httvo-9', sectionId: 'sec-httv-outro', midi: 76, startBeat: 9.5, durationBeats: 1.25, velocity: 0.82 },
-        { id: 'httvo-10', sectionId: 'sec-httv-outro', midi: 72, startBeat: 10.75, durationBeats: 1.25, velocity: 0.77 },
-        { id: 'httvo-11', sectionId: 'sec-httv-outro', midi: 69, startBeat: 12.0, durationBeats: 3.5, velocity: 0.75 },
-        // [Dm7]Về nơi vết [E7]thương / [Am]Chưa lành...
-        { id: 'httvo-12', sectionId: 'sec-httv-outro', midi: 69, startBeat: 16.0, durationBeats: 1.0, velocity: 0.72 },
-        { id: 'httvo-13', sectionId: 'sec-httv-outro', midi: 72, startBeat: 17.0, durationBeats: 1.5, velocity: 0.75 },
-        { id: 'httvo-14', sectionId: 'sec-httv-outro', midi: 71, startBeat: 18.5, durationBeats: 1.5, velocity: 0.72 },
-        { id: 'httvo-15', sectionId: 'sec-httv-outro', midi: 68, startBeat: 20.0, durationBeats: 3.5, velocity: 0.70 },
-        { id: 'httvo-16', sectionId: 'sec-httv-outro', midi: 69, startBeat: 24.0, durationBeats: 2.0, velocity: 0.72 },
-        { id: 'httvo-17', sectionId: 'sec-httv-outro', midi: 69, startBeat: 26.0, durationBeats: 6.0, velocity: 0.70 },
+        // 7. Bridge & Outro (8 bars = 32 beats — fading ocean echo resolving on A4)
+        { id: 'cslbo-1', sectionId: 'sec-cslb-outro', midi: 69, startBeat: 0.0, durationBeats: 0.75, velocity: 0.76 },
+        { id: 'cslbo-2', sectionId: 'sec-cslb-outro', midi: 72, startBeat: 0.75, durationBeats: 0.75, velocity: 0.78 },
+        { id: 'cslbo-3', sectionId: 'sec-cslb-outro', midi: 74, startBeat: 1.5, durationBeats: 1.25, velocity: 0.81 },
+        { id: 'cslbo-4', sectionId: 'sec-cslb-outro', midi: 76, startBeat: 2.75, durationBeats: 1.25, velocity: 0.82 },
+        { id: 'cslbo-5', sectionId: 'sec-cslb-outro', midi: 74, startBeat: 4.0, durationBeats: 1.5, velocity: 0.77 },
+        { id: 'cslbo-6', sectionId: 'sec-cslb-outro', midi: 71, startBeat: 5.5, durationBeats: 2.0, velocity: 0.75 },
+        { id: 'cslbo-7', sectionId: 'sec-cslb-outro', midi: 72, startBeat: 8.0, durationBeats: 0.75, velocity: 0.77 },
+        { id: 'cslbo-8', sectionId: 'sec-cslb-outro', midi: 74, startBeat: 8.75, durationBeats: 0.75, velocity: 0.80 },
+        { id: 'cslbo-9', sectionId: 'sec-cslb-outro', midi: 76, startBeat: 9.5, durationBeats: 1.25, velocity: 0.82 },
+        { id: 'cslbo-10', sectionId: 'sec-cslb-outro', midi: 72, startBeat: 10.75, durationBeats: 1.25, velocity: 0.77 },
+        { id: 'cslbo-11', sectionId: 'sec-cslb-outro', midi: 69, startBeat: 12.0, durationBeats: 3.5, velocity: 0.75 },
+        { id: 'cslbo-12', sectionId: 'sec-cslb-outro', midi: 69, startBeat: 16.0, durationBeats: 1.0, velocity: 0.72 },
+        { id: 'cslbo-13', sectionId: 'sec-cslb-outro', midi: 72, startBeat: 17.0, durationBeats: 1.5, velocity: 0.75 },
+        { id: 'cslbo-14', sectionId: 'sec-cslb-outro', midi: 71, startBeat: 18.5, durationBeats: 1.5, velocity: 0.72 },
+        { id: 'cslbo-15', sectionId: 'sec-cslb-outro', midi: 68, startBeat: 20.0, durationBeats: 3.5, velocity: 0.70 },
+        { id: 'cslbo-16', sectionId: 'sec-cslb-outro', midi: 69, startBeat: 24.0, durationBeats: 2.0, velocity: 0.72 },
+        { id: 'cslbo-17', sectionId: 'sec-cslb-outro', midi: 69, startBeat: 26.0, durationBeats: 6.0, velocity: 0.69 },
       ],
     },
   ];
@@ -5019,10 +4966,10 @@ export function resolvePairedInstrumentsForMelody(
 }
 
 const STARTER_PLAYLIST_PRIORITY: Record<string, number> = {
-  'draft-phia-sau-mot-co-gai': 9,
-  'draft-di-vang-nhat-nhoa': 8,
-  'draft-hai-trinh-tan-vo': 7,
-  'draft-thang-tu-la-loi-noi-doi-cua-em': 6,
+  'draft-lang-le-sau-vai-em': 9,
+  'draft-ben-suong-ky-uc': 8,
+  'draft-con-song-lac-ben-bo': 7,
+  'draft-mua-hoa-chua-kip-noi': 6,
   'draft-dem-pho-mua-piano': 4,
   'draft-mua-ban-cong': 3,
   'draft-anh-den-do-thi': 2,

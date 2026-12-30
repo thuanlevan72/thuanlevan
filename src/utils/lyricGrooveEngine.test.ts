@@ -320,26 +320,35 @@ test('Deprecated tracks draft-khach-vang-lai and draft-khoang-cach-hai-ta-am are
   assert.equal(starterIds.has('draft-khoang-cach-hai-ta-am'), false);
   assert.equal(playlistIds.has('draft-khach-vang-lai'), false);
   assert.equal(playlistIds.has('draft-khoang-cach-hai-ta-am'), false);
+  for (const removedId of [
+    'draft-phia-sau-mot-co-gai',
+    'draft-di-vang-nhat-nhoa',
+    'draft-thang-tu-la-loi-noi-doi-cua-em',
+    'draft-hai-trinh-tan-vo',
+  ]) {
+    assert.equal(starterIds.has(removedId), false, `Removed starter ${removedId} must not exist`);
+    assert.equal(playlistIds.has(removedId), false, `Removed track ${removedId} must not be in playlist`);
+  }
 });
 
-test('Sheet song draft-phia-sau-mot-co-gai transcribes 9 sections (Fm -> F#m modulation), chords, lyrics, and vocal melody', () => {
+test('Original song draft-lang-le-sau-vai-em has 9 sections (Fm -> F#m modulation), chords, lyrics, and vocal melody', () => {
   const starters = createStarterDrafts();
-  const psmcg = starters.find((d) => d.id === 'draft-phia-sau-mot-co-gai');
-  assert.ok(psmcg, 'draft-phia-sau-mot-co-gai must exist in createStarterDrafts');
-  assert.equal(psmcg.keyRoot, 'F');
-  assert.equal(psmcg.scaleMode, 'minor');
-  assert.equal(psmcg.mood, 'pop-ballad');
-  assert.equal(psmcg.bpm, 72);
-  assert.equal(psmcg.drumPattern, 'ballad');
-  assert.equal(psmcg.backingPattern, 'auto-song');
-  assert.equal(psmcg.melodyMuted, false);
-  assert.equal(psmcg.sections.length, 9);
+  const llsv = starters.find((d) => d.id === 'draft-lang-le-sau-vai-em');
+  assert.ok(llsv, 'draft-lang-le-sau-vai-em must exist in createStarterDrafts');
+  assert.equal(llsv.keyRoot, 'F');
+  assert.equal(llsv.scaleMode, 'minor');
+  assert.equal(llsv.mood, 'pop-ballad');
+  assert.equal(llsv.bpm, 72);
+  assert.equal(llsv.drumPattern, 'ballad');
+  assert.equal(llsv.backingPattern, 'auto-song');
+  assert.equal(llsv.melodyMuted, false);
+  assert.equal(llsv.sections.length, 9);
 
-  const timeline = buildChordTimeline(psmcg.sections, {
-    backingPattern: psmcg.backingPattern,
-    chordArpStyles: psmcg.chordArpStyles,
-    songMood: psmcg.mood,
-    melodyNotes: psmcg.melodyNotes,
+  const timeline = buildChordTimeline(llsv.sections, {
+    backingPattern: llsv.backingPattern,
+    chordArpStyles: llsv.chordArpStyles,
+    songMood: llsv.mood,
+    melodyNotes: llsv.melodyNotes,
   });
   assert.equal(timeline.totalBeats, 256); // 64 bars * 4 beats
   for (const ch of [
@@ -364,8 +373,8 @@ test('Sheet song draft-phia-sau-mot-co-gai transcribes 9 sections (Fm -> F#m mod
   }
 
   // Chorus Up 1 (+1 semitone modulation into F#m) mirrors Chorus 1 notes + 1 semitone
-  const c1 = psmcg.melodyNotes.filter((n) => n.sectionId === 'sec-psmcg-chorus-1');
-  const cu1 = psmcg.melodyNotes.filter((n) => n.sectionId === 'sec-psmcg-chorus-up-1');
+  const c1 = llsv.melodyNotes.filter((n) => n.sectionId === 'sec-llsv-chorus-1');
+  const cu1 = llsv.melodyNotes.filter((n) => n.sectionId === 'sec-llsv-chorus-up-1');
   assert.equal(c1.length, cu1.length);
   for (let i = 0; i < c1.length; i++) {
     assert.equal(cu1[i].midi, c1[i].midi + 1);
@@ -374,14 +383,14 @@ test('Sheet song draft-phia-sau-mot-co-gai transcribes 9 sections (Fm -> F#m mod
 
   // Synchronized words align directly onto melody note beat slots
   const syncedWords = alignSectionLyricsToMelody(
-    psmcg.sections[3],
-    psmcg.melodyNotes.filter((n) => n.sectionId === 'sec-psmcg-chorus-1'),
+    llsv.sections[3],
+    llsv.melodyNotes.filter((n) => n.sectionId === 'sec-llsv-chorus-1'),
     0
   );
-  assert.ok(syncedWords.some((w) => w.text === 'bước' && w.startBeat === 0));
-  assert.ok(syncedWords.some((w) => w.text === 'sống' && Math.abs(w.startBeat - 16) < 0.05));
+  assert.ok(syncedWords.some((w) => w.text === 'đứng' && w.startBeat === 0));
+  assert.ok(syncedWords.some((w) => w.text === 'trời' && Math.abs(w.startBeat - 16) < 0.05));
 
-  const songWords = buildSynchronizedLyricEvents(psmcg.sections, psmcg.melodyNotes);
+  const songWords = buildSynchronizedLyricEvents(llsv.sections, llsv.melodyNotes);
   assert.ok(songWords.length >= 90);
   for (let i = 1; i < songWords.length; i++) {
     assert.ok(
@@ -391,25 +400,25 @@ test('Sheet song draft-phia-sau-mot-co-gai transcribes 9 sections (Fm -> F#m mod
   }
 });
 
-test('Tone C 2/4 sheet song draft-thang-tu-la-loi-noi-doi-cua-em transcribes all 11 sections, 176 beats, chords, and melody', () => {
+test('Tone C 2/4 original song draft-mua-hoa-chua-kip-noi has all 11 sections, 176 beats, chords, and melody', () => {
   const starters = createStarterDrafts();
-  const thangTu = starters.find((d) => d.id === 'draft-thang-tu-la-loi-noi-doi-cua-em');
-  assert.ok(thangTu, 'draft-thang-tu-la-loi-noi-doi-cua-em must exist');
-  assert.equal(thangTu.keyRoot, 'C');
-  assert.equal(thangTu.scaleMode, 'major');
-  assert.equal(thangTu.timeSignature, '2/4');
-  assert.equal(thangTu.bpm, 72);
-  assert.equal(thangTu.drumPattern, 'none');
-  assert.equal(thangTu.backingPattern, 'auto-song');
-  assert.equal(thangTu.sections.length, 11);
+  const muaHoa = starters.find((d) => d.id === 'draft-mua-hoa-chua-kip-noi');
+  assert.ok(muaHoa, 'draft-mua-hoa-chua-kip-noi must exist');
+  assert.equal(muaHoa.keyRoot, 'C');
+  assert.equal(muaHoa.scaleMode, 'major');
+  assert.equal(muaHoa.timeSignature, '2/4');
+  assert.equal(muaHoa.bpm, 72);
+  assert.equal(muaHoa.drumPattern, 'none');
+  assert.equal(muaHoa.backingPattern, 'auto-song');
+  assert.equal(muaHoa.sections.length, 11);
 
-  const beatsPerBar = resolveBeatsPerBar(thangTu.timeSignature);
+  const beatsPerBar = resolveBeatsPerBar(muaHoa.timeSignature);
   assert.equal(beatsPerBar, 2);
 
-  const timeline = buildChordTimeline(thangTu.sections, {
-    backingPattern: thangTu.backingPattern,
-    chordArpStyles: thangTu.chordArpStyles,
-    songMood: thangTu.mood,
+  const timeline = buildChordTimeline(muaHoa.sections, {
+    backingPattern: muaHoa.backingPattern,
+    chordArpStyles: muaHoa.chordArpStyles,
+    songMood: muaHoa.mood,
     beatsPerBar,
   });
   assert.equal(timeline.totalBeats, 176);
@@ -438,41 +447,41 @@ test('Tone C 2/4 sheet song draft-thang-tu-la-loi-noi-doi-cua-em transcribes all
   assert.equal(resolveChordVoicingNotes('D#°7').valid, true);
   assert.equal(resolveChordVoicingNotes('D°7').valid, true);
 
-  for (const sec of thangTu.sections) {
-    const secNotes = thangTu.melodyNotes.filter((n) => n.sectionId === sec.id);
+  for (const sec of muaHoa.sections) {
+    const secNotes = muaHoa.melodyNotes.filter((n) => n.sectionId === sec.id);
     assert.ok(secNotes.length >= 15, `Expected >= 15 notes in ${sec.id}, got ${secNotes.length}`);
   }
 
-  // Verse 1A opening: "Mùa xuân có em như chưa bắt đầu" = F4 G4 A4 G4 F4 E4 E4 D4 E4
-  const v1a = thangTu.melodyNotes.filter((n) => n.sectionId === 'sec-tt-verse-1a');
+  // Verse 1A opening: "Gió xuân mang em qua thềm chưa vội tan" = F4 G4 A4 G4 F4 E4 E4 D4 E4
+  const v1a = muaHoa.melodyNotes.filter((n) => n.sectionId === 'sec-mhckn-verse-1a');
   assert.deepEqual(
     v1a.slice(0, 9).map((n) => n.midi),
     [65, 67, 69, 67, 65, 64, 64, 62, 64]
   );
 
-  // Verse 2A iconic motif: "Khúc nhạc hòa cùng" = E4 A4 G4 A4
-  const v2a = thangTu.melodyNotes.filter((n) => n.sectionId === 'sec-tt-verse-2a');
+  // Verse 2A lyrical motif: "Câu hát hòa cùng" = E4 A4 G4 A4
+  const v2a = muaHoa.melodyNotes.filter((n) => n.sectionId === 'sec-mhckn-verse-2a');
   assert.deepEqual(
     v2a.slice(0, 4).map((n) => n.midi),
     [64, 69, 67, 69]
   );
 
   // Chorus 1B (Fine) & 2B end on sustained A5(81) hold
-  const c1b = thangTu.melodyNotes.filter((n) => n.sectionId === 'sec-tt-chorus-1b');
+  const c1b = muaHoa.melodyNotes.filter((n) => n.sectionId === 'sec-mhckn-chorus-1b');
   assert.equal(c1b[c1b.length - 1].midi, 81);
   assert.ok(c1b[c1b.length - 1].durationBeats >= 2.5);
 
-  const c2b = thangTu.melodyNotes.filter((n) => n.sectionId === 'sec-tt-chorus-2b');
+  const c2b = muaHoa.melodyNotes.filter((n) => n.sectionId === 'sec-mhckn-chorus-2b');
   assert.equal(c2b[c2b.length - 1].midi, 81);
 });
 
 test('All flagship songs maintain 1:1 chord-to-syllable synchronization and unhurried note durations', () => {
   const starters = createStarterDrafts();
   const targets = [
-    'draft-phia-sau-mot-co-gai',
-    'draft-hai-trinh-tan-vo',
-    'draft-di-vang-nhat-nhoa',
-    'draft-thang-tu-la-loi-noi-doi-cua-em',
+    'draft-lang-le-sau-vai-em',
+    'draft-con-song-lac-ben-bo',
+    'draft-ben-suong-ky-uc',
+    'draft-mua-hoa-chua-kip-noi',
   ];
   for (const id of targets) {
     const draft = starters.find((d) => d.id === id);
@@ -648,10 +657,10 @@ test('Piano range spans C2 (36) through B5 (83) and C6 (84) across keyboard shor
 test('buildProfilePlaylist orders latest flagship tracks first and includes custom studio drafts', () => {
   const defaultPlaylist = buildProfilePlaylist();
   assert.ok(defaultPlaylist.length >= 7);
-  assert.equal(defaultPlaylist[0].id, 'draft-phia-sau-mot-co-gai');
-  assert.equal(defaultPlaylist[1].id, 'draft-di-vang-nhat-nhoa');
-  assert.equal(defaultPlaylist[2].id, 'draft-hai-trinh-tan-vo');
-  assert.equal(defaultPlaylist[3].id, 'draft-thang-tu-la-loi-noi-doi-cua-em');
+  assert.equal(defaultPlaylist[0].id, 'draft-lang-le-sau-vai-em');
+  assert.equal(defaultPlaylist[1].id, 'draft-ben-suong-ky-uc');
+  assert.equal(defaultPlaylist[2].id, 'draft-con-song-lac-ben-bo');
+  assert.equal(defaultPlaylist[3].id, 'draft-mua-hoa-chua-kip-noi');
   assert.equal(defaultPlaylist[4].id, 'draft-dem-pho-mua-piano');
   assert.equal(defaultPlaylist[0].drumPattern, 'ballad');
   assert.equal(defaultPlaylist[0].melodyMuted, false);
@@ -670,13 +679,13 @@ test('buildProfilePlaylist orders latest flagship tracks first and includes cust
   };
   const syncedPlaylist = buildProfilePlaylist([...starters, customLatest]);
   assert.equal(syncedPlaylist[0].id, 'draft-custom-latest');
-  assert.equal(syncedPlaylist[1].id, 'draft-phia-sau-mot-co-gai');
+  assert.equal(syncedPlaylist[1].id, 'draft-lang-le-sau-vai-em');
 });
 
-test('draft-di-vang-nhat-nhoa transcribes Tone Em 4/4 sheet sections, chords, lyrics, and vocal melody', () => {
+test('draft-ben-suong-ky-uc has Tone Em 4/4 sections, chords, lyrics, and vocal melody', () => {
   const starters = createStarterDrafts();
-  const song = starters.find((d) => d.id === 'draft-di-vang-nhat-nhoa');
-  assert.ok(song, 'Expected draft-di-vang-nhat-nhoa starter draft');
+  const song = starters.find((d) => d.id === 'draft-ben-suong-ky-uc');
+  assert.ok(song, 'Expected draft-ben-suong-ky-uc starter draft');
   assert.equal(song.keyRoot, 'E');
   assert.equal(song.scaleMode, 'minor');
   assert.equal(song.bpm, 74);
@@ -695,15 +704,15 @@ test('draft-di-vang-nhat-nhoa transcribes Tone Em 4/4 sheet sections, chords, ly
     song.sections.flatMap((sec) => (sec.chordSchedule ?? []).map((ev) => ev.symbol))
   );
   for (const required of ['Em', 'Em/B', 'Am', 'Am/E', 'Dm', 'D7', 'G', 'B7', 'G7', 'C', 'Bm', 'D']) {
-    assert.ok(chordSet.has(required), `Expected sheet chord ${required} in draft-di-vang-nhat-nhoa`);
+    assert.ok(chordSet.has(required), `Expected chord ${required} in draft-ben-suong-ky-uc`);
   }
 
   const allText = song.sections.map((s) => s.text).join('\n');
-  assert.ok(allText.includes('Chờ người tình lỡ'));
-  assert.ok(allText.includes('Vào mùa trăng đó'));
-  assert.ok(allText.includes('Tình đầu gặp gỡ'));
-  assert.ok(allText.includes('[Em]đuối em cho rằng'));
-  assert.ok(allText.includes('thuyền [D]đã sang [Em]bờ'));
+  assert.ok(allText.includes('Bến vắng chiều buông'));
+  assert.ok(allText.includes('Dưới ánh đèn khuya'));
+  assert.ok(allText.includes('Gió lạnh mùa sang'));
+  assert.ok(allText.includes('[Em]sương em ngỡ rằng'));
+  assert.ok(allText.includes('con đò [D]đã sang [Em]ngang'));
 
   // Every melody note stays within section beat bounds and PIANO_MIN_MIDI..PIANO_MAX_MIDI
   const sectionBounds = new Map(song.sections.map((s) => [s.id, s.bars * 4]));
@@ -819,7 +828,7 @@ test('Core 10 arpeggios, 20 accompaniment rhythm styles, time signatures, and tr
   assert.equal(resolveBeatsPerBar('4/4'), 4);
 
   const starters = createStarterDrafts();
-  const baseDraft = starters.find((d) => d.id === 'draft-thang-tu-la-loi-noi-doi-cua-em')!;
+  const baseDraft = starters.find((d) => d.id === 'draft-mua-hoa-chua-kip-noi')!;
   const ballad24Draft = { ...baseDraft, drumPattern: 'ballad-24' as const };
   assert.equal(getDraftStyleLabel(ballad24Draft), 'Ballad 2/4');
   const boleroDraft = { ...baseDraft, drumPattern: 'bolero-44' as const };
@@ -987,10 +996,10 @@ test('buildDraftVersionEntry and restoreDraftFromVersion archive immutable versi
   assert.equal(v1.snapshot.title, starter.title);
 });
 
-test('draft-hai-trinh-tan-vo transcribes Tone Am 4/4 sections, chords, lyrics, and beat-aligned vocal melody', () => {
+test('draft-con-song-lac-ben-bo has Tone Am 4/4 sections, chords, lyrics, and beat-aligned vocal melody', () => {
   const starters = createStarterDrafts();
-  const song = starters.find((d) => d.id === 'draft-hai-trinh-tan-vo');
-  assert.ok(song, 'Expected draft-hai-trinh-tan-vo starter draft');
+  const song = starters.find((d) => d.id === 'draft-con-song-lac-ben-bo');
+  assert.ok(song, 'Expected draft-con-song-lac-ben-bo starter draft');
   assert.equal(song.keyRoot, 'A');
   assert.equal(song.scaleMode, 'minor');
   assert.equal(song.timeSignature, '4/4');
@@ -1010,15 +1019,15 @@ test('draft-hai-trinh-tan-vo transcribes Tone Am 4/4 sections, chords, lyrics, a
 
   const chordSet = new Set(timeline.events.map((ev) => ev.symbol));
   for (const required of ['Dm7', 'G', 'C', 'F', 'E7', 'Am', 'A7', 'Cmaj7', 'Fmaj7']) {
-    assert.ok(chordSet.has(required), `Missing chord ${required} in draft-hai-trinh-tan-vo`);
+    assert.ok(chordSet.has(required), `Missing chord ${required} in draft-con-song-lac-ben-bo`);
     assert.equal(resolveChordVoicingNotes(required).valid, true, `Invalid chord ${required}`);
   }
 
   const allText = song.sections.map((s) => s.text).join('\n');
-  assert.ok(allText.includes('Mỗi khi người hối hận'));
-  assert.ok(allText.includes('Hải trình tan vỡ'));
-  assert.ok(allText.includes('Anh trên con thuyền nhỏ'));
-  assert.ok(allText.includes('Chưa lành'));
+  assert.ok(allText.includes('Đêm khuya nhìn mưa rơi'));
+  assert.ok(allText.includes('Đời người như con sóng'));
+  assert.ok(allText.includes('Tôi trên con đò nhỏ'));
+  assert.ok(allText.includes('Chưa tàn'));
 
   const sectionBounds = new Map(song.sections.map((s) => [s.id, s.bars * 4]));
   assert.ok(song.melodyNotes.length >= 160);
@@ -1166,12 +1175,13 @@ test('computeSectionDynamicProfile and computeMusicalHumanizeOffsetSec shape exp
   const hc = computeMusicalHumanizeOffsetSec(2, 4, false);
   assert.ok(hc >= 0 && hc <= 0.008);
 
-  // All 3 flagship tracks exhibit clear dynamic contrast (Chorus louder than Verse 1)
+  // All 4 flagship original tracks exhibit clear dynamic contrast (Chorus louder than Verse 1)
   const starters = createStarterDrafts();
   for (const id of [
-    'draft-phia-sau-mot-co-gai',
-    'draft-thang-tu-la-loi-noi-doi-cua-em',
-    'draft-hai-trinh-tan-vo',
+    'draft-lang-le-sau-vai-em',
+    'draft-ben-suong-ky-uc',
+    'draft-mua-hoa-chua-kip-noi',
+    'draft-con-song-lac-ben-bo',
   ]) {
     const track = starters.find((d) => d.id === id);
     assert.ok(track, `Missing ${id}`);
