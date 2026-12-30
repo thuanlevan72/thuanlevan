@@ -442,7 +442,7 @@ export function GallerySection({
                   key={artwork.id}
                   data-gallery-card="true"
                   {...liquidPointer}
-                  className={`${spanClass} cv-gallery-card soft-card ux-liquid-interactive group rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-12`}
+                  className={`${spanClass} cv-gallery-card soft-card ux-liquid-interactive ux-liquid-3d group rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-12`}
                 >
                   <button
                     type="button"

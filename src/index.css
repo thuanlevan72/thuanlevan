@@ -59,23 +59,25 @@
   --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --ux-liquid-spring: cubic-bezier(0.32, 1.38, 0.52, 1);
 
-  /* Apple Liquid Glass — Mộc Liễu Light (balanced alpha for zero-blur body cards) */
-  --lg-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(246, 250, 245, 0.72) 48%, rgba(238, 245, 237, 0.80) 100%);
-  --lg-bg-strong: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 249, 243, 0.76) 55%, rgba(238, 245, 237, 0.82) 100%);
-  --lg-bg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(238, 245, 236, 0.70) 100%);
-  --lg-thumb-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 243, 0.76) 100%);
-  --lg-border: rgba(255, 255, 255, 0.72);
+  /* Apple 3D Liquid Glass — Mộc Liễu Light (balanced translucency + Fresnel chromatic rim) */
+  --lg-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 250, 245, 0.64) 48%, rgba(238, 245, 237, 0.74) 100%);
+  --lg-bg-strong: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 249, 243, 0.72) 55%, rgba(238, 245, 237, 0.80) 100%);
+  --lg-bg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(238, 245, 236, 0.64) 100%);
+  --lg-thumb-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 243, 0.74) 100%);
+  --lg-border: rgba(255, 255, 255, 0.78);
   --lg-ring: rgba(18, 36, 25, 0.085);
   --lg-highlight: rgba(255, 255, 255, 0.96);
-  --lg-meniscus: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.14) 26%, transparent 54%);
+  --lg-meniscus: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 26%, transparent 54%);
   --lg-rim-a: rgba(255, 255, 255, 0.96);
-  --lg-rim-b: rgba(22, 156, 104, 0.28);
-  --lg-rim-c: rgba(14, 165, 164, 0.26);
-  --lg-rim-d: rgba(255, 255, 255, 0.58);
-  --lg-caustic: rgba(22, 156, 104, 0.16);
-  --lg-sheen-spot: rgba(255, 255, 255, 0.68);
-  --lg-shadow: rgba(16, 42, 28, 0.16);
-  --lg-bar-bg: rgba(248, 251, 247, 0.64);
+  --lg-rim-b: rgba(22, 156, 104, 0.24);
+  --lg-rim-c: rgba(14, 165, 164, 0.24);
+  --lg-rim-d: rgba(255, 255, 255, 0.62);
+  --lg-prism-top: rgba(255, 255, 255, 0.55);
+  --lg-glare-band: rgba(255, 255, 255, 0.34);
+  --lg-caustic: rgba(22, 156, 104, 0.17);
+  --lg-sheen-spot: rgba(255, 255, 255, 0.72);
+  --lg-shadow: rgba(16, 42, 28, 0.17);
+  --lg-bar-bg: rgba(248, 251, 247, 0.66);
 }
 
 .dark {
@@ -105,23 +107,25 @@
   --ux-shadow-strong: rgba(0, 0, 0, 0.74);
   --ux-grad: linear-gradient(120deg, #5CE2AE, #5CD1C5 55%, #BEF264);
 
-  /* Apple Liquid Glass — Mộc Liễu Dark (balanced alpha for zero-blur body cards) */
-  --lg-bg: linear-gradient(155deg, rgba(24, 38, 30, 0.78) 0%, rgba(12, 20, 16, 0.68) 50%, rgba(16, 27, 21, 0.76) 100%);
-  --lg-bg-strong: linear-gradient(160deg, rgba(24, 38, 30, 0.84) 0%, rgba(10, 17, 13, 0.78) 100%);
-  --lg-bg-pill: linear-gradient(180deg, rgba(32, 49, 40, 0.76) 0%, rgba(16, 25, 20, 0.68) 100%);
-  --lg-thumb-bg: linear-gradient(180deg, rgba(54, 80, 65, 0.78) 0%, rgba(24, 38, 30, 0.66) 100%);
-  --lg-border: rgba(242, 245, 237, 0.15);
+  /* Apple 3D Liquid Glass — Mộc Liễu Dark (balanced translucency + Fresnel chromatic rim) */
+  --lg-bg: linear-gradient(155deg, rgba(24, 38, 30, 0.74) 0%, rgba(12, 20, 16, 0.60) 50%, rgba(16, 27, 21, 0.70) 100%);
+  --lg-bg-strong: linear-gradient(160deg, rgba(24, 38, 30, 0.82) 0%, rgba(10, 17, 13, 0.74) 100%);
+  --lg-bg-pill: linear-gradient(180deg, rgba(32, 49, 40, 0.72) 0%, rgba(16, 25, 20, 0.62) 100%);
+  --lg-thumb-bg: linear-gradient(180deg, rgba(54, 80, 65, 0.76) 0%, rgba(24, 38, 30, 0.62) 100%);
+  --lg-border: rgba(242, 245, 237, 0.16);
   --lg-ring: rgba(242, 245, 237, 0.08);
-  --lg-highlight: rgba(228, 255, 240, 0.30);
-  --lg-meniscus: linear-gradient(180deg, rgba(228, 255, 240, 0.14) 0%, rgba(92, 226, 174, 0.04) 28%, transparent 56%);
+  --lg-highlight: rgba(228, 255, 240, 0.34);
+  --lg-meniscus: linear-gradient(180deg, rgba(228, 255, 240, 0.16) 0%, rgba(92, 226, 174, 0.05) 28%, transparent 56%);
   --lg-rim-a: rgba(235, 255, 244, 0.46);
-  --lg-rim-b: rgba(92, 226, 174, 0.32);
+  --lg-rim-b: rgba(92, 226, 174, 0.28);
   --lg-rim-c: rgba(92, 209, 197, 0.24);
-  --lg-rim-d: rgba(242, 245, 237, 0.22);
-  --lg-caustic: rgba(92, 226, 174, 0.18);
-  --lg-sheen-spot: rgba(220, 255, 238, 0.22);
-  --lg-shadow: rgba(0, 0, 0, 0.66);
-  --lg-bar-bg: rgba(9, 15, 12, 0.62);
+  --lg-rim-d: rgba(242, 245, 237, 0.18);
+  --lg-prism-top: rgba(180, 255, 224, 0.16);
+  --lg-glare-band: rgba(220, 255, 238, 0.14);
+  --lg-caustic: rgba(92, 226, 174, 0.19);
+  --lg-sheen-spot: rgba(220, 255, 238, 0.24);
+  --lg-shadow: rgba(0, 0, 0, 0.68);
+  --lg-bar-bg: rgba(9, 15, 12, 0.64);
 }
 
 @layer base {
@@ -167,32 +171,35 @@
 .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 68% 42% at 12% -4%, rgba(22, 156, 104, 0.105), transparent 62%),
-    radial-gradient(ellipse 58% 36% at 88% 8%, rgba(14, 165, 164, 0.085), transparent 58%),
-    radial-gradient(ellipse 46% 32% at 52% 48%, rgba(101, 163, 13, 0.055), transparent 68%),
-    radial-gradient(ellipse 52% 38% at 18% 86%, rgba(14, 165, 164, 0.065), transparent 65%);
+    radial-gradient(ellipse 68% 42% at 12% -4%, rgba(22, 156, 104, 0.135), transparent 62%),
+    radial-gradient(ellipse 58% 36% at 88% 8%, rgba(14, 165, 164, 0.115), transparent 58%),
+    radial-gradient(ellipse 46% 32% at 52% 48%, rgba(101, 163, 13, 0.075), transparent 68%),
+    radial-gradient(ellipse 52% 38% at 18% 86%, rgba(14, 165, 164, 0.088), transparent 65%);
   background-attachment: scroll;
 }
 
 .dark .editorial-grid-bg {
   background-color: var(--ux-page);
   background-image:
-    radial-gradient(ellipse 68% 44% at 14% -4%, rgba(92, 226, 174, 0.115), transparent 62%),
-    radial-gradient(ellipse 58% 38% at 86% 6%, rgba(92, 209, 197, 0.095), transparent 58%),
-    radial-gradient(ellipse 46% 34% at 50% 52%, rgba(134, 239, 172, 0.055), transparent 68%),
-    radial-gradient(ellipse 52% 38% at 22% 88%, rgba(22, 156, 104, 0.085), transparent 64%);
+    radial-gradient(ellipse 68% 44% at 14% -4%, rgba(92, 226, 174, 0.145), transparent 62%),
+    radial-gradient(ellipse 58% 38% at 86% 6%, rgba(92, 209, 197, 0.125), transparent 58%),
+    radial-gradient(ellipse 46% 34% at 50% 52%, rgba(134, 239, 172, 0.072), transparent 68%),
+    radial-gradient(ellipse 52% 38% at 22% 88%, rgba(22, 156, 104, 0.11), transparent 64%);
 }
 
 @layer components {
-  /* Apple Liquid Glass surface upgrade for soft cards (zero live blur for 60fps scroll) */
+  /* Apple 3D Liquid Glass surface upgrade for soft cards (Fresnel chromatic rim, zero live blur) */
   .soft-card,
   .ux-surface-card {
     contain: layout style;
     background: var(--lg-meniscus), var(--lg-bg);
     border: 1px solid var(--lg-border);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.03),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 2px 10px -3px var(--lg-prism-top),
       0 0 0 1px var(--lg-ring),
       0 2px 6px var(--ux-shadow),
       0 18px 36px -24px var(--lg-shadow);
@@ -208,11 +215,15 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .soft-card:hover,
-    .ux-surface-card:hover {
+    .soft-card:not(.ux-liquid-3d):hover,
+    .ux-surface-card:not(.ux-liquid-3d):hover {
       transform: translateY(-2px);
       box-shadow:
-        inset 0 1px 0 var(--lg-highlight),
+        inset 0 1px 0 0 var(--lg-rim-a),
+        inset 1px 0 0 0 var(--lg-rim-b),
+        inset -1px 0 0 0 var(--lg-rim-c),
+        inset 0 -1px 0 0 var(--lg-rim-d),
+        inset 0 2px 12px -2px var(--lg-prism-top),
         0 0 0 1px var(--ux-line-2),
         0 6px 14px var(--ux-shadow),
         0 28px 50px -24px var(--lg-shadow);
@@ -458,19 +469,23 @@
   position: relative;
 }
 
-.ux-card-glow {
+.ux-card-glow:not(.ux-liquid-3d) {
   transition:
     transform 280ms var(--ux-ease),
     box-shadow 280ms var(--ux-ease),
     border-color 220ms var(--ux-ease);
 }
 
-.ux-card-glow:hover {
+.ux-card-glow:not(.ux-liquid-3d):hover {
   transform: translateY(-3px);
   box-shadow:
     0 0 0 1px var(--ux-accent),
     0 12px 30px -16px rgba(22, 156, 104, 0.32),
     0 22px 44px -26px var(--ux-shadow-strong);
+}
+
+.ux-card-glow.ux-liquid-3d:hover {
+  border-color: color-mix(in srgb, var(--ux-accent) 45%, var(--lg-border));
 }
 
 @keyframes ux-status-pulse {
@@ -519,25 +534,31 @@
 }
 
 @layer components {
-  /* === Apple Liquid Glass Utility Suite (60fps GPU-tuned: live blur only on floating chrome) === */
+  /* === Apple 3D Liquid Glass Utility Suite (60fps GPU-tuned: Fresnel chromatic rim + live blur on chrome) === */
   .ux-liquid-glass {
     background: var(--lg-meniscus), var(--lg-bg);
     border: 1px solid var(--lg-border);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.03),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 2px 10px -3px var(--lg-prism-top),
       0 0 0 1px var(--lg-ring),
       0 14px 32px -20px var(--lg-shadow);
   }
 
   .ux-liquid-glass-strong {
     background: var(--lg-meniscus), var(--lg-bg-strong);
-    -webkit-backdrop-filter: blur(16px) saturate(170%);
-    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(16px) saturate(175%);
+    backdrop-filter: blur(16px) saturate(175%);
     border: 1px solid var(--lg-border);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 2px 12px -3px var(--lg-prism-top),
       0 0 0 1px var(--lg-ring),
       0 20px 46px -22px var(--lg-shadow);
   }
@@ -545,10 +566,11 @@
   .ux-liquid-bar {
     background-color: var(--lg-bar-bg);
     background-image: var(--lg-meniscus);
-    -webkit-backdrop-filter: blur(12px) saturate(165%);
-    backdrop-filter: blur(12px) saturate(165%);
+    -webkit-backdrop-filter: blur(12px) saturate(170%);
+    backdrop-filter: blur(12px) saturate(170%);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 0 -1px 0 0 var(--lg-rim-d),
       0 8px 26px -20px var(--lg-shadow);
   }
 
@@ -556,8 +578,11 @@
     background: var(--lg-meniscus), var(--lg-bg-pill);
     border: 1px solid var(--lg-border);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.03),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 1px 6px -2px var(--lg-prism-top),
       0 0 0 1px var(--lg-ring),
       0 5px 14px -10px var(--lg-shadow);
     transition:
@@ -579,23 +604,26 @@
 
   .ux-liquid-dark {
     background:
-      linear-gradient(180deg, rgba(220, 252, 234, 0.12) 0%, transparent 45%),
-      linear-gradient(155deg, rgba(16, 28, 22, 0.84) 0%, rgba(7, 13, 10, 0.78) 100%);
-    -webkit-backdrop-filter: blur(14px) saturate(165%);
-    backdrop-filter: blur(14px) saturate(165%);
-    border: 1px solid rgba(242, 245, 237, 0.18);
+      linear-gradient(180deg, rgba(220, 252, 234, 0.14) 0%, transparent 45%),
+      linear-gradient(155deg, rgba(16, 28, 22, 0.80) 0%, rgba(7, 13, 10, 0.74) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+    border: 1px solid rgba(242, 245, 237, 0.20);
     box-shadow:
-      inset 0 1px 0 rgba(228, 255, 240, 0.28),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-      0 20px 44px -20px rgba(0, 0, 0, 0.7);
+      inset 0 1px 0 0 rgba(228, 255, 240, 0.34),
+      inset 1px 0 0 0 rgba(92, 226, 174, 0.24),
+      inset -1px 0 0 0 rgba(92, 209, 197, 0.22),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.28),
+      0 20px 44px -20px rgba(0, 0, 0, 0.72);
   }
 
-  /* Positioning context for interactive caustic sheen pseudo-element */
+  /* Positioning context for interactive caustic sheen & 3D specular glare */
   .ux-liquid-glass:not(.fixed):not(.absolute):not(.sticky),
   .ux-liquid-glass-strong:not(.fixed):not(.absolute):not(.sticky),
   .ux-liquid-pill:not(.fixed):not(.absolute):not(.sticky),
   .ux-liquid-dark:not(.fixed):not(.absolute):not(.sticky),
-  .ux-liquid-interactive:not(.fixed):not(.absolute):not(.sticky) {
+  .ux-liquid-interactive:not(.fixed):not(.absolute):not(.sticky),
+  .ux-liquid-3d:not(.fixed):not(.absolute):not(.sticky) {
     position: relative;
   }
 
@@ -622,8 +650,20 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .ux-liquid-interactive:hover::before {
+    .ux-liquid-interactive:not([data-liquid-bound="true"]):hover::before {
       opacity: 1;
+    }
+
+    /* Selective optical lens refraction (progressive enhancement for Chromium-family browsers) */
+    @supports (backdrop-filter: url("#liquid-glass-lens")) {
+      .ux-liquid-dark,
+      .ux-liquid-thumb {
+        backdrop-filter: blur(12px) saturate(180%) url(#liquid-glass-lens);
+      }
+
+      .ux-liquid-bar {
+        backdrop-filter: blur(12px) saturate(175%) url(#liquid-glass-lens);
+      }
     }
   }
 
@@ -640,8 +680,11 @@
     background: var(--lg-meniscus), var(--lg-thumb-bg);
     border: 1px solid var(--lg-border);
     box-shadow:
-      inset 0 1px 0 var(--lg-highlight),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+      inset 0 1px 0 0 var(--lg-highlight),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 1px 8px -2px var(--lg-prism-top),
       0 0 0 1px var(--lg-ring),
       0 6px 16px -6px var(--lg-shadow);
     transition:
@@ -660,6 +703,58 @@
   .ux-liquid-glass-strong .ux-liquid-pill {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+
+/* Unlayered 3D Liquid Glass Micro-Tilt & Dynamic Specular Glare Band (wins cleanly over utility transitions) */
+@media (hover: hover) and (pointer: fine) {
+  .ux-liquid-3d {
+    overflow: hidden;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    transform: perspective(1100px) rotateX(var(--lg-rx, 0deg)) rotateY(var(--lg-ry, 0deg)) translate3d(0, var(--lg-lift, 0px), 0);
+    transition:
+      transform 420ms var(--ux-liquid-spring),
+      box-shadow 320ms var(--ux-ease),
+      border-color 220ms var(--ux-ease),
+      width 300ms ease-out,
+      opacity 300ms ease-out;
+  }
+
+  .ux-liquid-3d[data-liquid-active="true"] {
+    --lg-lift: -3px;
+    will-change: transform;
+    transition:
+      transform 90ms linear,
+      box-shadow 180ms var(--ux-ease),
+      border-color 200ms var(--ux-ease),
+      width 300ms ease-out,
+      opacity 300ms ease-out;
+    box-shadow:
+      inset 0 1px 0 0 var(--lg-rim-a),
+      inset 1px 0 0 0 var(--lg-rim-b),
+      inset -1px 0 0 0 var(--lg-rim-c),
+      inset 0 -1px 0 0 var(--lg-rim-d),
+      inset 0 2px 14px -2px var(--lg-prism-top),
+      0 0 0 1px var(--ux-line-2),
+      var(--lg-sx, 0px) var(--lg-sy, 22px) 44px -20px var(--lg-shadow);
+  }
+
+  .ux-liquid-3d::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      var(--lg-glare-angle, 118deg),
+      transparent 24%,
+      var(--lg-glare-band) 48%,
+      transparent 66%
+    );
+    opacity: calc(var(--lg-active, 0) * 0.9);
+    transition: opacity 220ms var(--ux-ease);
+    pointer-events: none;
+    z-index: 2;
   }
 }
 
@@ -711,11 +806,14 @@ html[data-tab-hidden="true"] *::after {
   }
 
   .soft-card:hover,
-  .ux-surface-card:hover {
-    transform: none;
+  .ux-surface-card:hover,
+  .ux-liquid-3d,
+  .ux-liquid-3d[data-liquid-active="true"] {
+    transform: none !important;
   }
 
-  .ux-liquid-interactive::before {
+  .ux-liquid-interactive::before,
+  .ux-liquid-3d::after {
     display: none;
   }
 
@@ -815,12 +913,12 @@ html[data-tab-hidden="true"] *::after {
     box-shadow: none !important;
   }
 
-  .ux-liquid-glass::after,
-  .ux-liquid-glass-strong::after,
-  .ux-liquid-pill::after,
-  .ux-liquid-dark::after,
-  .soft-card::after,
-  .ux-surface-card::after {
+  .ux-liquid-3d {
+    transform: none !important;
+  }
+
+  .ux-liquid-interactive::before,
+  .ux-liquid-3d::after {
     display: none !important;
   }
 

@@ -45,7 +45,7 @@ export function FaqAndCta() {
 
         <div
           {...liquidPointer}
-          className="ux-liquid-glass ux-liquid-interactive rounded-3xl divide-y divide-[var(--ux-line)] overflow-hidden"
+          className="ux-liquid-glass ux-liquid-interactive ux-liquid-3d rounded-3xl divide-y divide-[var(--ux-line)] overflow-hidden"
         >
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openFaqIndex === idx;

@@ -9,6 +9,7 @@ import { HeroSection } from './components/HeroSection.tsx';
 import { InteractiveTerminal } from './components/InteractiveTerminal.tsx';
 import { LazyLoadErrorBoundary } from './components/LazyLoadErrorBoundary.tsx';
 import { LightboxModal } from './components/LightboxModal.tsx';
+import { LiquidGlassFilters } from './components/LiquidGlassFilters.tsx';
 import { ProjectsSection } from './components/ProjectsSection.tsx';
 import { SkillsSection } from './components/SkillsSection.tsx';
 import { TopBarAndHeader } from './components/TopBarAndHeader.tsx';
@@ -366,6 +367,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen editorial-grid-bg flex flex-col">
+      <LiquidGlassFilters />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--ux-ink)] focus:text-[var(--ux-surface)] focus:text-sm focus:font-semibold focus:shadow-lg"

@@ -274,7 +274,7 @@ export function ProfileLofiPlayer({ theme, onOpenStudio }: ProfileLofiPlayerProp
       data-playing={isPlaying ? 'true' : 'false'}
       aria-label="Trình phát nhạc trên Hồ sơ"
       {...liquidPointer}
-      className={`ux-liquid-glass-strong ux-liquid-interactive fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-3 sm:right-4 z-40 max-w-[calc(100vw-1.5rem)] transition-all duration-300 ease-out rounded-2xl overflow-hidden ${
+      className={`ux-liquid-glass-strong ux-liquid-interactive ux-liquid-3d fixed bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))] md:bottom-4 right-3 sm:right-4 z-40 max-w-[calc(100vw-1.5rem)] transition-[width,opacity] duration-300 ease-out rounded-2xl overflow-hidden ${
         isCollapsed ? 'w-[220px] sm:w-[252px]' : 'w-[300px] sm:w-[332px]'
       }`}
     >

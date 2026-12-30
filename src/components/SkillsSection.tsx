@@ -59,7 +59,7 @@ export function SkillsSection({ template }: SkillsSectionProps) {
                 key={group.id}
                 style={{ '--ux-stagger-i': idx } as CSSProperties}
                 {...liquidPointer}
-                className="soft-card ux-liquid-interactive ux-card-glow ux-stagger-item p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
+                className="soft-card ux-liquid-interactive ux-liquid-3d ux-card-glow ux-stagger-item p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">

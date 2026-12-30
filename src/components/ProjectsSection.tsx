@@ -156,7 +156,7 @@ export function ProjectsSection({ template }: ProjectsSectionProps) {
                 key={project.id}
                 data-category={project.category}
                 {...liquidPointer}
-                className={`project-card soft-card ux-liquid-interactive p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-5 ${
+                className={`project-card soft-card ux-liquid-interactive ux-liquid-3d p-6 sm:p-7 rounded-3xl flex flex-col justify-between gap-5 ${
                   isLead ? 'md:col-span-2 lg:col-span-3' : ''
                 }`}
               >
