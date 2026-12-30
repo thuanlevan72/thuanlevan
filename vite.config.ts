@@ -77,8 +77,8 @@ export default defineConfig(({command}) => {
               urlPattern: ({ request }) => request.mode === 'navigate',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'html-navigation-cache',
-                networkTimeoutSeconds: 3,
+                cacheName: 'html-navigation-cache-v2',
+                networkTimeoutSeconds: 5,
                 cacheableResponse: {
                   statuses: [200],
                 },
@@ -88,7 +88,7 @@ export default defineConfig(({command}) => {
               urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'lazy-assets-cache',
+                cacheName: 'lazy-assets-cache-v2',
                 expiration: {
                   maxEntries: 80,
                   maxAgeSeconds: 30 * 24 * 60 * 60,

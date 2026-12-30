@@ -35,6 +35,64 @@
       })();
     </script>
 
+    <!-- Pre-React stale chunk / MIME recovery: clears stale SW & caches once per 15s -->
+    <script>
+      (function () {
+        var KEY = 'tl-entry-chunk-reload';
+        var COOLDOWN = 15000;
+        function recover() {
+          try {
+            var now = Date.now();
+            var prev = Number(window.sessionStorage.getItem(KEY) || '0');
+            if (isFinite(prev) && now - prev < COOLDOWN) return;
+            window.sessionStorage.setItem(KEY, String(now));
+          } catch (e) {}
+          var tasks = [];
+          try {
+            if ('serviceWorker' in navigator) {
+              tasks.push(
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(regs.map(function (reg) { return reg.unregister().catch(function () {}); }));
+                }).catch(function () {})
+              );
+            }
+          } catch (e) {}
+          try {
+            if ('caches' in window) {
+              tasks.push(
+                window.caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return window.caches.delete(k).catch(function () {}); }));
+                }).catch(function () {})
+              );
+            }
+          } catch (e) {}
+          var go = function () {
+            try {
+              var u = new URL(window.location.href);
+              u.searchParams.set('_sw_refresh', String(Date.now()));
+              window.location.replace(u.toString());
+            } catch (e) {
+              window.location.reload();
+            }
+          };
+          if (tasks.length) {
+            Promise.all(tasks).then(go, go);
+          } else {
+            go();
+          }
+        }
+        window.addEventListener('error', function (ev) {
+          var el = ev && ev.target;
+          if (!el || !el.tagName) return;
+          var tag = el.tagName.toUpperCase();
+          var src = tag === 'SCRIPT' ? (el.getAttribute('src') || '') : tag === 'LINK' ? (el.getAttribute('href') || '') : '';
+          if (src && src.indexOf('/assets/') !== -1) {
+            recover();
+          }
+        }, true);
+      })();
+    </script>
+
     <!-- Browser Tab Favicons & App Icons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />

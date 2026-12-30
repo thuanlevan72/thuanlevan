@@ -5,6 +5,7 @@ import {
   CONTENT_SECURITY_POLICY,
   csvEscapeSafe,
   isAllowedWsOrigin,
+  isStaticAssetRequestPath,
   maskEmailForPublic,
   resolveClientIp,
   signWorkspaceSession,
@@ -109,4 +110,23 @@ test('resolveClientIp ignores X-Forwarded-For unless trustProxy is true', () => 
     '9.9.9.9'
   );
   assert.equal(resolveClientIp({ trustProxy: false }), 'unknown');
+});
+
+test('isStaticAssetRequestPath identifies static asset paths and leaves SPA routes untouched', () => {
+  assert.equal(isStaticAssetRequestPath('/assets/index-BMNAo0dp.js'), true);
+  assert.equal(isStaticAssetRequestPath('/assets/index-DlBPYCTK.css'), true);
+  assert.equal(isStaticAssetRequestPath('/audio/piano/C4.mp3'), true);
+  assert.equal(isStaticAssetRequestPath('/fonts/DejaVuSans.ttf'), true);
+  assert.equal(isStaticAssetRequestPath('/src/assets/images/foo.webp'), true);
+  assert.equal(isStaticAssetRequestPath('/sw.js'), true);
+  assert.equal(isStaticAssetRequestPath('/version.json'), true);
+  assert.equal(isStaticAssetRequestPath('/og-cover.jpg?v=2'), true);
+
+  assert.equal(isStaticAssetRequestPath('/'), false);
+  assert.equal(isStaticAssetRequestPath('/cv'), false);
+  assert.equal(isStaticAssetRequestPath('/studio'), false);
+  assert.equal(isStaticAssetRequestPath('/trien-lam'), false);
+  assert.equal(isStaticAssetRequestPath('/game'), false);
+  assert.equal(isStaticAssetRequestPath('/chronos'), false);
+  assert.equal(isStaticAssetRequestPath('/khong-ton-tai-404'), false);
 });

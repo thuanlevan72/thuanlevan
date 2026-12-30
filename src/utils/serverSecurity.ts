@@ -204,3 +204,20 @@ export function resolveClientIp(params: {
   }
   return (typeof params.remoteAddress === 'string' && params.remoteAddress.trim()) || 'unknown';
 }
+
+const STATIC_ASSET_PREFIXES = ['/assets/', '/audio/', '/fonts/', '/src/'] as const;
+const STATIC_ASSET_EXT_RE =
+  /\.(?:js|mjs|cjs|css|map|json|wasm|png|jpe?g|gif|webp|avif|svg|ico|mp3|ogg|wav|mp4|webm|ttf|otf|woff2?|webmanifest|txt|xml)$/i;
+
+/**
+ * Returns true for paths that refer to static assets (never rewrite to index.html).
+ * Prevents stale hashed JS/CSS requests from receiving HTTP 200 text/html responses.
+ */
+export function isStaticAssetRequestPath(pathname: string): boolean {
+  const clean = String(pathname || '').split('?')[0].split('#')[0].trim().toLowerCase();
+  if (!clean) return false;
+  if (STATIC_ASSET_PREFIXES.some((prefix) => clean.startsWith(prefix))) {
+    return true;
+  }
+  return STATIC_ASSET_EXT_RE.test(clean);
+}

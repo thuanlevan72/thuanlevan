@@ -44,6 +44,7 @@ import {
   buildSecurityHeaders,
   csvEscapeSafe,
   isAllowedWsOrigin,
+  isStaticAssetRequestPath,
   maskEmailForPublic,
   resolveClientIp,
   signWorkspaceSession,
@@ -1909,6 +1910,10 @@ self.addEventListener('activate', (event) => {
     let cachedProdIndexHtml: string | null = null;
     app.get('*', (req, res) => {
       applyNoCacheHeaders(res);
+      if (isStaticAssetRequestPath(req.path)) {
+        res.status(404).type('text/plain').send('Not Found');
+        return;
+      }
       const indexPath = path.join(distDir, 'index.html');
       try {
         if (cachedProdIndexHtml === null) {
