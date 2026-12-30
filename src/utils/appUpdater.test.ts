@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildCacheBustReloadUrl,
   consumeJustUpdatedFlag,
+  fetchLatestBuildVersion,
   formatBuildTimestamp,
   formatShortBuildId,
   isBuildUpdateAvailable,
@@ -117,4 +118,61 @@ test('performHardWebUpdate skips waiting SW, unregisters SWs, clears Cache Stora
     'cache-delete:google-fonts-cache',
     'reload:https://example.com/chronos?view=kanban&_sw_refresh=1764200000000',
   ]);
+});
+
+test('fetchLatestBuildVersion prefers /version.json and stops on valid JSON response', async () => {
+  const requested: string[] = [];
+  const mockFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requested.push(url);
+    return new Response(
+      JSON.stringify({
+        buildId: 'build-static-1',
+        builtAt: '2026-12-30T04:00:00.000Z',
+        mode: 'production',
+      }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }
+    );
+  }) as typeof fetch;
+
+  const result = await fetchLatestBuildVersion(mockFetch, 123456);
+  assert.deepEqual(requested, ['/version.json?t=123456']);
+  assert.deepEqual(result, {
+    buildId: 'build-static-1',
+    builtAt: '2026-12-30T04:00:00.000Z',
+    mode: 'production',
+  });
+});
+
+test('fetchLatestBuildVersion falls back to /api/version when /version.json returns 404 or non-JSON', async () => {
+  const requested: string[] = [];
+  const mockFetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requested.push(url);
+    if (url.startsWith('/version.json')) {
+      return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    }
+    return new Response(
+      JSON.stringify({
+        buildId: 'build-api-2',
+        builtAt: '2026-12-30T04:05:00.000Z',
+        mode: 'production',
+      }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }
+    );
+  }) as typeof fetch;
+
+  const result = await fetchLatestBuildVersion(mockFetch, 789012);
+  assert.deepEqual(requested, ['/version.json?t=789012', '/api/version?t=789012']);
+  assert.deepEqual(result, {
+    buildId: 'build-api-2',
+    builtAt: '2026-12-30T04:05:00.000Z',
+    mode: 'production',
+  });
 });

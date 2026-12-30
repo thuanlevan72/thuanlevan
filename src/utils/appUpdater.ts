@@ -159,7 +159,7 @@ export async function fetchLatestBuildVersion(
   fetcher: typeof fetch = fetch,
   now: number = Date.now()
 ): Promise<AppBuildVersionInfo | null> {
-  const endpoints = [`/api/version?t=${now}`, `/version.json?t=${now}`];
+  const endpoints = [`/version.json?t=${now}`, `/api/version?t=${now}`];
   for (const url of endpoints) {
     try {
       const response = await fetcher(url, {

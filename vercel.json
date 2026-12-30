@@ -39,6 +39,15 @@
       ]
     },
     {
+      "source": "/api/version",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/(index\\.html|sw\\.js|registerSW\\.js|version\\.json|manifest\\.webmanifest)",
       "headers": [
         {
@@ -58,6 +67,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/version",
+      "destination": "/version.json"
+    },
     {
       "source": "/((?!api/|assets/|audio/|fonts/|src/)[^.]*)",
       "destination": "/index.html"
